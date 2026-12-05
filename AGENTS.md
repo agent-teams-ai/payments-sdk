@@ -12,6 +12,8 @@ profiles. The current link is maintained guidance; it does not replace a pinned
 contract, adopt a central successor or certify existing code.
 <!-- agent-teams:quality-standard:end -->
 
+Follow the organization [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md) and this repository's Embedded profile record in [qualification](docs/qualification.md#universal-sdk-embedded-profile).
+
 Read [the developer stack and adapter boundaries](docs/developer-stack.md)
 before selecting dependencies or changing persistence. It records the approved
 adapter-local Drizzle choice, source authority and qualification requirements.
