@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { captureSandboxPayment, createSandboxCase } from "../capture-nowpayments-sandbox.ts";
 
+const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
+
 const input = {
   base: "https://api-sandbox.nowpayments.io/v1",
   apiKey: "synthetic-key-not-for-publication",
@@ -10,17 +12,18 @@ const input = {
   merchantScope: "a0-test",
 };
 
-test("sandbox GET captures exact numeric lexemes without granting or logging credentials", async () => {
+void test("sandbox GET captures exact numeric lexemes without granting or logging credentials", async () => {
   const raw =
     '{"payment_id":9007199254740993,"invoice_id":"42","payment_status":"finished","price_amount":10.00,"actually_paid":9.999999999999999999,"actually_paid_at_fiat":null,"order_id":"synthetic-order","pay_address":"PRIVATE","api_key":"synthetic-key-not-for-publication"}';
   let calls = 0;
   const report = await captureSandboxPayment(input, async (url, options) => {
     calls += 1;
     assert.equal(url, `${input.base}/payment/${input.paymentId}`);
-    assert.equal(options?.method, "GET");
-    assert.equal(options?.redirect, "error");
-    assert.equal(new Headers(options?.headers).get("x-api-key"), input.apiKey);
-    assert.ok(options?.signal);
+    assert.ok(options);
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(new Headers(options.headers).get("x-api-key"), input.apiKey);
+    assert.ok(options.signal);
     return new Response(raw, { status: 200 });
   });
   assert.equal(calls, 1);
@@ -46,8 +49,7 @@ test("sandbox GET captures exact numeric lexemes without granting or logging cre
   }
 });
 
-test("invalid environment and path inputs fail before transport", async () => {
-  const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
+void test("invalid environment and path inputs fail before transport", async () => {
   for (const base of [
     "https://api.nowpayments.io/v1",
     "http://api-sandbox.nowpayments.io/v1",
@@ -70,7 +72,7 @@ test("invalid environment and path inputs fail before transport", async () => {
   );
 });
 
-test("HTTP errors remain unqualified and response bodies are not disclosed", async () => {
+void test("HTTP errors remain unqualified and response bodies are not disclosed", async () => {
   let calls = 0;
   const report = await captureSandboxPayment(input, async () => {
     calls += 1;
@@ -83,13 +85,13 @@ test("HTTP errors remain unqualified and response bodies are not disclosed", asy
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
 
-test("invalid or oversized successful bodies do not become observations", async () => {
+void test("invalid or oversized successful bodies do not become observations", async () => {
   for (const body of ["not JSON", "[]", "42", "null", "x".repeat(256 * 1024 + 1)]) {
     await assert.rejects(captureSandboxPayment(input, async () => new Response(body)));
   }
 });
 
-test("credential echoed in an allowlisted field is never emitted", async () => {
+void test("credential echoed in an allowlisted field is never emitted", async () => {
   await assert.rejects(
     captureSandboxPayment(
       input,
@@ -110,16 +112,17 @@ const createInput = {
   scenario: "partially_paid" as const,
 };
 
-test("explicit sandbox payment sends one synthetic case and retains exact evidence", async () => {
+void test("explicit sandbox payment sends one synthetic case and retains exact evidence", async () => {
   let calls = 0;
   const report = await createSandboxCase(createInput, async (url, options) => {
     calls += 1;
     assert.equal(url, `${input.base}/payment`);
-    assert.equal(options?.method, "POST");
-    assert.equal(options?.redirect, "error");
-    assert.equal(new Headers(options?.headers).get("content-type"), "application/json");
+    assert.ok(options);
+    assert.equal(options.method, "POST");
+    assert.equal(options.redirect, "error");
+    assert.equal(new Headers(options.headers).get("content-type"), "application/json");
     assert.equal(
-      options?.body,
+      options.body,
       '{"price_amount":10,"price_currency":"usd","pay_currency":"usdttrc20","order_id":"a0-case-1","case":"partially_paid"}',
     );
     return new Response('{"payment_id":9007199254740993,"payment_status":"partially_paid"}', {
@@ -133,7 +136,7 @@ test("explicit sandbox payment sends one synthetic case and retains exact eviden
   assert.equal(JSON.stringify(report).includes(createInput.orderId), false);
 });
 
-test("invoice creation preserves invoice identity, without a simulated payment claim", async () => {
+void test("invoice creation preserves invoice identity, without a simulated payment claim", async () => {
   const { scenario: _scenario, ...invoiceInput } = createInput;
   const report = await createSandboxCase(
     { ...invoiceInput, operation: "invoice" },
@@ -153,8 +156,7 @@ test("invoice creation preserves invoice identity, without a simulated payment c
   assert.equal(report.qualification, "NOT_QUALIFIED");
 });
 
-test("sandbox mutation refuses unsafe input and never retries an uncertain response", async () => {
-  const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
+void test("sandbox mutation refuses unsafe input and never retries an uncertain response", async () => {
   for (const invalid of [
     { ...createInput, base: "https://api.nowpayments.io/v1" },
     { ...createInput, orderId: "customer@example.com" },
