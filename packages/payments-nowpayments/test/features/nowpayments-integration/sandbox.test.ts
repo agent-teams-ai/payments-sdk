@@ -289,7 +289,10 @@ void test("invoice lookup keeps independent IDs, exact amounts and observed pagi
     assert.ok(options);
     assert.equal(options.method, "GET");
     assert.equal(options.redirect, "error");
-    assert.equal(new Headers(options.headers).get("authorization"), "Bearer synthetic-bearer-token");
+    assert.equal(
+      new Headers(options.headers).get("authorization"),
+      "Bearer synthetic-bearer-token",
+    );
     assert.equal(new Headers(options.headers).get("x-api-key"), input.apiKey);
     return new Response(raw);
   });
