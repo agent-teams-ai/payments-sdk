@@ -128,6 +128,38 @@ export function mapDirectPayment(
   };
 }
 
+/** Nonadverse signed callbacks only wake authenticated acquisition. Keep explicit
+ * contradictions and adverse statuses on the existing held-observation path. */
+function notification(
+  payload: Record<string, unknown>,
+  source: EvidenceSource,
+): Observation | undefined {
+  const transactionRef = wireId(payload["payment_id"]);
+  const status = payload["payment_status"];
+  const expected = decimal(payload["pay_amount"]);
+  const actual = decimal(payload["actually_paid"]);
+  if (
+    source.kind !== "verified_webhook" ||
+    transactionRef === undefined ||
+    typeof status !== "string" ||
+    !["waiting", "confirming", "confirmed", "sending", "finished", "failed", "expired"].includes(
+      status,
+    ) ||
+    (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset) ||
+    (payload["price_currency"] !== undefined && payload["price_currency"] !== "usd") ||
+    (status === "finished" && expected !== undefined && actual !== undefined && expected !== actual)
+  ) {
+    return;
+  }
+  return {
+    kind: "unsupported",
+    reason: "authenticated_transaction_read_required",
+    transactionRef,
+    requiresTransactionRead: true,
+    source,
+  };
+}
+
 export function directReceipt(
   scope: PaymentScope,
   bytes: Uint8Array,
@@ -157,7 +189,7 @@ export function directReceipt(
   };
   let observation: Observation;
   try {
-    observation = mapDirectPayment(payload, source);
+    observation = notification(payload, source) ?? mapDirectPayment(payload, source);
   } catch {
     const transactionRef = wireId(payload["payment_id"]);
     observation = {

@@ -1,7 +1,13 @@
-import type { ProviderResult, VerifiedInput, AggregateIdentity } from "../domain/model.js";
+import type {
+  ProviderResult,
+  VerifiedInput,
+  AggregateIdentity,
+  InboxRecord,
+} from "../domain/model.js";
 import type { OperationResult } from "./models/payment-models.js";
 import {
   processInput,
+  notificationTransactionRef,
   publishEvidence,
   reduceObservation,
   publishHeldEvidence,
@@ -33,11 +39,40 @@ export async function ingestVerifiedInput(ctx: PaymentRuntimeContext, input: Ver
   } as const;
 }
 
+/** Acquire outside the store transaction; admit the independent API receipt before retiring
+ * the durable signed notification. Failure leaves the same inbox obligation retryable. */
+async function admitNotificationRead(
+  ctx: PaymentRuntimeContext,
+  record: InboxRecord | undefined,
+): Promise<boolean> {
+  if (record === undefined || record.state === "processed" || record.conflict) {
+    return true;
+  }
+  const ref = notificationTransactionRef(record.input);
+  if (ref === undefined) {
+    return true;
+  }
+  const read = ctx.provider.readTransactionInput;
+  if (read === undefined) {
+    return false;
+  }
+  const receipt = await read(ref);
+  if (
+    receipt.kind !== "succeeded" ||
+    acquiredInputError(ctx, receipt.value, { type: "transaction", id: ref }) !== undefined
+  ) {
+    return false;
+  }
+  const [admission] = await ctx.store.admitVerifiedInputs(ctx.scope, [receipt.value]);
+  return admission?.kind === "admitted" || admission?.kind === "duplicate";
+}
+
 export async function processInbox(
   ctx: PaymentRuntimeContext,
   inputId: string,
 ): Promise<"processed" | "duplicate" | "quarantined" | "conflict" | "recovery_fenced" | "missing"> {
   const { store, producerNamespace, scope, maxBytes } = ctx;
+  let notificationAcquired = false;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const loaded = await store.loadReductionInput(scope, inputId);
     if (!loaded) {
@@ -57,7 +92,13 @@ export async function processInbox(
       publishHeldEvidence(state, scope, producerNamespace, loaded.incompleteReason, maxBytes);
       outcome = "quarantined";
     } else {
-      outcome = processInput(state, scope, inputId);
+      if (!notificationAcquired) {
+        notificationAcquired = await admitNotificationRead(ctx, state.inbox[inputId]);
+        if (!notificationAcquired) {
+          return "conflict";
+        }
+      }
+      outcome = processInput(state, scope, inputId, notificationAcquired);
       publishEvidence(state, scope, producerNamespace, maxBytes);
     }
     const committed = await store.commitReduction(scope, {

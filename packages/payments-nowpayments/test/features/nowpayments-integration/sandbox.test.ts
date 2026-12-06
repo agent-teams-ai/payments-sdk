@@ -395,6 +395,7 @@ function signed(body: string): string {
 
 function syntheticDirect() {
   let calls = 0;
+  let reads = 0;
   let order = "";
   let latest: Record<string, string> = {};
   let lost = false;
@@ -427,6 +428,7 @@ function syntheticDirect() {
         throw new Error("Synthetic response lost after dispatch");
       }
     } else {
+      reads += 1;
       assert.equal(url, "https://api-sandbox.nowpayments.io/v1/payment/p-1050");
     }
     return new Response(JSON.stringify(latest));
@@ -462,6 +464,7 @@ function syntheticDirect() {
     payments,
     provider,
     calls: () => calls,
+    reads: () => reads,
     loseResponse: () => {
       lost = true;
     },
@@ -473,7 +476,7 @@ function syntheticDirect() {
 }
 
 void test("public synthetic provider uses durable one-time binding and authenticated collection proof", async () => {
-  const { payments, provider, calls, set } = syntheticDirect();
+  const { payments, provider, calls, reads, set } = syntheticDirect();
   try {
     const command = { buyerId: "buyer", offerId: "fixed", requestKey: "one" };
     const checkout = await payments.startPurchase(command);
@@ -496,10 +499,12 @@ void test("public synthetic provider uses durable one-time binding and authentic
     const verifiedInput = provider.verifyWebhook(Buffer.from(body), signed(body));
     assert.equal(verifiedInput.kind, "succeeded");
     assert.equal((await payments.ingestVerifiedInput(verifiedInput.value)).kind, "succeeded");
-    await payments.processInbox(verifiedInput.value.inputId);
+    assert.equal(reads(), 0, "Durable IPN admission must not wait for external GET");
+    assert.equal(await payments.processInbox(verifiedInput.value.inputId), "processed");
+    assert.equal(reads(), 1);
     let purchase = await payments.readPurchase("buyer", checkout.value.intentId);
     assert.equal(purchase?.transactions[0]?.completion, undefined);
-    await payments.refreshPurchase("buyer", checkout.value.intentId);
+    await payments.repair();
     purchase = await payments.readPurchase("buyer", checkout.value.intentId);
     const fact = purchase?.transactions[0]?.completion;
     assert.ok(fact);
@@ -602,10 +607,15 @@ void test("authenticated IPN without a provider version is retained without gran
     assert.equal(verified.kind, "succeeded");
     assert.equal(verified.value.observation.kind, "unsupported");
     assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
-    await payments.processInbox(verified.value.inputId);
+    assert.equal(await payments.processInbox(verified.value.inputId), "conflict");
     const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
     assert.equal(purchase?.transactions[0]?.completion, undefined);
-    assert.ok(purchase?.transactions[0]?.flags.includes("unsupported"));
+    set({ updated_at: "2026-12-06T10:02:00Z" });
+    assert.equal(await payments.processInbox(verified.value.inputId), "processed");
+    await payments.repair();
+    const resolved = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.equal(resolved?.transactions[0]?.completion?.source.kind, "authenticated_api");
+    assert.deepEqual(resolved?.transactions[0]?.flags, []);
   } finally {
     payments.stop();
     await payments.drain();

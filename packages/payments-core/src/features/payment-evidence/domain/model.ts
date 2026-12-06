@@ -156,6 +156,8 @@ export type UnsupportedObservation = Readonly<{
   reason: string;
   transactionRef?: string;
   subscriptionRef?: string;
+  /** Signed routing notification, not a versioned financial observation. */
+  requiresTransactionRead?: true;
   source: EvidenceSource;
 }>;
 export type Observation =

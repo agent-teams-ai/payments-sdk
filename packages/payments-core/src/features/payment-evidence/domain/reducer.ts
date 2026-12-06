@@ -318,10 +318,26 @@ export function publishEvidence(
   return messages;
 }
 
+/** Only verified, nonadverse transaction notifications request authenticated acquisition. */
+export function notificationTransactionRef(input: VerifiedInput): string | undefined {
+  const observation = input.observation;
+  if (
+    observation.kind === "unsupported" &&
+    observation.requiresTransactionRead === true &&
+    input.source.kind === "verified_webhook" &&
+    input.source.verification !== undefined &&
+    input.adverseTransactionRef === undefined
+  ) {
+    return observation.transactionRef;
+  }
+  return;
+}
+
 export function processInput(
   state: PaymentState,
   scope: PaymentScope,
   inputId: string,
+  notificationAcquired = false,
 ): "processed" | "duplicate" | "quarantined" {
   let record = state.inbox[inputId];
   if (!record) {
@@ -335,6 +351,14 @@ export function processInput(
     record.state = "quarantined";
     record.issue = "conflicting_input";
     return "quarantined";
+  }
+  if (notificationTransactionRef(record.input) !== undefined) {
+    if (!notificationAcquired) {
+      throw new Error("Notification requires durable authenticated transaction acquisition");
+    }
+    // The original signed bytes remain in custody; only the independent read supplies facts.
+    record.state = "processed";
+    return "processed";
   }
   try {
     const staged = structuredClone(state);

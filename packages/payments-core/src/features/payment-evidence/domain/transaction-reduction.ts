@@ -117,9 +117,9 @@ function combineTransactionReceipts(
   if (previous.fixedPrice === undefined && incoming.fixedPrice === undefined) {
     return mergeFields(previous, incoming);
   }
-  return incoming.source.kind === "authenticated_api" || previous.source.kind !== "authenticated_api"
-    ? incoming
-    : previous;
+  const preferIncoming =
+    incoming.source.kind === "authenticated_api" || previous.source.kind !== "authenticated_api";
+  return preferIncoming ? incoming : previous;
 }
 
 function usesFixedQuote(state: PaymentState, transactionRef: string): boolean {
