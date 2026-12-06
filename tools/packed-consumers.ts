@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parse } from "yaml";
 import { command, packPackages, pnpm, repository } from "./package-artifacts.ts";
 import { qualifyNpmConsumer, qualifyNpmQueueConsumer, type ConsumerPackage } from "./packed-npm.ts";
@@ -126,6 +126,13 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   );
   const output = await command(process.execPath, ["--test", "sandbox.test.ts"], target);
   console.log(output);
+  // Retain the exact tested pair for the stacked consumer; keep it outside the release set.
+  if (process.argv[2] === undefined) {
+    const handoff = join(repository, ".artifacts", "nowpayments-candidate");
+    await mkdir(handoff, { recursive: true });
+    await copyFile(archive, join(handoff, basename(archive)));
+    await copyFile(core, join(handoff, basename(core)));
+  }
   const proof = {
     status: "passed",
     candidateOnly: true,
@@ -133,6 +140,9 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
     node: process.versions.node,
     archiveSha256: createHash("sha256")
       .update(await readFile(archive))
+      .digest("hex"),
+    coreArchiveSha256: createHash("sha256")
+      .update(await readFile(core))
       .digest("hex"),
     resolvers: profiles,
     standaloneInstall: true,
