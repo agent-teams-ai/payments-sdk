@@ -179,6 +179,15 @@ void test(
       runtime = await open();
       assert.deepEqual(await runtime.startPurchase(command), purchase);
       assert.deepEqual(await runtime.readDeliveries("consumer"), deliveries);
+      const duplicate = createProvider().verifyWebhook(Buffer.from(body), signature);
+      assert.equal(duplicate.kind, "succeeded");
+      assert.equal(duplicate.value.inputId, notification.value.inputId);
+      const admission = await runtime.ingestVerifiedInput(duplicate.value);
+      assert.equal(admission.kind, "succeeded");
+      assert.equal(admission.value?.kind, "duplicate");
+      assert.equal(await runtime.processInbox(duplicate.value.inputId), "duplicate");
+      assert.equal(reads, 2, "A fresh verification of the same callback must not reopen work");
+      assert.deepEqual(await runtime.readDeliveries("consumer"), deliveries);
       for (const message of deliveries) {
         assert.equal(
           await runtime.acknowledgeDelivery("consumer", message.messageId, message.bodyDigest),
