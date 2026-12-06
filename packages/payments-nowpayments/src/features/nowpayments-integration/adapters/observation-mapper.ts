@@ -199,14 +199,13 @@ export function directReceipt(
       source,
     };
   }
+  const adverseRef = payload["payment_status"] === "refunded" ? wireId(payload["payment_id"]) : undefined;
   return {
     scope,
     inputId: receiptId,
     source,
     observation,
     retainedRepresentation,
-    ...(payload["payment_status"] === "refunded" && observation.transactionRef !== undefined
-      ? { adverseTransactionRef: observation.transactionRef }
-      : {}),
+    ...(adverseRef === undefined ? {} : { adverseTransactionRef: adverseRef }),
   };
 }
