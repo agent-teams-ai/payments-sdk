@@ -107,6 +107,21 @@ function comparableCompletion(fact: CompletionFact): unknown {
   });
 }
 
+/** A fixed-price receipt is indivisible proof, including before a purchase is bound.
+ * Prefer the authenticated read to a compatible webhook, never merge their fields.
+ * The version certificate independently retains all conflicting known values. */
+function combineTransactionReceipts(
+  previous: TransactionObservation,
+  incoming: TransactionObservation,
+): TransactionObservation {
+  if (previous.fixedPrice === undefined && incoming.fixedPrice === undefined) {
+    return mergeFields(previous, incoming);
+  }
+  return incoming.source.kind === "authenticated_api" || previous.source.kind !== "authenticated_api"
+    ? incoming
+    : previous;
+}
+
 function usesFixedQuote(state: PaymentState, transactionRef: string): boolean {
   const binding = state.bindings[transactionRef];
   return binding !== undefined && state.intents[binding.intentId]?.offer.fixedQuote !== undefined;
@@ -117,10 +132,9 @@ function classifyCurrentTransaction(
   scope: PaymentScope,
   aggregate: TransactionAggregate,
   observation: TransactionObservation,
-  effective: TransactionObservation,
 ): Classification {
   if (!usesFixedQuote(state, observation.transactionRef)) {
-    return classifyCompletion(state, scope, effective);
+    return classifyCompletion(state, scope, observation);
   }
   const current = aggregate.current;
   if (
@@ -130,7 +144,7 @@ function classifyCurrentTransaction(
   ) {
     return { kind: "held", reason: "conflict" };
   }
-  // Do not upgrade webhook-only fields to authenticated collection proof during a merge.
+  // Fixed-price observations reach this classifier as independent receipts, not merged proof.
   return classifyCompletion(state, scope, observation);
 }
 
@@ -162,7 +176,7 @@ export function reduceTransaction(
       aggregate.revision += 1;
       return;
     }
-    effective = mergeFields(sameVersion, observation);
+    effective = combineTransactionReceipts(sameVersion, observation);
     aggregate.observations[aggregate.observations.indexOf(sameVersion)] = effective;
   } else {
     aggregate.observations.push(observation);
@@ -172,13 +186,7 @@ export function reduceTransaction(
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
   bindRenewal(state, effective);
-  const classification = classifyCurrentTransaction(
-    state,
-    scope,
-    aggregate,
-    observation,
-    effective,
-  );
+  const classification = classifyCurrentTransaction(state, scope, aggregate, effective);
   if (classification.kind === "commercial") {
     if (aggregate.completion) {
       if (

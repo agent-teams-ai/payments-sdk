@@ -3249,3 +3249,63 @@ void test("store evidence without item identities rejects partial positional com
     /conflicting or unrelated event identities/u,
   );
 });
+
+void test("fixed-quote receipts cannot combine incomplete evidence before binding or during replay", async () => {
+  const context = setup();
+  context.replaceOffer({
+    ...offer(),
+    lines: [],
+    fixedQuote: {
+      quoteId: "fixed-quote",
+      benefitSlotId: "allowance",
+      amount: money("USD", "1000"),
+    },
+  });
+  // Fixture-only capability. The actual provider supplies this at composition.
+  Object.assign(context.provider.capabilities, { fixedQuote: true });
+  context.replaceCreate(async (command) => {
+    const base = transaction("fixed-late", "fixed-quote-half-a", "one_time", {
+      fixedPrice: yes(money("USD", "1000")),
+      intentCorrelation: yes(command.intentId),
+      origin: unknown,
+      customerRef: unknown,
+      subscriptionRef: unknown,
+      lines: unknown,
+      total: unknown,
+    });
+    await observe(context, base);
+    await observe(context, {
+      ...base,
+      fixedPrice: unknown,
+      total: yes(money("USD", "1000")),
+      source: source("fixed-quote-half-b"),
+    });
+    return {
+      kind: "succeeded",
+      value: {
+        intentId: command.intentId,
+        transactionRef: "fixed-late",
+        checkout: { token: "fixed-late" },
+      },
+    };
+  });
+  const checkout = await purchase(context);
+  await context.payments.repair();
+  const before = await context.payments.readPurchase("buyer", checkout.intentId);
+  assert.equal(before?.transactions[0]?.completion, undefined);
+  await observe(
+    context,
+    transaction("fixed-late", "fixed-quote-full", "one_time", {
+      fixedPrice: yes(money("USD", "1000")),
+      intentCorrelation: yes(checkout.intentId),
+      origin: unknown,
+      customerRef: unknown,
+      subscriptionRef: unknown,
+      lines: unknown,
+    }),
+  );
+  const after = await context.payments.readPurchase("buyer", checkout.intentId);
+  assert.equal(after?.transactions[0]?.completion?.classification, "one_time");
+  assert.deepEqual(after?.transactions[0]?.flags, []);
+  assert.equal(after?.transactions[0]?.completion?.source.receiptId, "fixed-quote-full");
+});
