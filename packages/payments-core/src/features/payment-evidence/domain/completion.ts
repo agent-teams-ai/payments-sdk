@@ -314,6 +314,22 @@ function completionLines(
 /** Fixed-price processors do not expose provider line/customer/subscription identities.
  * Use a durable checkout binding, the observed exact order correlation and independent
  * authenticated collection proof. Local quote identity is carried by the immutable offer. */
+function fixedQuoteBindingMatches(
+  observation: TransactionObservation,
+  intent: PurchaseIntent,
+  binding: TransactionBinding,
+): boolean {
+  return (
+    binding.purpose === "commercial" &&
+    binding.buyerId === intent.buyerId &&
+    known(observation.intentCorrelation) &&
+    observation.intentCorrelation.value === intent.intentId &&
+    (!known(observation.subscriptionRef) || observation.subscriptionRef.value === null) &&
+    (!known(observation.lines) || observation.lines.value.length === 0) &&
+    (!known(observation.origin) || transactionOriginMeaning(observation.origin.value) === "checkout")
+  );
+}
+
 function fixedQuoteFields(
   observation: TransactionObservation,
   intent: PurchaseIntent,
@@ -327,18 +343,11 @@ function fixedQuoteFields(
     observation.fixedPrice === undefined ||
     !known(observation.fixedPrice) ||
     !known(observation.total) ||
-    !known(observation.currency) ||
-    !known(observation.intentCorrelation)
+    !known(observation.currency)
   ) {
     return "incomplete";
   }
-  if (
-    binding.purpose !== "commercial" ||
-    binding.buyerId !== intent.buyerId ||
-    observation.intentCorrelation.value !== intent.intentId ||
-    (known(observation.subscriptionRef) && observation.subscriptionRef.value !== null) ||
-    (known(observation.lines) && observation.lines.value.length !== 0)
-  ) {
+  if (!fixedQuoteBindingMatches(observation, intent, binding)) {
     return "ownership_mismatch";
   }
   const requested = observation.fixedPrice.value;
