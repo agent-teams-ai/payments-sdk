@@ -19,7 +19,10 @@ export const directAsset = "usdttrc20";
 // This is a conservative synthetic profile, not live network qualification.
 export function compatibleDirectNetwork(payload: Record<string, unknown>): boolean {
   const network = payload["network"];
-  return network === undefined || (typeof network === "string" && network.toLowerCase() === "trx");
+  if (network === undefined) {
+    return true;
+  }
+  return typeof network === "string" && network.toLowerCase() === "trx";
 }
 
 export function wireId(value: unknown): string | undefined {
@@ -153,6 +156,9 @@ function notification(
   const actual = decimal(payload["actually_paid"]);
   const price = usd(payload["price_amount"]);
   const paid = usd(payload["actually_paid_at_fiat"]);
+  const assetMismatch = expected !== undefined && actual !== undefined && expected !== actual;
+  const fiatMismatch =
+    price !== undefined && paid !== undefined && price.minorUnits !== paid.minorUnits;
   if (
     source.kind !== "verified_webhook" ||
     transactionRef === undefined ||
@@ -163,11 +169,7 @@ function notification(
     !compatibleDirectNetwork(payload) ||
     (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset) ||
     (payload["price_currency"] !== undefined && payload["price_currency"] !== "usd") ||
-    (status === "finished" && expected !== undefined && actual !== undefined && expected !== actual) ||
-    (status === "finished" &&
-      price !== undefined &&
-      paid !== undefined &&
-      price.minorUnits !== paid.minorUnits)
+    (status === "finished" && (assetMismatch || fiatMismatch))
   ) {
     return;
   }
