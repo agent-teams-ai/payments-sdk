@@ -31,6 +31,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:fast
+      - name: Diagnose exact candidate format and lint (temporary)
+        if: failure()
+        run: |
+          formatter=$(node -e 'const {resolve}=require("node:path"); const root=resolve("node_modules/.pnpm/oxfmt@0.74.0/node_modules/oxfmt"); const manifest=require(root+"/package.json"); console.log(resolve(root,typeof manifest.bin==="string"?manifest.bin:manifest.bin.oxfmt));')
+          "$formatter" packages/payments-nowpayments/src/features/nowpayments-integration/composition/public.ts packages/payments-nowpayments/test/features/nowpayments-integration/sandbox.test.ts tools/packed-consumers.ts tools/test/toolchain-adoption.test.ts
+          git diff -- packages/payments-nowpayments tools/packed-consumers.ts tools/test/toolchain-adoption.test.ts
+          git restore -- packages/payments-nowpayments tools/packed-consumers.ts tools/test/toolchain-adoption.test.ts
+          pnpm test:nowpayments
+          pnpm lint
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-build
