@@ -8,6 +8,8 @@ governedRoots:
   - packages/payments-postgres/test
   - packages/payments-get-modular/src
   - packages/payments-get-modular/test
+  - packages/payments-nowpayments/src
+  - packages/payments-nowpayments/test
   - tools
   - tests
   - examples
