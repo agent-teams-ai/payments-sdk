@@ -15,12 +15,7 @@ const numericFields = [
   "actually_paid_at_fiat",
   "outcome_amount",
 ] as const;
-const identifierFields = [
-  "payment_id",
-  "invoice_id",
-  "purchase_id",
-  "parent_payment_id",
-] as const;
+const identifierFields = ["payment_id", "invoice_id", "purchase_id", "parent_payment_id"] as const;
 const textFields = [
   "payment_status",
   "price_currency",
@@ -41,11 +36,7 @@ type FieldEvidence =
   | Readonly<{ kind: "missing" | "null" | "redacted" }>
   | Readonly<{ kind: "number" | "string" | "sha256"; value: string }>;
 
-function field(
-  payload: Record<string, unknown>,
-  key: string,
-  allowed: RegExp,
-): FieldEvidence {
+function field(payload: Record<string, unknown>, key: string, allowed: RegExp): FieldEvidence {
   if (!Object.hasOwn(payload, key)) return { kind: "missing" };
   const value = payload[key];
   if (value === null) return { kind: "null" };
