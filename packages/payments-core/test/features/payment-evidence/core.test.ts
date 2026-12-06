@@ -3309,3 +3309,13 @@ void test("fixed-quote receipts cannot combine incomplete evidence before bindin
   assert.deepEqual(after.transactions[0].flags, []);
   assert.equal(after.transactions[0].completion.source.receiptId, "fixed-quote-full");
 });
+
+void test("receipt admission rejects inconsistent authentication authority", async () => {
+  const context = setup();
+  const observation = transaction("authority-mismatch", "authority-mismatch", "one_time");
+  const receipt = input(observation);
+  const webhook = eventSource(receipt.source.receiptId, "verified_webhook");
+  const rejected = await context.payments.ingestVerifiedInput({ ...receipt, source: webhook });
+  assert.deepEqual(rejected, { kind: "rejected", code: "validation" });
+  assert.equal(await context.payments.processInbox(receipt.inputId), "missing");
+});

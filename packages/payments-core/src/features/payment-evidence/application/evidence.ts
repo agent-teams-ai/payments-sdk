@@ -27,6 +27,7 @@ export async function ingestVerifiedInput(ctx: PaymentRuntimeContext, input: Ver
   assertIdentifier(input.inputId);
   assertIdentifier(input.source.receiptId);
   if (
+    input.source.kind !== input.observation.source.kind ||
     input.source.receiptId !== input.observation.source.receiptId ||
     input.source.representationDigest !== input.observation.source.representationDigest ||
     (input.source.kind === "verified_webhook" && !input.source.verification)
