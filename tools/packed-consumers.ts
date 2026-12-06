@@ -97,11 +97,18 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
     );
     await command(process.execPath, [compiler, "-p", "tsconfig.json"], target);
   }
+  const candidateTest = await readFile(
+    join(
+      repository,
+      "packages/payments-nowpayments/test/features/nowpayments-integration/sandbox.test.ts",
+    ),
+    "utf8",
+  );
+  const sourceImport = 'from "../../../src/index.ts"';
+  assert.equal(candidateTest.split(sourceImport).length, 2, "Expected one source facade import");
   await writeFile(
     join(target, "sandbox.test.ts"),
-    await readFile(
-      join(repository, "packages/payments-nowpayments/test/features/nowpayments-integration/sandbox.test.ts"),
-    ),
+    candidateTest.replace(sourceImport, `from "${name}"`),
   );
   const output = await command(process.execPath, ["--test", "sandbox.test.ts"], target);
   console.log(output);

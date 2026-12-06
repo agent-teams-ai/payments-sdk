@@ -6,7 +6,7 @@ import {
   createSandboxCase,
   readSandboxPayment,
   verifySandboxIpn,
-} from "@agent-teams/payments-nowpayments";
+} from "../../../src/index.ts";
 
 const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
 
