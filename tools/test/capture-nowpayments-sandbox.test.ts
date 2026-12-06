@@ -11,7 +11,8 @@ const input = {
 };
 
 test("sandbox GET captures exact numeric lexemes without granting or logging credentials", async () => {
-  const raw = '{"payment_id":9007199254740993,"invoice_id":"42","payment_status":"finished","price_amount":10.00,"actually_paid":9.999999999999999999,"actually_paid_at_fiat":null,"order_id":"synthetic-order","pay_address":"PRIVATE","api_key":"synthetic-key-not-for-publication"}';
+  const raw =
+    '{"payment_id":9007199254740993,"invoice_id":"42","payment_status":"finished","price_amount":10.00,"actually_paid":9.999999999999999999,"actually_paid_at_fiat":null,"order_id":"synthetic-order","pay_address":"PRIVATE","api_key":"synthetic-key-not-for-publication"}';
   let calls = 0;
   const report = await captureSandboxPayment(input, async (url, options) => {
     calls += 1;
@@ -29,7 +30,10 @@ test("sandbox GET captures exact numeric lexemes without granting or logging cre
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "9007199254740993" });
   assert.deepEqual(report.fields["invoice_id"], { kind: "string", value: "42" });
   assert.deepEqual(report.fields["price_amount"], { kind: "number", value: "10.00" });
-  assert.deepEqual(report.fields["actually_paid"], { kind: "number", value: "9.999999999999999999" });
+  assert.deepEqual(report.fields["actually_paid"], {
+    kind: "number",
+    value: "9.999999999999999999",
+  });
   assert.deepEqual(report.fields["actually_paid_at_fiat"], { kind: "null" });
   assert.deepEqual(report.fields["outcome_amount"], { kind: "missing" });
   assert.deepEqual(report.fields["order_id"], {
