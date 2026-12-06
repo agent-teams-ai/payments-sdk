@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  captureSandboxInvoicePayments,
   captureSandboxPayment,
   createSandboxCase,
   maxSandboxBodyBytes,
@@ -46,19 +47,27 @@ if (
               ...connection,
               paymentId: process.env["NOWPAYMENTS_SANDBOX_PAYMENT_ID"] ?? "",
             })
-          : await createSandboxCase({
-              ...connection,
-              operation: operation as SandboxCreate["operation"],
-              orderId: process.env["NOWPAYMENTS_SANDBOX_ORDER_ID"] ?? "",
-              priceUsd: Number(process.env["NOWPAYMENTS_SANDBOX_PRICE_USD"] ?? ""),
-              payCurrency: process.env["NOWPAYMENTS_SANDBOX_PAY_CURRENCY"] ?? "",
-              ...(process.env["NOWPAYMENTS_SANDBOX_CASE"] === undefined
-                ? {}
-                : { scenario: process.env["NOWPAYMENTS_SANDBOX_CASE"] as SandboxCase }),
-              ...(process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] === undefined
-                ? {}
-                : { callbackUrl: process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] }),
-            });
+          : operation === "list"
+            ? await captureSandboxInvoicePayments({
+                ...connection,
+                invoiceId: process.env["NOWPAYMENTS_SANDBOX_INVOICE_ID"] ?? "",
+                page: Number(process.env["NOWPAYMENTS_SANDBOX_PAGE"] ?? "0"),
+                limit: Number(process.env["NOWPAYMENTS_SANDBOX_LIMIT"] ?? "10"),
+                bearerToken: process.env["NOWPAYMENTS_SANDBOX_BEARER_TOKEN"] ?? "",
+              })
+            : await createSandboxCase({
+                ...connection,
+                operation: operation as SandboxCreate["operation"],
+                orderId: process.env["NOWPAYMENTS_SANDBOX_ORDER_ID"] ?? "",
+                priceUsd: Number(process.env["NOWPAYMENTS_SANDBOX_PRICE_USD"] ?? ""),
+                payCurrency: process.env["NOWPAYMENTS_SANDBOX_PAY_CURRENCY"] ?? "",
+                ...(process.env["NOWPAYMENTS_SANDBOX_CASE"] === undefined
+                  ? {}
+                  : { scenario: process.env["NOWPAYMENTS_SANDBOX_CASE"] as SandboxCase }),
+                ...(process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] === undefined
+                  ? {}
+                  : { callbackUrl: process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] }),
+              });
       console.log(JSON.stringify(report, null, 2));
       if (report.httpStatus < 200 || report.httpStatus >= 300) {
         process.exitCode = 1;

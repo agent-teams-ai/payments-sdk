@@ -6,6 +6,7 @@ const numericFields = [
   "pay_amount",
   "actually_paid",
   "actually_paid_at_fiat",
+  "amount_received",
   "outcome_amount",
 ] as const;
 const identifierFields = [
@@ -19,9 +20,12 @@ const textFields = [
   "payment_status",
   "price_currency",
   "pay_currency",
+  "network",
   "outcome_currency",
   "created_at",
   "updated_at",
+  "valid_until",
+  "expiration_estimate_date",
 ] as const;
 
 export class NumberToken {
@@ -56,10 +60,28 @@ export function digest(value: Uint8Array | string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function countRootKeys(text: string, flatOnly: boolean): number {
-  // JSON.parse validates grammar. Count root keys outside string tokens to
-  // reject ambiguous duplicate root keys. Only the IPN candidate requires a
-  // flat body; API probes may retain unknown nested data via the raw digest.
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof NumberToken)
+  );
+}
+
+function keyCount(value: unknown): number {
+  if (Array.isArray(value)) {
+    return (value as readonly unknown[]).reduce<number>((count, item) => count + keyCount(item), 0);
+  }
+  if (isRecord(value)) {
+    const values = Object.values(value);
+    return values.reduce<number>((count, item) => count + keyCount(item), values.length);
+  }
+  return 0;
+}
+
+/** Bound nesting before JSON.parse's reviver; skip strings in a linear scan. */
+function countWireKeys(text: string, flatOnly: boolean): number {
   let depth = 0;
   let keys = 0;
   let inString = false;
@@ -79,12 +101,12 @@ function countRootKeys(text: string, flatOnly: boolean): number {
       inString = true;
     } else if (token === "{" || token === "[") {
       depth += 1;
-      if (flatOnly && depth > 1) {
-        throw new Error("Nested sandbox IPN representation is not qualified");
+      if (depth > 32 || (flatOnly && depth > 1)) {
+        throw new Error("Nested sandbox representation is not qualified");
       }
     } else if (token === "}" || token === "]") {
       depth -= 1;
-    } else if (token === ":" && depth === 1) {
+    } else if (token === ":") {
       keys += 1;
     }
   }
@@ -96,6 +118,7 @@ export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<s
     throw new Error("Response exceeds capture limit");
   }
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const keys = countWireKeys(text, flatOnly);
   const parsed: unknown = JSON.parse(
     text,
     (_key: string, value: unknown, context?: { source?: string }): unknown => {
@@ -108,19 +131,13 @@ export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<s
       return new NumberToken(context.source);
     },
   );
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    Array.isArray(parsed) ||
-    parsed instanceof NumberToken
-  ) {
+  if (!isRecord(parsed)) {
     throw new Error("Expected a payment response object");
   }
-  const payload = parsed as Record<string, unknown>;
-  if (countRootKeys(text, flatOnly) !== Object.keys(payload).length) {
+  if (keys !== keyCount(parsed)) {
     throw new Error("Ambiguous sandbox representation");
   }
-  return payload;
+  return parsed;
 }
 
 export function fieldsFrom(payload: Record<string, unknown>): Record<string, FieldEvidence> {
@@ -144,4 +161,22 @@ export function fieldsFrom(payload: Record<string, unknown>): Record<string, Fie
           ? { kind: "redacted" }
           : { kind: "missing" };
   return fields;
+}
+
+export function listFieldsFrom(payload: Record<string, unknown>, limit: number) {
+  const data = payload["data"];
+  if (!Array.isArray(data) || data.length > limit) {
+    throw new Error("Invalid sandbox payment page");
+  }
+  const payments = (data as readonly unknown[]).map((row) => {
+    if (!isRecord(row)) {
+      throw new Error("Invalid sandbox payment row");
+    }
+    return fieldsFrom(row);
+  });
+  const pagination: Record<string, FieldEvidence> = {};
+  for (const key of ["page", "limit", "total", "pagesCount", "pages_count"]) {
+    pagination[key] = field(payload, key, /^\d{1,20}$/u);
+  }
+  return { payments, pagination };
 }

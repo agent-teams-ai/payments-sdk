@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import {
+  captureSandboxInvoicePayments,
   captureSandboxPayment,
   createSandboxCase,
+  readSandboxInvoicePayments,
   readSandboxPayment,
   verifySandboxIpn,
 } from "../../../src/index.ts";
@@ -265,4 +267,92 @@ void test("root scanner respects escaped strings and rejects duplicate decoded k
     ),
     /Ambiguous/u,
   );
+});
+
+const listInput = {
+  base: input.base,
+  apiKey: input.apiKey,
+  merchantScope: input.merchantScope,
+  bearerToken: "synthetic-bearer-token",
+  invoiceId: "42",
+  page: 0,
+  limit: 2,
+};
+
+void test("invoice lookup keeps independent IDs, exact amounts and observed pagination", async () => {
+  let calls = 0;
+  const raw =
+    '{"data":[{"invoice_id":42,"payment_id":9007199254740993,"actually_paid":9.999999999999999999},{"invoice_id":"42","payment_id":"p2"}],"page":0,"limit":2,"total":3,"pagesCount":2}';
+  const result = await captureSandboxInvoicePayments(listInput, async (url, options) => {
+    calls += 1;
+    assert.equal(url, `${input.base}/payment/?invoiceId=42&page=0&limit=2`);
+    assert.ok(options);
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(new Headers(options.headers).get("authorization"), "Bearer synthetic-bearer-token");
+    assert.equal(new Headers(options.headers).get("x-api-key"), input.apiKey);
+    return new Response(raw);
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.qualification, "NOT_QUALIFIED");
+  assert.equal(result.responseSha256, createHash("sha256").update(raw).digest("hex"));
+  assert.ok("payments" in result);
+  assert.equal(result.payments.length, 2);
+  assert.deepEqual(result.payments[0]?.["payment_id"], {
+    kind: "number",
+    value: "9007199254740993",
+  });
+  assert.deepEqual(result.payments[0]?.["actually_paid"], {
+    kind: "number",
+    value: "9.999999999999999999",
+  });
+  assert.deepEqual(result.payments[1]?.["payment_id"], { kind: "string", value: "p2" });
+  assert.deepEqual(result.pagination["pagesCount"], { kind: "number", value: "2" });
+  assert.equal(JSON.stringify(result).includes(listInput.bearerToken), false);
+  const receipt = await readSandboxInvoicePayments(listInput, async () => new Response(raw));
+  assert.equal(Buffer.from(receipt.body).toString("utf8"), raw);
+  assert.equal("bearerToken" in receipt, false);
+});
+
+void test("list refuses malformed rows, duplicate nested keys and credential echoes", async () => {
+  for (const raw of [
+    '{"data":null}',
+    '{"data":[{"payment_id":"p1","payment_id":"p2"}]}',
+    '{"data":[[]]}',
+    '{"data":[{"payment_status":"synthetic-bearer-token"}]}',
+    '{"data":[{},{},{}]}',
+  ]) {
+    await assert.rejects(captureSandboxInvoicePayments(listInput, async () => new Response(raw)));
+  }
+});
+
+void test("empty and unauthorized pages remain unqualified without implicit retries", async () => {
+  let calls = 0;
+  const empty = await captureSandboxInvoicePayments(listInput, async () => {
+    calls += 1;
+    return new Response('{"data":[],"page":0,"total":0}');
+  });
+  assert.ok("payments" in empty);
+  assert.deepEqual(empty.payments, []);
+  assert.equal(empty.qualification, "NOT_QUALIFIED");
+  const denied = await captureSandboxInvoicePayments(listInput, async () => {
+    calls += 1;
+    return new Response("PRIVATE", { status: 401 });
+  });
+  assert.equal(calls, 2);
+  assert.equal(denied.httpStatus, 401);
+  assert.equal("payments" in denied, false);
+  assert.equal(denied.qualification, "NOT_QUALIFIED");
+});
+
+void test("invalid list configuration is refused before transport", async () => {
+  for (const invalid of [
+    { ...listInput, invoiceId: "../payment" },
+    { ...listInput, page: -1 },
+    { ...listInput, limit: 51 },
+    { ...listInput, bearerToken: "" },
+    { ...listInput, base: "https://api.nowpayments.io/v1" },
+  ]) {
+    await assert.rejects(captureSandboxInvoicePayments(invalid, unexpected));
+  }
 });

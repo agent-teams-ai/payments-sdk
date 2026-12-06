@@ -36,6 +36,8 @@ type SandboxConnection = Readonly<{
 }>;
 
 export type SandboxRead = SandboxConnection & Readonly<{ paymentId: string }>;
+export type SandboxList = SandboxConnection &
+  Readonly<{ invoiceId: string; page: number; limit: number; bearerToken: string }>;
 export type SandboxCase = "success" | "common" | "failed" | "partially_paid";
 export type SandboxCreate = SandboxConnection &
   Readonly<{
@@ -63,6 +65,7 @@ type ProbeRequest = Readonly<{
   method: "GET" | "POST";
   path: string;
   body?: string;
+  bearerToken?: string;
 }>;
 
 export type SandboxReceipt = Readonly<{
@@ -86,6 +89,9 @@ async function requestReceipt(
     headers: {
       "x-api-key": apiKey,
       accept: "application/json",
+      ...(request.bearerToken === undefined
+        ? {}
+        : { authorization: `Bearer ${request.bearerToken}` }),
       ...(request.body === undefined ? {} : { "content-type": "application/json" }),
     },
     ...(request.body === undefined ? {} : { body: request.body }),
@@ -114,6 +120,36 @@ export async function readSandboxPayment(
     throw new Error("Invalid payment ID");
   }
   return requestReceipt(input, { method: "GET", path: `/payment/${input.paymentId}` }, transport);
+}
+
+/** Read one bounded authenticated page. No refresh, retry or inferred completion. */
+export async function readSandboxInvoicePayments(
+  input: SandboxList,
+  transport: typeof fetch = fetch,
+): Promise<SandboxReceipt> {
+  const { invoiceId, page, limit, bearerToken } = input;
+  if (!/^[A-Za-z0-9_-]{1,64}$/u.test(invoiceId)) {
+    throw new Error("Invalid invoice ID");
+  }
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 0 ||
+    page > 1_000_000 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 50
+  ) {
+    throw new Error("Invalid bounded page");
+  }
+  if (!/^[A-Za-z0-9._~-]{1,4096}$/u.test(bearerToken)) {
+    throw new Error("Existing sandbox bearer token required");
+  }
+  const query = new URLSearchParams({ invoiceId, page: String(page), limit: String(limit) });
+  return requestReceipt(
+    input,
+    { method: "GET", path: `/payment/?${query.toString()}`, bearerToken },
+    transport,
+  );
 }
 
 const cases = new Set(["success", "common", "failed", "partially_paid"]);
