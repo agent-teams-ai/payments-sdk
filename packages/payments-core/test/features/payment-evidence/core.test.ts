@@ -3306,6 +3306,6 @@ void test("fixed-quote receipts cannot combine incomplete evidence before bindin
   );
   const after = await context.payments.readPurchase("buyer", checkout.intentId);
   assert.equal(after?.transactions[0]?.completion?.classification, "one_time");
-  assert.deepEqual(after?.transactions[0]?.flags, []);
-  assert.equal(after?.transactions[0]?.completion?.source.receiptId, "fixed-quote-full");
+  assert.deepEqual(after.transactions[0].flags, []);
+  assert.equal(after.transactions[0].completion?.source.receiptId, "fixed-quote-full");
 });

@@ -615,7 +615,7 @@ void test("authenticated IPN without a provider version is retained without gran
     await payments.repair();
     const resolved = await payments.readPurchase("buyer", checkout.value.intentId);
     assert.equal(resolved?.transactions[0]?.completion?.source.kind, "authenticated_api");
-    assert.deepEqual(resolved?.transactions[0]?.flags, []);
+    assert.deepEqual(resolved.transactions[0].flags, []);
   } finally {
     payments.stop();
     await payments.drain();
