@@ -15,7 +15,13 @@ const numericFields = [
   "actually_paid_at_fiat",
   "outcome_amount",
 ] as const;
-const identifierFields = ["id", "payment_id", "invoice_id", "purchase_id", "parent_payment_id"] as const;
+const identifierFields = [
+  "id",
+  "payment_id",
+  "invoice_id",
+  "purchase_id",
+  "parent_payment_id",
+] as const;
 const textFields = [
   "payment_status",
   "price_currency",
@@ -147,11 +153,7 @@ type ProbeRequest = Readonly<{
   body?: string;
 }>;
 
-async function capture(
-  input: SandboxConnection,
-  request: ProbeRequest,
-  transport: typeof fetch,
-) {
+async function capture(input: SandboxConnection, request: ProbeRequest, transport: typeof fetch) {
   validateConnection(input);
   const url = `${input.base}${request.path}`;
   const response = await transport(url, {
@@ -268,7 +270,9 @@ if (
     if (report.httpStatus < 200 || report.httpStatus >= 300) process.exitCode = 1;
   } catch {
     // No raw error, response, credential, or authorization header in logs.
-    console.error("Sandbox evidence capture failed; no qualification recorded. Never retry an unknown POST automatically.");
+    console.error(
+      "Sandbox evidence capture failed; no qualification recorded. Never retry an unknown POST automatically.",
+    );
     process.exitCode = 1;
   }
 }
