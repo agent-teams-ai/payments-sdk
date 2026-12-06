@@ -73,7 +73,12 @@ function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
       return new NumberToken(context.source);
     },
   );
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed) ||
+    parsed instanceof NumberToken
+  ) {
     throw new Error("Expected a payment response object");
   }
   const payload = parsed as Record<string, unknown>;
@@ -155,8 +160,12 @@ export async function captureSandboxPayment(
     httpStatus: response.status,
     responseSha256: digest(bytes),
   };
-  if (!response.ok) return report;
-  return { ...report, fields: fieldsFrom(bytes) };
+  const result = response.ok ? { ...report, fields: fieldsFrom(bytes) } : report;
+  // Refuse even allowlisted fields if the provider unexpectedly echoes our credential.
+  if (JSON.stringify(result).includes(input.apiKey)) {
+    throw new Error("Credential appeared in report");
+  }
+  return result;
 }
 
 if (
