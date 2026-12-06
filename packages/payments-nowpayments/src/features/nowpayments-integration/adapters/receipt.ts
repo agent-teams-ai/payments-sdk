@@ -87,8 +87,22 @@ export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<s
   // flat body; API probes may retain unknown nested data via the raw digest.
   let depth = 0;
   let keys = 0;
-  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|\{|\}|\[|\]|:/gsu)) {
-    if (token === "{" || token === "[") {
+  let inString = false;
+  let escaped = false;
+  for (const token of text) {
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (token === "\\") {
+        escaped = true;
+      } else if (token === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (token === '"') {
+      inString = true;
+    } else if (token === "{" || token === "[") {
       depth += 1;
       if (flatOnly && depth > 1) {
         throw new Error("Nested sandbox IPN representation is not qualified");
