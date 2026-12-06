@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -63,9 +64,13 @@ function digest(value: Uint8Array | string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
+function parseFlatObject(bytes: Uint8Array): Record<string, unknown> {
+  if (bytes.byteLength > maxBytes) {
+    throw new Error("Response exceeds capture limit");
+  }
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const parsed: unknown = JSON.parse(
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    text,
     (_key: string, value: unknown, context?: { source?: string }): unknown => {
       if (typeof value !== "number") {
         return value;
@@ -85,6 +90,27 @@ function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
     throw new Error("Expected a payment response object");
   }
   const payload = parsed as Record<string, unknown>;
+  // A0 qualifies only unambiguous flat callbacks/receipts. JSON.parse validates the
+  // grammar; scan string tokens as a whole so embedded punctuation is not counted.
+  let braces = 0;
+  let keys = 0;
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|\{|\}|\[|\]|:/gu)) {
+    if (token === "[" || token === "]") {
+      throw new Error("Nested sandbox representation is not qualified");
+    }
+    if (token === "{" || token === "}") {
+      braces += 1;
+    } else if (token === ":") {
+      keys += 1;
+    }
+  }
+  if (braces !== 2 || keys !== Object.keys(payload).length) {
+    throw new Error("Ambiguous or nested sandbox representation");
+  }
+  return payload;
+}
+
+function fieldsFrom(payload: Record<string, unknown>): Record<string, FieldEvidence> {
   const fields: Record<string, FieldEvidence> = {};
   for (const key of numericFields) {
     fields[key] = field(payload, key, /^-?\d{1,100}(?:\.\d{1,100})?(?:[eE][+-]?\d{1,4})?$/u);
@@ -105,6 +131,54 @@ function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
           ? { kind: "redacted" }
           : { kind: "missing" };
   return fields;
+}
+
+// The provider's documented flat-object JSON.stringify/HMAC profile is only a
+// candidate until checked against an authentic sandbox callback. No fallback
+// algorithms, financial classification, network calls, or grant authority.
+export function verifySandboxIpn(
+  bytes: Uint8Array,
+  signature: string,
+  secret: string,
+): Readonly<{ qualification: "NOT_QUALIFIED"; signatureMatched: boolean; bodySha256: string }> {
+  if (secret.trim() === "" || !/^[0-9a-f]{128}$/iu.test(signature)) {
+    throw new Error("Sandbox IPN secret and one SHA-512 signature required");
+  }
+  const payload = parseFlatObject(bytes);
+  const entries = Object.keys(payload).sort().map((key) => {
+    // Refuse integer-like and unusual keys rather than guess provider sorting.
+    if (!/^[a-z][a-z0-9_]*$/u.test(key)) {
+      throw new Error("Unsupported sandbox IPN key");
+    }
+    const value = payload[key];
+    if (value instanceof NumberToken) {
+      // Match the documented JSON serialization only when it retains the exact
+      // numeric lexeme. Never convert the result into an amount or a grant.
+      if (JSON.stringify(Number(value.source)) !== value.source) {
+        throw new Error("Unqualified sandbox IPN number serialization");
+      }
+      return `${JSON.stringify(key)}:${value.source}`;
+    }
+    if (value === null || typeof value === "string" || typeof value === "boolean") {
+      return `${JSON.stringify(key)}:${JSON.stringify(value)}`;
+    }
+    throw new Error("Unsupported sandbox IPN value");
+  });
+  const canonical = `{${entries.join(",")}}`;
+  const expected = createHmac("sha512", secret).update(canonical).digest();
+  return {
+    qualification: "NOT_QUALIFIED",
+    signatureMatched: timingSafeEqual(expected, Buffer.from(signature, "hex")),
+    bodySha256: digest(bytes),
+  };
+}
+
+async function readIpnFixture(path: string): Promise<Uint8Array> {
+  const metadata = await stat(path);
+  if (!metadata.isFile() || metadata.size > maxBytes) {
+    throw new Error("Expected a bounded local sandbox IPN fixture");
+  }
+  return readFile(path);
 }
 
 async function readBounded(response: Response): Promise<Uint8Array> {
@@ -197,7 +271,7 @@ async function capture(input: SandboxConnection, request: ProbeRequest, transpor
     httpStatus: response.status,
     responseSha256: digest(bytes),
   };
-  const result = response.ok ? { ...report, fields: fieldsFrom(bytes) } : report;
+  const result = response.ok ? { ...report, fields: fieldsFrom(parseFlatObject(bytes)) } : report;
   // Refuse even allowlisted fields if the provider unexpectedly echoes our credential.
   if (JSON.stringify(result).includes(input.apiKey)) {
     throw new Error("Credential appeared in report");
@@ -264,28 +338,40 @@ if (
       merchantScope: process.env["NOWPAYMENTS_SANDBOX_SCOPE"] ?? "",
     };
     const operation = process.env["NOWPAYMENTS_SANDBOX_OPERATION"] ?? "read";
-    const report =
-      operation === "read"
-        ? await captureSandboxPayment({
-            ...connection,
-            paymentId: process.env["NOWPAYMENTS_SANDBOX_PAYMENT_ID"] ?? "",
-          })
-        : await createSandboxCase({
-            ...connection,
-            operation: operation as SandboxCreate["operation"],
-            orderId: process.env["NOWPAYMENTS_SANDBOX_ORDER_ID"] ?? "",
-            priceUsd: Number(process.env["NOWPAYMENTS_SANDBOX_PRICE_USD"] ?? ""),
-            payCurrency: process.env["NOWPAYMENTS_SANDBOX_PAY_CURRENCY"] ?? "",
-            ...(process.env["NOWPAYMENTS_SANDBOX_CASE"] === undefined
-              ? {}
-              : { scenario: process.env["NOWPAYMENTS_SANDBOX_CASE"] as SandboxCase }),
-            ...(process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] === undefined
-              ? {}
-              : { callbackUrl: process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] }),
-          });
-    console.log(JSON.stringify(report, null, 2));
-    if (report.httpStatus < 200 || report.httpStatus >= 300) {
-      process.exitCode = 1;
+    if (operation === "ipn") {
+      const result = verifySandboxIpn(
+        await readIpnFixture(process.env["NOWPAYMENTS_SANDBOX_IPN_BODY_FILE"] ?? ""),
+        process.env["NOWPAYMENTS_SANDBOX_IPN_SIGNATURE"] ?? "",
+        process.env["NOWPAYMENTS_SANDBOX_IPN_SECRET"] ?? "",
+      );
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.signatureMatched) {
+        process.exitCode = 1;
+      }
+    } else {
+      const report =
+        operation === "read"
+          ? await captureSandboxPayment({
+              ...connection,
+              paymentId: process.env["NOWPAYMENTS_SANDBOX_PAYMENT_ID"] ?? "",
+            })
+          : await createSandboxCase({
+              ...connection,
+              operation: operation as SandboxCreate["operation"],
+              orderId: process.env["NOWPAYMENTS_SANDBOX_ORDER_ID"] ?? "",
+              priceUsd: Number(process.env["NOWPAYMENTS_SANDBOX_PRICE_USD"] ?? ""),
+              payCurrency: process.env["NOWPAYMENTS_SANDBOX_PAY_CURRENCY"] ?? "",
+              ...(process.env["NOWPAYMENTS_SANDBOX_CASE"] === undefined
+                ? {}
+                : { scenario: process.env["NOWPAYMENTS_SANDBOX_CASE"] as SandboxCase }),
+              ...(process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] === undefined
+                ? {}
+                : { callbackUrl: process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] }),
+            });
+      console.log(JSON.stringify(report, null, 2));
+      if (report.httpStatus < 200 || report.httpStatus >= 300) {
+        process.exitCode = 1;
+      }
     }
   } catch {
     // No raw error, response, credential, or authorization header in logs.
