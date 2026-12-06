@@ -199,7 +199,8 @@ export function directReceipt(
       source,
     };
   }
-  const adverseRef = payload["payment_status"] === "refunded" ? wireId(payload["payment_id"]) : undefined;
+  const adverseRef =
+    payload["payment_status"] === "refunded" ? wireId(payload["payment_id"]) : undefined;
   return {
     scope,
     inputId: receiptId,
