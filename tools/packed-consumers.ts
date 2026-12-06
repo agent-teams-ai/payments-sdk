@@ -44,7 +44,87 @@ const catalog = (
   }
 ).catalog;
 const report = [];
+// Qualify the private candidate outside the workspace; do not put it in the release archive set.
+async function qualifyNowPaymentsCandidate(): Promise<void> {
+  const name = "@agent-teams/payments-nowpayments";
+  const archives = await packPackages(["nowpayments"], join(root, "nowpayments-archive"));
+  const archive = archives.get(name);
+  assert.ok(archive, "Missing NOWPayments candidate archive");
+  const target = join(root, "nowpayments-consumer");
+  await mkdir(target);
+  await writeFile(
+    join(target, "package.json"),
+    JSON.stringify({ private: true, type: "module", dependencies: { [name]: `file:${archive}` } }),
+  );
+  await command(
+    "npm",
+    ["install", "--omit=dev", "--ignore-scripts", "--strict-peer-deps", "--no-audit", "--no-fund"],
+    target,
+  );
+  const installed = JSON.parse(
+    await readFile(join(target, "node_modules", name, "package.json"), "utf8"),
+  ) as { name: string; private: boolean; dependencies?: unknown; peerDependencies?: unknown };
+  assert.equal(installed.name, name);
+  assert.equal(installed.private, true, "Unqualified candidate cannot be released");
+  assert.deepEqual(installed.dependencies ?? {}, {});
+  assert.deepEqual(installed.peerDependencies ?? {}, {});
+  const lock = JSON.parse(await readFile(join(target, "package-lock.json"), "utf8")) as {
+    packages: Record<string, { link?: boolean }>;
+  };
+  assert.deepEqual(Object.keys(lock.packages).toSorted(), ["", `node_modules/${name}`]);
+  assert.notEqual(lock.packages[`node_modules/${name}`]?.link, true);
+  await writeFile(
+    join(target, "index.ts"),
+    'import { readSandboxPayment, type SandboxRead } from "@agent-teams/payments-nowpayments";\nconst read = (input: SandboxRead) => readSandboxPayment(input);\nvoid read;\n',
+  );
+  for (const profile of profiles) {
+    await writeFile(
+      join(target, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          target: "ES2024",
+          module: profile === "Bundler" ? "ESNext" : "NodeNext",
+          moduleResolution: profile,
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          noUncheckedIndexedAccess: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: [],
+        },
+        include: ["index.ts"],
+      }),
+    );
+    await command(process.execPath, [compiler, "-p", "tsconfig.json"], target);
+  }
+  await writeFile(
+    join(target, "sandbox.test.ts"),
+    await readFile(
+      join(repository, "packages/payments-nowpayments/test/features/nowpayments-integration/sandbox.test.ts"),
+    ),
+  );
+  const output = await command(process.execPath, ["--test", "sandbox.test.ts"], target);
+  console.log(output);
+  const proof = {
+    status: "passed",
+    candidateOnly: true,
+    package: name,
+    node: process.versions.node,
+    archiveSha256: createHash("sha256").update(await readFile(archive)).digest("hex"),
+    resolvers: profiles,
+    standaloneInstall: true,
+    externalSandboxQualified: false,
+  };
+  await mkdir(join(repository, ".artifacts"), { recursive: true });
+  await writeFile(
+    join(repository, `.artifacts/packed-npm-node-${process.versions.node}-nowpayments.json`),
+    `${JSON.stringify(proof, null, 2)}\n`,
+  );
+  console.log(JSON.stringify(proof, null, 2));
+}
+
 try {
+  await qualifyNowPaymentsCandidate();
   if (process.argv[2] === "npm") {
     await qualifyNpmQueueConsumer(join(root, "npm-postgres-root"), packages, compiler, false);
     await qualifyNpmQueueConsumer(join(root, "npm-queue"), packages, compiler, true);

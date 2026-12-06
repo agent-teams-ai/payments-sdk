@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { record } from "./stack-command.ts";
-import { repository } from "./package-artifacts.ts";
+import { packageNames, repository, workspacePackageNames } from "./package-artifacts.ts";
 
-const names = ["core", "paddle", "postgres", "get-modular"];
+const names = workspacePackageNames;
 const projects = names.map((name) => `packages/payments-${name}/tsconfig.json`);
 const fastTasks = ["toolchain:doctor", "typecheck:ordinary", "format:check"];
 
@@ -77,11 +77,14 @@ export async function checkToolchainAdoption(root = repository): Promise<void> {
       "./qualification/observation/tsconfig.json",
     ],
     "tsconfig.checks.json": names.map((name) => `packages/payments-${name}`),
-    "qualification/observation/tsconfig.json": names.map(
+    "qualification/observation/tsconfig.json": packageNames.map(
       (name) => `../../packages/payments-${name}`,
     ),
     ...Object.fromEntries(
-      projects.map((project, index) => [project, index === 0 ? [] : ["../payments-core"]]),
+      projects.map((project, index) => [
+        project,
+        names[index] === "core" || names[index] === "nowpayments" ? [] : ["../payments-core"],
+      ]),
     ),
   };
   for (const [project, references] of Object.entries(nativeReferences)) {

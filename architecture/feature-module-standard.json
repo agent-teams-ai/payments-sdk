@@ -262,6 +262,46 @@
       "useEdges": [],
       "exceptions": [],
       "generatedRoots": []
+    },
+    {
+      "id": "payments-nowpayments",
+      "packageName": "@agent-teams/payments-nowpayments",
+      "root": "packages/payments-nowpayments",
+      "sourceRoot": "packages/payments-nowpayments/src",
+      "role": "integration",
+      "testRoots": [
+        "packages/payments-nowpayments/test"
+      ],
+      "publicEntrypoints": [
+        "packages/payments-nowpayments/src/index.ts"
+      ],
+      "moduleAssembly": [
+        "packages/payments-nowpayments/src/index.ts"
+      ],
+      "features": [
+        {
+          "id": "nowpayments-integration",
+          "root": "packages/payments-nowpayments/src/features/nowpayments-integration",
+          "layers": [
+            {
+              "root": "packages/payments-nowpayments/src/features/nowpayments-integration/adapters",
+              "role": "adapters"
+            },
+            {
+              "root": "packages/payments-nowpayments/src/features/nowpayments-integration/composition",
+              "role": "composition"
+            }
+          ]
+        }
+      ],
+      "surfaces": {
+        "public": [
+          "packages/payments-nowpayments/src/features/nowpayments-integration/composition/public.ts"
+        ]
+      },
+      "useEdges": [],
+      "exceptions": [],
+      "generatedRoots": []
     }
   ]
 }

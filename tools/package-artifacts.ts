@@ -5,6 +5,8 @@ import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 
 export const packageNames = ["core", "paddle", "postgres", "get-modular"] as const;
+// The sandbox candidate is built and tested but is not a release asset.
+export const workspacePackageNames = [...packageNames, "nowpayments"] as const;
 export const repository = resolve(import.meta.dirname, "..");
 const capturedCommands = createProcessExecutor(createNodeProcessAdapter());
 
@@ -96,11 +98,13 @@ export function pnpm(args: readonly string[], cwd = repository): Promise<string>
   return command(process.execPath, [entry, ...args], cwd);
 }
 
-export async function packPackages(): Promise<ReadonlyMap<string, string>> {
-  const target = join(repository, ".artifacts/packages");
+export async function packPackages(
+  names: readonly (typeof workspacePackageNames)[number][] = packageNames,
+  target = join(repository, ".artifacts/packages"),
+): Promise<ReadonlyMap<string, string>> {
   await mkdir(target, { recursive: true });
   const results = new Map<string, string>();
-  for (const short of packageNames) {
+  for (const short of names) {
     const directory = join(repository, "packages", `payments-${short}`);
     const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8")) as {
       name: string;

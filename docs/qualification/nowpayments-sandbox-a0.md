@@ -18,8 +18,10 @@ Set `NOWPAYMENTS_SANDBOX_BASE` to the confirmed sandbox base, `NOWPAYMENTS_SANDB
 On an admitted SDK Node version:
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm build
 node tools/capture-nowpayments-sandbox.ts
-node --test tools/test/capture-nowpayments-sandbox.test.ts
+pnpm test:nowpayments
 ```
 
 The report contains GET path, scope label, UTC collection time, HTTP status, SHA-256 of response bytes and selected fields. Exact numeric lexemes are kept as strings with their original JSON type, rather than IEEE-754 amounts. Null and absent are distinct. Order identifier is hashed. Review the report before sharing; no raw response, wallet address or auth header is emitted. Keep original response and authentic callback privately for independent comparison and redaction. The report remains NOT_QUALIFIED even for HTTP 200 or a finished status. The collector is not a production decoder or admission verifier. Duplicate root keys are refused; nested API fields are not interpreted and the original body digest is retained.
@@ -65,6 +67,10 @@ External A0 remains NOT RUN: no actual sandbox account credentials, authenticate
 ## IPN candidate and exact-head regression checkpoint
 
 The previous source head `7b0e36a9fbf02fdce6ca3dba597fe92debca0c66` completed [Repository admission](https://github.com/agent-teams-ai/payments-sdk/actions/runs/47690915788) and [Checks](https://github.com/agent-teams-ai/payments-sdk/actions/runs/47690915564), including build, quality, both Node/PostgreSQL matrices and Required checks. That is historical exact-head regression evidence, not A0 qualification. The new flat IPN candidate and root duplicate-key check have independent fixed HMAC/body-digest test data, tests for altered bodies/secrets, invalid signatures, ambiguous inputs and unsupported numerical/nested serialization. Current head requires its own complete CI; actual external callbacks are still NOT RUN.
+
+## Candidate package extraction
+
+The bounded transport, receipt parser and IPN candidate now have one owner in the private `@agent-teams/payments-nowpayments` workspace package. The A0 CLI uses its public candidate exports; tests are owned by the integration feature and run through the existing scenario matrices. Raw acquisition retains original response bytes separately from redacted inspection. No Core, SQL, GetTok, Paddle, Desktop, financial classification, or live dispatch changes. The package remains private and excluded from the four release archives until actual A0 qualification and the real PaymentProvider implementation.
 
 ## Next boundary
 

@@ -4,8 +4,9 @@ import test from "node:test";
 import {
   captureSandboxPayment,
   createSandboxCase,
+  readSandboxPayment,
   verifySandboxIpn,
-} from "../capture-nowpayments-sandbox.ts";
+} from "@agent-teams/payments-nowpayments";
 
 const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
 
@@ -235,4 +236,15 @@ void test("unqualified IPN variants fail closed instead of guessing canonicaliza
   assert.throws(() => verifySandboxIpn(ipnBody, "invalid", ipnSecret));
   assert.throws(() => verifySandboxIpn(ipnBody, ipnSignature, ""));
   assert.throws(() => verifySandboxIpn(Buffer.alloc(256 * 1024 + 1), ipnSignature, ipnSecret));
+});
+
+void test("raw client retains the original body without commercial admission", async () => {
+  const raw = '{"payment_id":9007199254740993,"actually_paid":0.123456789012345678}';
+  const receipt = await readSandboxPayment(input, async () => new Response(raw));
+  assert.equal(receipt.httpStatus, 200);
+  assert.equal(Buffer.from(receipt.body).toString("utf8"), raw);
+  assert.equal(receipt.request.method, "GET");
+  assert.equal(receipt.merchantScope, input.merchantScope);
+  assert.equal("completion" in receipt, false);
+  assert.equal("apiKey" in receipt, false);
 });

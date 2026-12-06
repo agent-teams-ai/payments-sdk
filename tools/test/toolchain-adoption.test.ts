@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { loadConfiguration } from "stack-toolchain";
-import { repository } from "../package-artifacts.ts";
+import { repository, workspacePackageNames } from "../package-artifacts.ts";
 import { assertDoctor, resolveStack } from "../stack-command.ts";
 import { checkToolchainAdoption } from "../toolchain-adoption.ts";
 
@@ -184,7 +184,7 @@ async function policyFixture(): Promise<string> {
     "tsconfig.json",
     "tsconfig.checks.json",
     "qualification/observation/tsconfig.json",
-    ...["core", "paddle", "postgres", "get-modular"].map(
+    ...workspacePackageNames.map(
       (name) => `packages/payments-${name}/tsconfig.json`,
     ),
   ]) {

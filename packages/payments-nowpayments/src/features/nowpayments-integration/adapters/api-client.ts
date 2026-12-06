@@ -1,0 +1,161 @@
+import { digest, maxSandboxBodyBytes } from "./receipt.js";
+
+// This candidate accepts only the documented sandbox origin.
+const sandboxOrigins = new Set(["https://api-sandbox.nowpayments.io/v1"]);
+
+async function readBounded(response: Response): Promise<Uint8Array> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) {
+    throw new Error("Missing response body");
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > maxSandboxBodyBytes) {
+        throw new Error("Response exceeds capture limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => null);
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, size);
+}
+
+type SandboxConnection = Readonly<{
+  base: string;
+  apiKey: string;
+  merchantScope: string;
+}>;
+
+export type SandboxRead = SandboxConnection & Readonly<{ paymentId: string }>;
+export type SandboxCase = "success" | "common" | "failed" | "partially_paid";
+export type SandboxCreate = SandboxConnection &
+  Readonly<{
+    operation: "payment" | "invoice";
+    orderId: string;
+    priceUsd: number;
+    payCurrency: string;
+    scenario?: SandboxCase;
+    callbackUrl?: string;
+  }>;
+
+function validateConnection(input: SandboxConnection): void {
+  if (!sandboxOrigins.has(input.base)) {
+    throw new Error("Sandbox origin required");
+  }
+  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
+    throw new Error("Use a synthetic a0- merchant scope label");
+  }
+  if (input.apiKey.trim() === "") {
+    throw new Error("Sandbox API key required");
+  }
+}
+
+type ProbeRequest = Readonly<{
+  method: "GET" | "POST";
+  path: string;
+  body?: string;
+}>;
+
+export type SandboxReceipt = Readonly<{
+  merchantScope: string;
+  observedAt: string;
+  request: Readonly<{ method: "GET" | "POST"; url: string; bodySha256?: string }>;
+  httpStatus: number;
+  body: Uint8Array;
+}>;
+
+async function requestReceipt(
+  input: SandboxConnection,
+  request: ProbeRequest,
+  transport: typeof fetch,
+): Promise<SandboxReceipt> {
+  validateConnection(input);
+  const { base, apiKey, merchantScope } = input;
+  const url = `${base}${request.path}`;
+  const response = await transport(url, {
+    method: request.method,
+    headers: {
+      "x-api-key": apiKey,
+      accept: "application/json",
+      ...(request.body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(request.body === undefined ? {} : { body: request.body }),
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const bytes = await readBounded(response);
+  return {
+    merchantScope,
+    observedAt: new Date().toISOString(),
+    request: {
+      method: request.method,
+      url,
+      ...(request.body === undefined ? {} : { bodySha256: digest(request.body) }),
+    },
+    httpStatus: response.status,
+    body: bytes,
+  };
+}
+
+export async function readSandboxPayment(
+  input: SandboxRead,
+  transport: typeof fetch = fetch,
+): Promise<SandboxReceipt> {
+  if (!/^[A-Za-z0-9_-]{1,64}$/u.test(input.paymentId)) {
+    throw new Error("Invalid payment ID");
+  }
+  return requestReceipt(input, { method: "GET", path: `/payment/${input.paymentId}` }, transport);
+}
+
+const cases = new Set(["success", "common", "failed", "partially_paid"]);
+const operations = new Set(["payment", "invoice"]);
+
+// Explicit sandbox mutation only. Never retry a failed/unknown POST automatically.
+export async function createSandboxPaymentCase(
+  input: SandboxCreate,
+  transport: typeof fetch = fetch,
+): Promise<SandboxReceipt> {
+  if (!operations.has(input.operation)) {
+    throw new Error("Invalid sandbox operation");
+  }
+  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.orderId)) {
+    throw new Error("Use a unique synthetic a0- order ID");
+  }
+  if (!Number.isSafeInteger(input.priceUsd) || input.priceUsd < 1 || input.priceUsd > 1000) {
+    throw new Error("Use an exact whole-dollar sandbox price between 1 and 1000");
+  }
+  if (!/^[a-z0-9]{2,24}$/u.test(input.payCurrency)) {
+    throw new Error("Invalid sandbox payment currency");
+  }
+  if (
+    input.operation === "payment"
+      ? input.scenario === undefined || !cases.has(input.scenario)
+      : input.scenario !== undefined
+  ) {
+    throw new Error("Select a documented direct-payment sandbox case only for payment");
+  }
+  if (input.callbackUrl !== undefined) {
+    const callback = new URL(input.callbackUrl);
+    if (callback.protocol !== "https:" || callback.username || callback.password || callback.hash) {
+      throw new Error("Use an owned HTTPS sandbox callback endpoint");
+    }
+  }
+  const body = JSON.stringify({
+    price_amount: input.priceUsd,
+    price_currency: "usd",
+    pay_currency: input.payCurrency,
+    order_id: input.orderId,
+    ...(input.scenario === undefined ? {} : { case: input.scenario }),
+    ...(input.callbackUrl === undefined ? {} : { ipn_callback_url: input.callbackUrl }),
+  });
+  return requestReceipt(input, { method: "POST", path: `/${input.operation}`, body }, transport);
+}

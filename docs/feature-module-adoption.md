@@ -3,7 +3,7 @@
 ## Decision
 
 The owner explicitly adopts the organization Feature Module Standard v1.1 for
-all production source in the four Payments SDK packages. This succeeds the
+all production source in the Payments SDK workspace packages. This succeeds the
 previous decision to defer FMS topology. The
 [profile](../architecture/feature-module-standard.json) pins the immutable
 standard and owns the concrete topology, public surfaces and deterministic
@@ -21,6 +21,7 @@ composition contracts; their visibility and dependency rules apply.
 | --- | --- | --- |
 | payments-core | SDK | Payment evidence: provider-neutral observations, immutable facts, durable-operation coordination and narrow inbound/outbound ports |
 | payments-paddle | integration | Paddle integration: authenticated acquisition, verification, mapping and provider-specific recovery |
+| payments-nowpayments | integration | Sandbox-only raw acquisition, exact receipt decoding and IPN candidate; private until actual provider qualification |
 | payments-postgres | platform | Payment custody: payment-local transactions, record/CAS persistence, recovery, schema and durable work |
 | payments-get-modular | integration | Payment runtime composition and optional purchase observation |
 
