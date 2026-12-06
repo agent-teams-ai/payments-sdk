@@ -319,14 +319,19 @@ function fixedQuoteBindingMatches(
   intent: PurchaseIntent,
   binding: TransactionBinding,
 ): boolean {
+  if (
+    known(observation.origin) &&
+    transactionOriginMeaning(observation.origin.value) !== "checkout"
+  ) {
+    return false;
+  }
   return (
     binding.purpose === "commercial" &&
     binding.buyerId === intent.buyerId &&
     known(observation.intentCorrelation) &&
     observation.intentCorrelation.value === intent.intentId &&
     (!known(observation.subscriptionRef) || observation.subscriptionRef.value === null) &&
-    (!known(observation.lines) || observation.lines.value.length === 0) &&
-    (!known(observation.origin) || transactionOriginMeaning(observation.origin.value) === "checkout")
+    (!known(observation.lines) || observation.lines.value.length === 0)
   );
 }
 
