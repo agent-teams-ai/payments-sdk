@@ -172,7 +172,13 @@ export function reduceTransaction(
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
   bindRenewal(state, effective);
-  const classification = classifyCurrentTransaction(state, scope, aggregate, observation, effective);
+  const classification = classifyCurrentTransaction(
+    state,
+    scope,
+    aggregate,
+    observation,
+    effective,
+  );
   if (classification.kind === "commercial") {
     if (aggregate.completion) {
       if (
