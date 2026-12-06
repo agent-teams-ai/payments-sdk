@@ -190,10 +190,7 @@ void test("API capture keeps exact root lexemes and rejects ambiguous root keys"
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
   assert.equal(report.qualification, "NOT_QUALIFIED");
   await assert.rejects(
-    captureSandboxPayment(
-      input,
-      async () => new Response('{"price_amount":10,"price_amount":1}'),
-    ),
+    captureSandboxPayment(input, async () => new Response('{"price_amount":10,"price_amount":1}')),
     /Ambiguous/u,
   );
 });

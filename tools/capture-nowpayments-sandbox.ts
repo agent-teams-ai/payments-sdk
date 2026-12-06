@@ -146,7 +146,7 @@ export function verifySandboxIpn(
   }
   const payload = parseExactObject(bytes, true);
   const entries = Object.keys(payload)
-    .sort()
+    .toSorted()
     .map((key) => {
       // Refuse integer-like and unusual keys rather than guess provider sorting.
       if (!/^[a-z][a-z0-9_]*$/u.test(key)) {
@@ -273,7 +273,9 @@ async function capture(input: SandboxConnection, request: ProbeRequest, transpor
     httpStatus: response.status,
     responseSha256: digest(bytes),
   };
-  const result = response.ok ? { ...report, fields: fieldsFrom(parseExactObject(bytes, false)) } : report;
+  const result = response.ok
+    ? { ...report, fields: fieldsFrom(parseExactObject(bytes, false)) }
+    : report;
   // Refuse even allowlisted fields if the provider unexpectedly echoes our credential.
   if (JSON.stringify(result).includes(input.apiKey)) {
     throw new Error("Credential appeared in report");
