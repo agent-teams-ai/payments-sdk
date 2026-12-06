@@ -91,6 +91,25 @@ function checkoutOutcome(value: object): Readonly<{ transactionRef: string; inte
       throw new TypeError("Invalid checkout instruction");
     }
   }
+  if ("transfer" in instructions) {
+    const transfer = instructions.transfer;
+    if (
+      transfer === null ||
+      typeof transfer !== "object" ||
+      !("address" in transfer) ||
+      !("asset" in transfer) ||
+      !("amount" in transfer) ||
+      typeof transfer.address !== "string" ||
+      !/^[A-Za-z0-9]{8,256}$/u.test(transfer.address) ||
+      typeof transfer.asset !== "string" ||
+      !/^[a-z0-9]{2,24}$/u.test(transfer.asset) ||
+      typeof transfer.amount !== "string" ||
+      !/^(?:0|[1-9][0-9]{0,49})(?:\.[0-9]{1,30})?$/u.test(transfer.amount) ||
+      !/[1-9]/u.test(transfer.amount)
+    ) {
+      throw new TypeError("Invalid transfer instruction");
+    }
+  }
   return { transactionRef: value.transactionRef, intentId: value.intentId };
 }
 

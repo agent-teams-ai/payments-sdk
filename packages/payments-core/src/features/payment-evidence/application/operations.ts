@@ -243,6 +243,12 @@ export async function startPurchase(
   } catch {
     return { kind: "rejected", code: "catalog_mismatch" };
   }
+  if (offer.profile === "monthly" && !ctx.provider.capabilities.subscriptionRead) {
+    return { kind: "unsupported", capability: "subscription_read" };
+  }
+  if (offer.fixedQuote !== undefined && ctx.provider.capabilities.fixedQuote !== true) {
+    return { kind: "unsupported", capability: "fixed_quote" };
+  }
   const intentId = newId(),
     operationId = newId(),
     basisId = offer.profile === "monthly" ? newId() : undefined;

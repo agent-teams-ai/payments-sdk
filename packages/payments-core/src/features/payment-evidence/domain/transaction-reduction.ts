@@ -134,7 +134,16 @@ export function reduceTransaction(
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
   bindRenewal(state, effective);
-  const classification = classifyCompletion(state, scope, effective);
+  const intent = state.intents[state.bindings[observation.transactionRef]?.intentId ?? ""];
+  const fixed = intent?.offer.fixedQuote !== undefined;
+  // A stale fixed-price completion must not override newer contradictory evidence.
+  const classification =
+    fixed &&
+    aggregate.current !== undefined &&
+    compareTime(effective.version, aggregate.current.version) < 0 &&
+    aggregate.current.statusMeaning.kind !== "completed"
+      ? { kind: "held" as const, reason: "conflict" as const }
+      : classifyCompletion(state, scope, effective);
   if (classification.kind === "commercial") {
     if (aggregate.completion) {
       if (
@@ -168,6 +177,9 @@ export function reduceTransaction(
     flag(aggregate, classification.reason);
   } else if (classification.kind === "management") {
     removeFlag(aggregate, "unresolved_binding");
+  }
+  if (fixed && aggregate.completion && aggregate.current?.statusMeaning.kind !== "completed") {
+    flag(aggregate, "conflict");
   }
   aggregate.revision += 1;
   aggregate.publicationRequired = true;

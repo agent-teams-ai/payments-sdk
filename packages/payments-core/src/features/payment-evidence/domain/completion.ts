@@ -38,12 +38,26 @@ export function validateOffer(offer: OfferSnapshot, scope: PaymentScope): void {
   if (
     offer.applicationId !== scope.applicationId ||
     !["one_time", "monthly"].includes(offer.profile) ||
-    offer.lines.length !== 1 ||
+    offer.lines.length !== (offer.fixedQuote === undefined ? 1 : 0) ||
     typeof offer.allowZeroTotal !== "boolean"
   ) {
     throw new TypeError("Unsupported or foreign offer");
   }
   money(offer.currency, "0");
+  if (offer.fixedQuote !== undefined) {
+    const quote = offer.fixedQuote;
+    assertIdentifier(quote.quoteId);
+    assertIdentifier(quote.benefitSlotId);
+    money(quote.amount.currency, quote.amount.minorUnits);
+    if (
+      offer.profile !== "one_time" ||
+      quote.amount.currency !== offer.currency ||
+      BigInt(quote.amount.minorUnits) <= 0n ||
+      offer.allowZeroTotal
+    ) {
+      throw new TypeError("Invalid fixed one-time quote");
+    }
+  }
   for (const line of offer.lines) {
     assertIdentifier(line.benefitSlotId);
     assertIdentifier(line.providerPriceRef);
@@ -297,6 +311,52 @@ function completionLines(
     };
   });
 }
+/** Fixed-price processors do not expose provider line/customer/subscription identities.
+ * Use a durable checkout binding, the observed exact order correlation and independent
+ * authenticated collection proof. Local quote identity is carried by the immutable offer. */
+function fixedQuoteFields(
+  observation: TransactionObservation,
+  intent: PurchaseIntent,
+  binding: TransactionBinding,
+): CompletionFields | EvidenceFlag {
+  const quote = intent.offer.fixedQuote;
+  if (
+    quote === undefined ||
+    intent.offer.profile !== "one_time" ||
+    observation.source.kind !== "authenticated_api" ||
+    observation.fixedPrice === undefined ||
+    !known(observation.fixedPrice) ||
+    !known(observation.total) ||
+    !known(observation.currency) ||
+    !known(observation.intentCorrelation)
+  ) {
+    return "incomplete";
+  }
+  if (
+    binding.purpose !== "commercial" ||
+    binding.buyerId !== intent.buyerId ||
+    observation.intentCorrelation.value !== intent.intentId ||
+    (known(observation.subscriptionRef) && observation.subscriptionRef.value !== null) ||
+    (known(observation.lines) && observation.lines.value.length !== 0)
+  ) {
+    return "ownership_mismatch";
+  }
+  const requested = observation.fixedPrice.value;
+  const total = observation.total.value;
+  money(requested.currency, requested.minorUnits);
+  money(total.currency, total.minorUnits);
+  if (
+    observation.currency.value !== quote.amount.currency ||
+    requested.currency !== quote.amount.currency ||
+    requested.minorUnits !== quote.amount.minorUnits ||
+    total.currency !== quote.amount.currency ||
+    total.minorUnits !== quote.amount.minorUnits
+  ) {
+    return "catalog_mismatch";
+  }
+  return { lines: [], total, currency: total.currency, customerRef: null };
+}
+
 /** Final server completed classifier. Neither amount, customer nor correlation alone proves ownership. */
 export function classifyCompletion(
   state: PaymentState,
@@ -327,18 +387,26 @@ export function classifyCompletion(
   if (!intent) {
     return { kind: "held", reason: "unresolved_binding" };
   }
-  const fields = completionFields(observation, intent.offer);
+  const fixed = intent.offer.fixedQuote !== undefined;
+  const fields = fixed
+    ? fixedQuoteFields(observation, intent, binding)
+    : completionFields(observation, intent.offer);
+  if (typeof fields === "string") {
+    return { kind: "held", reason: fields };
+  }
   if (!fields) {
     return { kind: "held", reason: "incomplete" };
   }
-  const reason = completionHold(observation, fields, intent, binding, origin);
+  const reason = fixed ? undefined : completionHold(observation, fields, intent, binding, origin);
   if (reason) {
     return { kind: "held", reason };
   }
-  const profile =
+  const profile: ProfileClassification =
     intent.offer.profile === "monthly"
       ? classifyMonthly(state, observation, intent, binding, origin)
-      : classifyOneTime(observation, origin);
+      : fixed
+        ? { kind: "classified" as const, classification: "one_time" as const }
+        : classifyOneTime(observation, origin);
   if (profile.kind === "held") {
     return profile;
   }
