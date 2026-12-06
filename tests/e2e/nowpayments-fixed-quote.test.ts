@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Pool } from "pg";
 import { createPayments, type OfferSnapshot, type PaymentScope } from "@agent-teams/payments-core";
 import { createNowPaymentsProvider } from "@agent-teams/payments-nowpayments";
 import { createNodePostgresPaymentDatabase } from "@agent-teams/payments-postgres/node-postgres";
-import { createPostgresPaymentStore, migratePaymentSchema } from "@agent-teams/payments-postgres";
+import {
+  createPostgresPaymentJobs,
+  createPostgresPaymentStore,
+  migratePaymentSchema,
+} from "@agent-teams/payments-postgres";
+import { sqlWakeupFixture } from "./queue-transport-fixture.ts";
 
 void test(
   "fixed-quote direct provider uses PostgreSQL custody, lost ACK and restart",
@@ -15,7 +20,9 @@ void test(
     assert.ok(url !== undefined && url !== "");
     const pool = new Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 1000 });
     const database = createNodePostgresPaymentDatabase(pool);
-    const schema = `nowpayments_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 16),
+      schema = `nowpayments_${suffix}`,
+      wakeSchema = `nowpayments_wake_${suffix}`;
     const scope: PaymentScope = {
       applicationId: "independent",
       provider: "nowpayments",
@@ -38,6 +45,8 @@ void test(
       },
     };
     let creates = 0;
+    let reads = 0;
+    let readUnavailable = false;
     let orderId = "";
     let status = "waiting";
     const transport: typeof fetch = async (request, init) => {
@@ -49,7 +58,11 @@ void test(
         assert.equal(command["price_amount"], "12.50");
         orderId = String(command["order_id"]);
       } else {
+        reads += 1;
         assert.equal(request, "https://api-sandbox.nowpayments.io/v1/payment/p-1");
+        if (readUnavailable) {
+          return new Response(null, { status: 503 });
+        }
       }
       return Response.json({
         payment_id: "p-1",
@@ -66,35 +79,91 @@ void test(
           : {}),
       });
     };
-    const open = async () =>
-      createPayments({
+    const createProvider = () =>
+      createNowPaymentsProvider({
+        scope,
+        apiKey: "synthetic-fixture",
+        transport,
+        webhook: { endpointId: "fixture", secret: "synthetic-secret" },
+      });
+    const wakeups = sqlWakeupFixture({ pool, schema: wakeSchema, paymentSchema: schema, scope });
+    let jobs: ReturnType<typeof createPostgresPaymentJobs> | undefined;
+    const open = async () => {
+      jobs = createPostgresPaymentJobs({
+        database,
+        paymentSchema: schema,
+        scope,
+        transport: wakeups.transport,
+        onError: (error) => assert.fail(error.message),
+        cooldownSeconds: 1,
+        maxCooldownSeconds: 2,
+      });
+      const store = await createPostgresPaymentStore({
+        database,
+        schema,
+        scope,
+        queue: jobs.queue,
+      });
+      const payments = createPayments({
         scope,
         producerNamespace: "nowpayments-fixture",
-        provider: createNowPaymentsProvider({
-          scope,
-          apiKey: "synthetic-fixture",
-          transport,
-          webhook: { endpointId: "fixture", secret: "synthetic-secret" },
-        }),
-        store: await createPostgresPaymentStore({ database, schema, scope }),
+        provider: createProvider(),
+        store,
         catalog: { resolveOffer: async () => offer },
       });
+      await jobs.start({ payments, store });
+      return payments;
+    };
     let runtime: Awaited<ReturnType<typeof open>> | undefined;
     try {
       await migratePaymentSchema({ database, schema, scope });
+      await wakeups.bootstrap();
       runtime = await open();
       await runtime.registerConsumer("consumer");
       const command = { buyerId: "buyer", offerId: "quote", requestKey: "first" };
       const purchase = await runtime.startPurchase(command);
       assert.equal(purchase.kind, "succeeded");
       assert.equal(creates, 1);
-      await runtime.refreshPurchase("buyer", purchase.value.intentId);
       assert.equal(
         (await runtime.readPurchase("buyer", purchase.value.intentId))?.transactions[0]?.completion,
         undefined,
       );
       status = "finished";
-      await runtime.refreshPurchase("buyer", purchase.value.intentId);
+      const payload = {
+        payment_id: "p-1",
+        payment_status: status,
+        pay_currency: "usdttrc20",
+      };
+      const body = JSON.stringify(payload);
+      const signature = createHmac("sha512", "synthetic-secret")
+        .update(JSON.stringify(payload, Object.keys(payload).toSorted()))
+        .digest("hex");
+      const notification = createProvider().verifyWebhook(Buffer.from(body), signature);
+      assert.equal(notification.kind, "succeeded");
+      assert.equal((await runtime.ingestVerifiedInput(notification.value)).kind, "succeeded");
+      assert.equal(reads, 0, "Webhook T1 must precede all provider reads");
+      readUnavailable = true;
+      assert.equal((await wakeups.pump("inbox"))?.id, notification.value.inputId);
+      assert.equal(reads, 1);
+      assert.equal(
+        (await runtime.readPurchase("buyer", purchase.value.intentId))?.transactions[0]?.completion,
+        undefined,
+      );
+      // Lose the transport wakeup and reconstruct both runtime and worker from their durable owners.
+      runtime.stop();
+      await jobs?.stop();
+      await jobs?.drain();
+      await runtime.drain();
+      await wakeups.empty();
+      await pool.query(
+        `UPDATE "${schema}".obligations SET next_attempt_at=clock_timestamp() WHERE kind='inbox'`,
+      );
+      readUnavailable = false;
+      runtime = await open();
+      await jobs?.repair();
+      assert.equal((await wakeups.pump("inbox"))?.id, notification.value.inputId);
+      assert.ok(await wakeups.pump("inbox"), "Authenticated GET has its own durable inbox work");
+      assert.equal(reads, 2);
       const first = (await runtime.readPurchase("buyer", purchase.value.intentId))?.transactions[0]
         ?.completion;
       assert.ok(first);
@@ -104,6 +173,8 @@ void test(
       const deliveries = await runtime.readDeliveries("consumer");
       assert.ok(deliveries.length > 0);
       runtime.stop();
+      await jobs?.stop();
+      await jobs?.drain();
       await runtime.drain();
       runtime = await open();
       assert.deepEqual(await runtime.startPurchase(command), purchase);
@@ -126,7 +197,10 @@ void test(
       assert.deepEqual(await runtime.readDeliveries("consumer"), []);
     } finally {
       runtime?.stop();
+      await jobs?.stop();
+      await jobs?.drain();
       await runtime?.drain();
+      await pool.query(`DROP SCHEMA IF EXISTS "${wakeSchema}" CASCADE`);
       await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await pool.end();
     }

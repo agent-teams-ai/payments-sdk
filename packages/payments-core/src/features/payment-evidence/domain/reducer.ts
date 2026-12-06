@@ -326,7 +326,9 @@ export function notificationTransactionRef(input: VerifiedInput): string | undef
     observation.requiresTransactionRead === true &&
     input.source.kind === "verified_webhook" &&
     input.source.verification !== undefined &&
-    input.adverseTransactionRef === undefined
+    input.adverseTransactionRef === undefined &&
+    typeof observation.transactionRef === "string" &&
+    observation.transactionRef.length > 0
   ) {
     return observation.transactionRef;
   }

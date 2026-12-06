@@ -52,11 +52,16 @@ async function admitNotificationRead(
   if (ref === undefined) {
     return true;
   }
-  const read = ctx.provider.readTransactionInput;
-  if (read === undefined) {
+  if (ctx.provider.readTransactionInput === undefined) {
     return false;
   }
-  const receipt = await read(ref);
+  if (
+    canonicalJson(record.input.source) !== canonicalJson(record.input.observation.source) ||
+    digest(record.input.retainedRepresentation) !== record.input.source.representationDigest
+  ) {
+    return false;
+  }
+  const receipt = await ctx.provider.readTransactionInput(ref);
   if (
     receipt.kind !== "succeeded" ||
     acquiredInputError(ctx, receipt.value, { type: "transaction", id: ref }) !== undefined
