@@ -667,7 +667,7 @@ void test("explicit network and fiat contradictions in signed callbacks remain h
       const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
         ?.transactions[0];
       assert.equal(transaction?.completion, undefined);
-      assert.ok(transaction?.flags.includes("unsupported"));
+      assert.equal(transaction?.flags.includes("unsupported"), true);
     } finally {
       payments.stop();
       await payments.drain();
