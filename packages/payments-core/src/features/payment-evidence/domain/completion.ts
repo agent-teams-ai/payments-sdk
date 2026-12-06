@@ -357,6 +357,45 @@ function fixedQuoteFields(
   return { lines: [], total, currency: total.currency, customerRef: null };
 }
 
+function resolveProfile(
+  state: PaymentState,
+  observation: TransactionObservation,
+  intent: PurchaseIntent,
+  binding: TransactionBinding,
+  origin: TransactionOriginMeaning | undefined,
+):
+  | Readonly<{ kind: "held"; reason: EvidenceFlag }>
+  | Readonly<{
+      kind: "ready";
+      fields: CompletionFields;
+      profile: Extract<ProfileClassification, { kind: "classified" }>;
+    }> {
+  const fixed = intent.offer.fixedQuote !== undefined;
+  const fields = fixed
+    ? fixedQuoteFields(observation, intent, binding)
+    : completionFields(observation, intent.offer);
+  if (typeof fields === "string") {
+    return { kind: "held", reason: fields };
+  }
+  if (!fields) {
+    return { kind: "held", reason: "incomplete" };
+  }
+  const reason = fixed ? undefined : completionHold(observation, fields, intent, binding, origin);
+  if (reason) {
+    return { kind: "held", reason };
+  }
+  const profile: ProfileClassification =
+    intent.offer.profile === "monthly"
+      ? classifyMonthly(state, observation, intent, binding, origin)
+      : fixed
+        ? { kind: "classified", classification: "one_time" }
+        : classifyOneTime(observation, origin);
+  if (profile.kind === "held") {
+    return profile;
+  }
+  return { kind: "ready", fields, profile };
+}
+
 /** Final server completed classifier. Neither amount, customer nor correlation alone proves ownership. */
 export function classifyCompletion(
   state: PaymentState,
@@ -387,29 +426,11 @@ export function classifyCompletion(
   if (!intent) {
     return { kind: "held", reason: "unresolved_binding" };
   }
-  const fixed = intent.offer.fixedQuote !== undefined;
-  const fields = fixed
-    ? fixedQuoteFields(observation, intent, binding)
-    : completionFields(observation, intent.offer);
-  if (typeof fields === "string") {
-    return { kind: "held", reason: fields };
+  const result = resolveProfile(state, observation, intent, binding, origin);
+  if (result.kind === "held") {
+    return result;
   }
-  if (!fields) {
-    return { kind: "held", reason: "incomplete" };
-  }
-  const reason = fixed ? undefined : completionHold(observation, fields, intent, binding, origin);
-  if (reason) {
-    return { kind: "held", reason };
-  }
-  const profile: ProfileClassification =
-    intent.offer.profile === "monthly"
-      ? classifyMonthly(state, observation, intent, binding, origin)
-      : fixed
-        ? { kind: "classified" as const, classification: "one_time" as const }
-        : classifyOneTime(observation, origin);
-  if (profile.kind === "held") {
-    return profile;
-  }
+  const { fields, profile } = result;
   binding.customerRef ??= fields.customerRef;
   const { classification, subscription, holdReason } = profile;
   const lines = completionLines(fields.lines, intent.offer);

@@ -31,14 +31,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:fast
-      - name: Temporary synthetic implementation diagnostics (remove before merge)
-        if: failure()
-        run: |
-          node -e 'const fs=require("node:fs"),p=require("node:path"),cp=require("node:child_process"),d=p.dirname(require.resolve("stack-toolchain/package.json"));for(const [name,args] of [["oxfmt",["packages/payments-nowpayments","tests/e2e/nowpayments-fixed-quote.test.ts"]],["oxlint",["--type-aware","-c",".oxlintrc.json","packages/payments-core/src","packages/payments-nowpayments/src"]]]){const m=require.resolve(name+"/package.json",{paths:[d]}),v=JSON.parse(fs.readFileSync(m,"utf8")),b=typeof v.bin==="string"?v.bin:v.bin[name];cp.spawnSync(p.resolve(p.dirname(m),b),args,{stdio:"inherit"});}' || true
-          git diff -- packages/payments-nowpayments tests/e2e/nowpayments-fixed-quote.test.ts
-          pnpm lint:production || true
-          pnpm lint:development || true
-          pnpm test:nowpayments || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-build

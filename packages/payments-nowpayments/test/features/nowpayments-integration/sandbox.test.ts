@@ -493,10 +493,10 @@ void test("public synthetic provider uses durable one-time binding and authentic
       actually_paid_at_fiat: "10.50",
     });
     assert.equal(provider.verifyWebhook(Buffer.from(body), "bad").kind, "rejected");
-    const input = provider.verifyWebhook(Buffer.from(body), signed(body));
-    assert.equal(input.kind, "succeeded");
-    assert.equal((await payments.ingestVerifiedInput(input.value)).kind, "succeeded");
-    await payments.processInbox(input.value.inputId);
+    const verifiedInput = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verifiedInput.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verifiedInput.value)).kind, "succeeded");
+    await payments.processInbox(verifiedInput.value.inputId);
     let purchase = await payments.readPurchase("buyer", checkout.value.intentId);
     assert.equal(purchase?.transactions[0]?.completion, undefined);
     await payments.refreshPurchase("buyer", checkout.value.intentId);
@@ -510,7 +510,7 @@ void test("public synthetic provider uses durable one-time binding and authentic
     assert.equal(fact.providerSubscriptionRef, undefined);
     assert.equal(fact.source.kind, "authenticated_api");
     assert.deepEqual(purchase?.transactions[0]?.flags, []);
-    assert.equal(await payments.processInbox(input.value.inputId), "duplicate");
+    assert.equal(await payments.processInbox(verifiedInput.value.inputId), "duplicate");
     await payments.refreshPurchase("buyer", checkout.value.intentId);
     assert.equal(
       (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0]?.completion
@@ -549,7 +549,8 @@ void test("underpaid finished, wrong asset, wrong correlation and missing paid p
         ...invalid,
       });
       await payments.refreshPurchase("buyer", result.value.intentId);
-      const transaction = (await payments.readPurchase("buyer", result.value.intentId))?.transactions[0];
+      const transaction = (await payments.readPurchase("buyer", result.value.intentId))
+        ?.transactions[0];
       assert.equal(transaction?.completion, undefined);
       assert.ok((transaction?.flags.length ?? 0) > 0);
     } finally {

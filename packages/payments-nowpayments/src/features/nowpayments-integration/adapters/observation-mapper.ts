@@ -95,7 +95,8 @@ export function mapDirectPayment(
   }
   exactTime(version);
   const price = payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined;
-  const paid = payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
+  const paid =
+    payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
   const correlation = wireId(payload["order_id"]);
   return {
     kind: "transaction",

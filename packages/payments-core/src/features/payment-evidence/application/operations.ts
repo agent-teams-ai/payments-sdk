@@ -3,6 +3,7 @@ import type {
   ProviderResult,
   PaymentOperation,
   SubscriptionBinding,
+  OfferSnapshot,
 } from "../domain/model.js";
 import type { OperationResult, CheckoutReady, StartPurchase } from "./models/payment-models.js";
 import { validateOffer } from "../domain/reducer.js";
@@ -216,6 +217,24 @@ export async function executeOperation(
   }
 }
 
+function offerRefusal(
+  ctx: PaymentRuntimeContext,
+  offer: OfferSnapshot,
+): OperationResult<CheckoutReady> | undefined {
+  try {
+    validateOffer(offer, ctx.scope;
+  } catch {
+    return { kind: "rejected", code: "catalog_mismatch" };
+  }
+  if (offer.profile === "monthly" && !ctx.provider.capabilities.subscriptionRead) {
+    return { kind: "unsupported", capability: "subscription_read" };
+  }
+  if (offer.fixedQuote !== undefined && ctx.provider.capabilities.fixedQuote !== true) {
+    return { kind: "unsupported", capability: "fixed_quote" };
+  }
+  return;
+}
+
 export async function startPurchase(
   ctx: PaymentRuntimeContext,
   command: StartPurchase,
@@ -238,16 +257,9 @@ export async function startPurchase(
   if (!offer) {
     return { kind: "rejected", code: "catalog_mismatch" };
   }
-  try {
-    validateOffer(offer, scope);
-  } catch {
-    return { kind: "rejected", code: "catalog_mismatch" };
-  }
-  if (offer.profile === "monthly" && !ctx.provider.capabilities.subscriptionRead) {
-    return { kind: "unsupported", capability: "subscription_read" };
-  }
-  if (offer.fixedQuote !== undefined && ctx.provider.capabilities.fixedQuote !== true) {
-    return { kind: "unsupported", capability: "fixed_quote" };
+  const refusal = offerRefusal(ctx, offer);
+  if (refusal !== undefined) {
+    return refusal;
   }
   const intentId = newId(),
     operationId = newId(),

@@ -61,7 +61,9 @@ void test(
         pay_address: "syntheticDepositAddress",
         payment_status: status,
         updated_at: status === "waiting" ? "2026-12-06T10:00:00Z" : "2026-12-06T10:01:00Z",
-        ...(status === "finished" ? { actually_paid: "12.50", actually_paid_at_fiat: "12.50" } : {}),
+        ...(status === "finished"
+          ? { actually_paid: "12.50", actually_paid_at_fiat: "12.50" }
+          : {}),
       });
     };
     const open = async () =>

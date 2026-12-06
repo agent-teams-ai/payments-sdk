@@ -4,6 +4,7 @@ import type {
   CompletionFact,
   PaymentScope,
   AdjustmentObservation,
+  TransactionAggregate,
 } from "./model.js";
 import { compareTime, exactTime, money } from "./values.js";
 import {
@@ -12,7 +13,7 @@ import {
   transactionOriginMeaning,
 } from "./vocabulary.js";
 import { known, semantic, compatible, mergeFields } from "./observation-fields.js";
-import { transactionStatusFlags, classifyCompletion } from "./completion.js";
+import { transactionStatusFlags, classifyCompletion, type Classification } from "./completion.js";
 import {
   flag,
   removeFlag,
@@ -106,6 +107,43 @@ function comparableCompletion(fact: CompletionFact): unknown {
   });
 }
 
+function usesFixedQuote(state: PaymentState, transactionRef: string): boolean {
+  const binding = state.bindings[transactionRef];
+  return binding !== undefined && state.intents[binding.intentId]?.offer.fixedQuote !== undefined;
+}
+
+function classifyCurrentTransaction(
+  state: PaymentState,
+  scope: PaymentScope,
+  aggregate: TransactionAggregate,
+  observation: TransactionObservation,
+  effective: TransactionObservation,
+): Classification {
+  if (!usesFixedQuote(state, observation.transactionRef)) {
+    return classifyCompletion(state, scope, effective);
+  }
+  const current = aggregate.current;
+  if (
+    current !== undefined &&
+    compareTime(observation.version, current.version) < 0 &&
+    current.statusMeaning.kind !== "completed"
+  ) {
+    return { kind: "held", reason: "conflict" };
+  }
+  // Do not upgrade webhook-only fields to authenticated collection proof during a merge.
+  return classifyCompletion(state, scope, observation);
+}
+
+function retainFixedConflict(state: PaymentState, aggregate: TransactionAggregate): void {
+  if (
+    usesFixedQuote(state, aggregate.transactionRef) &&
+    aggregate.completion !== undefined &&
+    aggregate.current?.statusMeaning.kind !== "completed"
+  ) {
+    flag(aggregate, "conflict");
+  }
+}
+
 export function reduceTransaction(
   state: PaymentState,
   scope: PaymentScope,
@@ -134,16 +172,7 @@ export function reduceTransaction(
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
   bindRenewal(state, effective);
-  const intent = state.intents[state.bindings[observation.transactionRef]?.intentId ?? ""];
-  const fixed = intent?.offer.fixedQuote !== undefined;
-  // A stale fixed-price completion must not override newer contradictory evidence.
-  const classification =
-    fixed &&
-    aggregate.current !== undefined &&
-    compareTime(effective.version, aggregate.current.version) < 0 &&
-    aggregate.current.statusMeaning.kind !== "completed"
-      ? { kind: "held" as const, reason: "conflict" as const }
-      : classifyCompletion(state, scope, effective);
+  const classification = classifyCurrentTransaction(state, scope, aggregate, observation, effective);
   if (classification.kind === "commercial") {
     if (aggregate.completion) {
       if (
@@ -178,9 +207,7 @@ export function reduceTransaction(
   } else if (classification.kind === "management") {
     removeFlag(aggregate, "unresolved_binding");
   }
-  if (fixed && aggregate.completion && aggregate.current?.statusMeaning.kind !== "completed") {
-    flag(aggregate, "conflict");
-  }
+  retainFixedConflict(state, aggregate);
   aggregate.revision += 1;
   aggregate.publicationRequired = true;
 }
