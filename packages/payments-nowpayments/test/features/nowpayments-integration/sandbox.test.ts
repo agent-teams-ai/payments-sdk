@@ -259,7 +259,10 @@ void test("root scanner respects escaped strings and rejects duplicate decoded k
   assert.ok("fields" in report);
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
   await assert.rejects(
-    captureSandboxPayment(input, async () => new Response('{"payment_id":42,"payment_\\u0069d":43}')),
+    captureSandboxPayment(
+      input,
+      async () => new Response('{"payment_id":42,"payment_\\u0069d":43}'),
+    ),
     /Ambiguous/u,
   );
 });

@@ -56,32 +56,7 @@ export function digest(value: Uint8Array | string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<string, unknown> {
-  if (bytes.byteLength > maxSandboxBodyBytes) {
-    throw new Error("Response exceeds capture limit");
-  }
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const parsed: unknown = JSON.parse(
-    text,
-    (_key: string, value: unknown, context?: { source?: string }): unknown => {
-      if (typeof value !== "number") {
-        return value;
-      }
-      if (context?.source === undefined) {
-        throw new Error("Exact JSON number source unavailable");
-      }
-      return new NumberToken(context.source);
-    },
-  );
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    Array.isArray(parsed) ||
-    parsed instanceof NumberToken
-  ) {
-    throw new Error("Expected a payment response object");
-  }
-  const payload = parsed as Record<string, unknown>;
+function countRootKeys(text: string, flatOnly: boolean): number {
   // JSON.parse validates grammar. Count root keys outside string tokens to
   // reject ambiguous duplicate root keys. Only the IPN candidate requires a
   // flat body; API probes may retain unknown nested data via the raw digest.
@@ -113,7 +88,36 @@ export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<s
       keys += 1;
     }
   }
-  if (keys !== Object.keys(payload).length) {
+  return keys;
+}
+
+export function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<string, unknown> {
+  if (bytes.byteLength > maxSandboxBodyBytes) {
+    throw new Error("Response exceeds capture limit");
+  }
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const parsed: unknown = JSON.parse(
+    text,
+    (_key: string, value: unknown, context?: { source?: string }): unknown => {
+      if (typeof value !== "number") {
+        return value;
+      }
+      if (context?.source === undefined) {
+        throw new Error("Exact JSON number source unavailable");
+      }
+      return new NumberToken(context.source);
+    },
+  );
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed) ||
+    parsed instanceof NumberToken
+  ) {
+    throw new Error("Expected a payment response object");
+  }
+  const payload = parsed as Record<string, unknown>;
+  if (countRootKeys(text, flatOnly) !== Object.keys(payload).length) {
     throw new Error("Ambiguous sandbox representation");
   }
   return payload;

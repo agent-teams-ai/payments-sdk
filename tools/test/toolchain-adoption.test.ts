@@ -184,9 +184,7 @@ async function policyFixture(): Promise<string> {
     "tsconfig.json",
     "tsconfig.checks.json",
     "qualification/observation/tsconfig.json",
-    ...workspacePackageNames.map(
-      (name) => `packages/payments-${name}/tsconfig.json`,
-    ),
+    ...workspacePackageNames.map((name) => `packages/payments-${name}/tsconfig.json`),
   ]) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await cp(join(repository, path), join(root, path), { recursive: true });

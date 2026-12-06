@@ -117,7 +117,9 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
     candidateOnly: true,
     package: name,
     node: process.versions.node,
-    archiveSha256: createHash("sha256").update(await readFile(archive)).digest("hex"),
+    archiveSha256: createHash("sha256")
+      .update(await readFile(archive))
+      .digest("hex"),
     resolvers: profiles,
     standaloneInstall: true,
     externalSandboxQualified: false,
