@@ -404,8 +404,8 @@ function syntheticDirect() {
     if (options.method === "POST") {
       calls += 1;
       assert.equal(url, "https://api-sandbox.nowpayments.io/v1/payment");
-      assert.equal(typeof options.body, "string");
-      const body = JSON.parse(options.body as string) as Record<string, unknown>;
+      assert.ok(typeof options.body === "string");
+      const body = JSON.parse(options.body) as Record<string, unknown>;
       assert.equal(body["price_amount"], "10.50");
       assert.equal(body["pay_currency"], "usdttrc20");
       assert.equal(body["is_fixed_rate"], true);
@@ -462,7 +462,9 @@ function syntheticDirect() {
     payments,
     provider,
     calls: () => calls,
-    loseResponse: () => { lost = true; },
+    loseResponse: () => {
+      lost = true;
+    },
     set: (changes: Record<string, string>) => {
       latest = { ...latest, ...changes };
       return JSON.stringify(latest);
@@ -511,7 +513,8 @@ void test("public synthetic provider uses durable one-time binding and authentic
     assert.equal(await payments.processInbox(input.value.inputId), "duplicate");
     await payments.refreshPurchase("buyer", checkout.value.intentId);
     assert.equal(
-      (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0]?.completion?.factId,
+      (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0]?.completion
+        ?.factId,
       fact.factId,
     );
     assert.equal(calls(), 1);
@@ -532,7 +535,11 @@ void test("underpaid finished, wrong asset, wrong correlation and missing paid p
   ]) {
     const { payments, set } = syntheticDirect();
     try {
-      const result = await payments.startPurchase({ buyerId: "buyer", offerId: "fixed", requestKey: "x" });
+      const result = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "x",
+      });
       assert.equal(result.kind, "succeeded");
       set({
         payment_status: "finished",
@@ -555,7 +562,11 @@ void test("underpaid finished, wrong asset, wrong correlation and missing paid p
 void test("monthly capability fails before dispatch and unknown direct mutation is never implicitly repeated", async () => {
   const { payments, calls, loseResponse } = syntheticDirect();
   try {
-    const monthly = await payments.startPurchase({ buyerId: "buyer", offerId: "monthly", requestKey: "m" });
+    const monthly = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "monthly",
+      requestKey: "m",
+    });
     assert.deepEqual(monthly, { kind: "unsupported", capability: "subscription_read" });
     assert.equal(calls(), 0);
     loseResponse();

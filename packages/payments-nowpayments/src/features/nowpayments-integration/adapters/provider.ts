@@ -58,7 +58,9 @@ function checkoutResult(
   };
 }
 
-export function createNowPaymentsProvider(options: NowPaymentsSyntheticOptions): NowPaymentsProvider {
+export function createNowPaymentsProvider(
+  options: NowPaymentsSyntheticOptions,
+): NowPaymentsProvider {
   assertScope(options.scope);
   assertIdentifier(options.webhook.endpointId);
   if (
@@ -82,7 +84,10 @@ export function createNowPaymentsProvider(options: NowPaymentsSyntheticOptions):
     transactionRef: string,
   ): Promise<ProviderResult<VerifiedInput>> => {
     try {
-      const receipt = await readSandboxPayment({ ...connection, paymentId: transactionRef }, transport);
+      const receipt = await readSandboxPayment(
+        { ...connection, paymentId: transactionRef },
+        transport,
+      );
       if (receipt.httpStatus !== 200) {
         return { kind: "rejected", code: "unavailable" };
       }
@@ -90,7 +95,10 @@ export function createNowPaymentsProvider(options: NowPaymentsSyntheticOptions):
         kind: "authenticated_api",
         query: { transactionRef },
       });
-      if (input.observation.kind !== "transaction" || input.observation.transactionRef !== transactionRef) {
+      if (
+        input.observation.kind !== "transaction" ||
+        input.observation.transactionRef !== transactionRef
+      ) {
         return { kind: "rejected", code: "ownership_mismatch" };
       }
       return { kind: "succeeded", value: input };

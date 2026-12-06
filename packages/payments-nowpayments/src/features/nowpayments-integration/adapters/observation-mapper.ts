@@ -63,7 +63,8 @@ function statusMeaning(
   const actual = decimal(payload["actually_paid"]);
   // Synthetic conservative rule: explicit gross fiat proof and exact asset amount;
   // never equate requested price or net payout with actual collection.
-  return status === "finished" &&
+  const settled =
+    status === "finished" &&
     price !== undefined &&
     paid !== undefined &&
     price.minorUnits === paid.minorUnits &&
@@ -73,9 +74,8 @@ function statusMeaning(
     amount !== undefined &&
     amount !== "0" &&
     amount === actual &&
-    wireId(payload["order_id"]) !== undefined
-    ? { kind: "completed" }
-    : { kind: "unsupported" };
+    wireId(payload["order_id"]) !== undefined;
+  return settled ? { kind: "completed" } : { kind: "unsupported" };
 }
 
 export function mapDirectPayment(
@@ -95,8 +95,7 @@ export function mapDirectPayment(
   }
   exactTime(version);
   const price = payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined;
-  const paid =
-    payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
+  const paid = payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
   const correlation = wireId(payload["order_id"]);
   return {
     kind: "transaction",
@@ -128,7 +127,12 @@ export function directReceipt(
     body: Buffer.from(bytes).toString("base64"),
   } as const;
   const representationDigest = digest(retainedRepresentation);
-  const receiptId = digest([scope, authority.kind, representationDigest, NOWPAYMENTS_SYNTHETIC_PROFILE]);
+  const receiptId = digest([
+    scope,
+    authority.kind,
+    representationDigest,
+    NOWPAYMENTS_SYNTHETIC_PROFILE,
+  ]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
@@ -144,6 +148,8 @@ export function directReceipt(
     source,
     observation,
     retainedRepresentation,
-    ...(observation.status === "refunded" ? { adverseTransactionRef: observation.transactionRef } : {}),
+    ...(observation.status === "refunded"
+      ? { adverseTransactionRef: observation.transactionRef }
+      : {}),
   };
 }
