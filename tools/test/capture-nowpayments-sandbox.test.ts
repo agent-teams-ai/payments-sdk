@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { captureSandboxPayment, createSandboxCase } from "../capture-nowpayments-sandbox.ts";
+import {
+  captureSandboxPayment,
+  createSandboxCase,
+  verifySandboxIpn,
+} from "../capture-nowpayments-sandbox.ts";
 
 const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
 
@@ -52,6 +56,7 @@ void test("sandbox GET captures exact numeric lexemes without granting or loggin
 void test("invalid environment and path inputs fail before transport", async () => {
   for (const base of [
     "https://api.nowpayments.io/v1",
+    "https://api.sandbox.nowpayments.io/v1",
     "http://api-sandbox.nowpayments.io/v1",
     "https://api-sandbox.nowpayments.io.evil.example/v1",
     "https://api-sandbox.nowpayments.io/v1/",
@@ -174,4 +179,63 @@ void test("sandbox mutation refuses unsafe input and never retries an uncertain 
     }),
   );
   assert.equal(calls, 1);
+});
+
+void test("API capture keeps exact root lexemes and rejects ambiguous root keys", async () => {
+  const report = await captureSandboxPayment(
+    input,
+    async () => new Response('{"payment_id":42,"fee":{"amount":0.01},"memo":"{[]:}"}'),
+  );
+  assert.ok("fields" in report);
+  assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+  await assert.rejects(
+    captureSandboxPayment(
+      input,
+      async () => new Response('{"price_amount":10,"price_amount":1}'),
+    ),
+    /Ambiguous/u,
+  );
+});
+
+// Fixed HMAC and body digest calculated independently using Python hmac/hashlib.
+const ipnSecret = "synthetic-ipn-secret";
+const ipnBody = Buffer.from(
+  '{"payment_status":"finished","note":"a:{[}]","price_amount":10,"payment_id":"p1"}',
+);
+const ipnSignature =
+  "987692c56bdda9e7ddd427acab599e879c14bbe4dcc9d2ec0511fddc21d52dc48f6f0594231e9cf325a62695e8ecdb56c4e208e542813e1d65f0d424e8e06e0c";
+
+void test("flat IPN matches the independently calculated vector, never qualifying payment", () => {
+  assert.deepEqual(verifySandboxIpn(ipnBody, ipnSignature, ipnSecret), {
+    qualification: "NOT_QUALIFIED",
+    signatureMatched: true,
+    bodySha256: "86c6cb7c7c966c3baafb95b0ab31b519cae8f513d46f01042672912d906df0ec",
+  });
+  assert.equal(verifySandboxIpn(ipnBody, ipnSignature, "wrong-secret").signatureMatched, false);
+  assert.equal(
+    verifySandboxIpn(
+      Buffer.from(ipnBody.toString("utf8").replace('"finished"', '"failed"')),
+      ipnSignature,
+      ipnSecret,
+    ).signatureMatched,
+    false,
+  );
+});
+
+void test("unqualified IPN variants fail closed instead of guessing canonicalization", () => {
+  for (const body of [
+    '{"payment_id":"p1","payment_id":"p2"}',
+    '{"price_amount":9007199254740993}',
+    '{"price_amount":10.00}',
+    '{"fee":{"amount":1}}',
+    '{"fee":[1]}',
+    '{"2":"numeric-key"}',
+    "[]",
+  ]) {
+    assert.throws(() => verifySandboxIpn(Buffer.from(body), ipnSignature, ipnSecret));
+  }
+  assert.throws(() => verifySandboxIpn(ipnBody, "invalid", ipnSecret));
+  assert.throws(() => verifySandboxIpn(ipnBody, ipnSignature, ""));
+  assert.throws(() => verifySandboxIpn(Buffer.alloc(256 * 1024 + 1), ipnSignature, ipnSecret));
 });
