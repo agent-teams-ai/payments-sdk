@@ -582,3 +582,32 @@ void test("monthly capability fails before dispatch and unknown direct mutation 
     await payments.drain();
   }
 });
+
+void test("authenticated IPN without a provider version is retained without granting", async () => {
+  const { payments, provider, set } = syntheticDirect();
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "unversioned",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const body = set({
+      payment_status: "finished",
+      updated_at: "",
+      actually_paid: "10.50",
+      actually_paid_at_fiat: "10.50",
+    });
+    const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal(verified.value.observation.kind, "unsupported");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    await payments.processInbox(verified.value.inputId);
+    const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.equal(purchase?.transactions[0]?.completion, undefined);
+    assert.ok(purchase?.transactions[0]?.flags.includes("unsupported"));
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});

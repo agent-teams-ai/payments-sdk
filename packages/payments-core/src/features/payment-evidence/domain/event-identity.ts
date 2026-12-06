@@ -265,5 +265,12 @@ export function certifyObjectVersion(
     return { kind: "held" };
   }
   state.versionEvidence[key] = evidence;
+  // Fixed quotes require one authenticated observation to prove the complete collected value.
+  // Keep the merged certificate for conflict detection without merging its authority.
+  const binding =
+    observation.kind === "transaction" ? state.bindings[observation.transactionRef] : undefined;
+  if (binding !== undefined && state.intents[binding.intentId]?.offer.fixedQuote !== undefined) {
+    return { kind: "certified", observation };
+  }
   return { kind: "certified", observation: { ...projection, source } };
 }

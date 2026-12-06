@@ -3,6 +3,7 @@ import type {
   EvidenceSource,
   Field,
   Money,
+  Observation,
   PaymentScope,
   TransactionObservation,
   VerifiedInput,
@@ -78,22 +79,33 @@ function statusMeaning(
   return settled ? { kind: "completed" } : { kind: "unsupported" };
 }
 
+function wireVersion(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return;
+  }
+  try {
+    exactTime(value);
+    return value;
+  } catch {
+    return;
+  }
+}
+
 export function mapDirectPayment(
   payload: Record<string, unknown>,
   source: EvidenceSource,
 ): TransactionObservation {
   const transactionRef = wireId(payload["payment_id"]);
-  const version = payload["updated_at"];
+  const version = wireVersion(payload["updated_at"]);
   const status = payload["payment_status"];
   if (
     transactionRef === undefined ||
-    typeof version !== "string" ||
+    version === undefined ||
     typeof status !== "string" ||
     !/^[a-z_]{1,64}$/u.test(status)
   ) {
     throw new Error("Unversioned or invalid direct-payment observation");
   }
-  exactTime(version);
   const price = payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined;
   const paid =
     payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
@@ -134,22 +146,34 @@ export function directReceipt(
     representationDigest,
     NOWPAYMENTS_SYNTHETIC_PROFILE,
   ]);
+  const occurredAt = wireVersion(payload["updated_at"]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
     representationDigest,
     decoderVersion: NOWPAYMENTS_SYNTHETIC_PROFILE,
     apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
-    ...(typeof payload["updated_at"] === "string" ? { occurredAt: payload["updated_at"] } : {}),
+    ...(occurredAt === undefined ? {} : { occurredAt }),
   };
-  const observation = mapDirectPayment(payload, source);
+  let observation: Observation;
+  try {
+    observation = mapDirectPayment(payload, source);
+  } catch {
+    const transactionRef = wireId(payload["payment_id"]);
+    observation = {
+      kind: "unsupported",
+      reason: "unqualified_direct_payment_observation",
+      ...(transactionRef === undefined ? {} : { transactionRef }),
+      source,
+    };
+  }
   return {
     scope,
     inputId: receiptId,
     source,
     observation,
     retainedRepresentation,
-    ...(observation.status === "refunded"
+    ...(payload["payment_status"] === "refunded" && observation.transactionRef !== undefined
       ? { adverseTransactionRef: observation.transactionRef }
       : {}),
   };
