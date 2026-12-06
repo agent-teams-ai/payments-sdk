@@ -391,7 +391,7 @@ void test(
             const failed = await store.readCheckpoint(scope, "mapping");
             assert.equal(failed?.status, "gap");
             assert.equal(failed.after, paddleIds.event);
-            assert.equal(failed.lastFailure?.sdkVersion, "3.10.0");
+            assert.equal(failed.lastFailure?.sdkVersion, "3.13.0");
             assert.equal(failed.lastFailure.after, paddleIds.event);
             assert.equal(
               (await store.listWork(scope, "inbox", 100)).length,
@@ -478,7 +478,7 @@ void test(
               const checkpoint = await store.readCheckpoint(scope, fault);
               assert.equal(checkpoint?.after, paddleIds.event);
               assert.equal(checkpoint.status, "gap");
-              assert.equal(checkpoint.lastFailure?.sdkVersion, "3.10.0");
+              assert.equal(checkpoint.lastFailure?.sdkVersion, "3.13.0");
               assert.equal(
                 checkpoint.lastFailure.code,
                 fault === "rate-limit" ? "rate_limited" : "unavailable",

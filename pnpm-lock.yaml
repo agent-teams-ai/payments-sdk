@@ -22,8 +22,8 @@ catalogs:
       specifier: 0.2.1
       version: 0.2.1
     '@paddle/paddle-node-sdk':
-      specifier: 3.10.0
-      version: 3.10.0
+      specifier: 3.13.0
+      version: 3.13.0
     '@types/node':
       specifier: 24.13.3
       version: 24.13.3
@@ -151,7 +151,7 @@ importers:
         version: link:../payments-core
       '@paddle/paddle-node-sdk':
         specifier: 'catalog:'
-        version: 3.10.0
+        version: 3.13.0
     devDependencies:
       undici:
         specifier: 'catalog:'
@@ -729,8 +729,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@paddle/paddle-node-sdk@3.10.0':
-    resolution: {integrity: sha512-njqp+L6e/2aR99EYh/Ulyu6B9sIyVERTFclGOznKmLZcy11pAwHoHyIgq1BUH1ybQH+YmJQmrrUQC/Rfg8JAAw==}
+  '@paddle/paddle-node-sdk@3.13.0':
+    resolution: {integrity: sha512-+wj5i69R03vO4vTZeUXEql/wgCs9Sd8Ec48lOxmBaUBCewYJPMy7+UNwBg3rmcCh0/0aNZSy7rjNqub89dEnLg==}
     engines: {node: '>=20'}
 
   '@rushstack/node-core-library@5.23.3':
@@ -1701,7 +1701,7 @@ snapshots:
   '@oxlint/binding-win32-x64-msvc@1.83.0':
     optional: true
 
-  '@paddle/paddle-node-sdk@3.10.0': {}
+  '@paddle/paddle-node-sdk@3.13.0': {}
 
   '@rushstack/node-core-library@5.23.3(@types/node@24.13.3)':
     dependencies:
