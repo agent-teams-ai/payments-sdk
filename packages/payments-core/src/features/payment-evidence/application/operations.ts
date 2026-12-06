@@ -222,7 +222,7 @@ function offerRefusal(
   offer: OfferSnapshot,
 ): OperationResult<CheckoutReady> | undefined {
   try {
-    validateOffer(offer, ctx.scope;
+    validateOffer(offer, ctx.scope);
   } catch {
     return { kind: "rejected", code: "catalog_mismatch" };
   }
