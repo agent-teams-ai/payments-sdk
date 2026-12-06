@@ -34,7 +34,7 @@ jobs:
       - name: Temporary synthetic implementation diagnostics (remove before merge)
         if: failure()
         run: |
-          node tools/stack-command.ts format || true
+          node -e 'const fs=require("node:fs"),p=require("node:path"),cp=require("node:child_process"),d=p.dirname(require.resolve("stack-toolchain/package.json"));for(const [name,args] of [["oxfmt",["packages/payments-nowpayments","tests/e2e/nowpayments-fixed-quote.test.ts"]],["oxlint",["--type-aware","-c",".oxlintrc.json","packages/payments-core/src","packages/payments-nowpayments/src"]]]){const m=require.resolve(name+"/package.json",{paths:[d]}),v=JSON.parse(fs.readFileSync(m,"utf8")),b=typeof v.bin==="string"?v.bin:v.bin[name];cp.spawnSync(p.resolve(p.dirname(m),b),args,{stdio:"inherit"});}' || true
           git diff -- packages/payments-nowpayments tests/e2e/nowpayments-fixed-quote.test.ts
           pnpm lint:production || true
           pnpm lint:development || true
