@@ -91,8 +91,9 @@ test("invalid or oversized successful bodies do not become observations", async 
 
 test("credential echoed in an allowlisted field is never emitted", async () => {
   await assert.rejects(
-    captureSandboxPayment(input, async () =>
-      new Response(JSON.stringify({ payment_status: input.apiKey })),
+    captureSandboxPayment(
+      input,
+      async () => new Response(JSON.stringify({ payment_status: input.apiKey })),
     ),
     /Credential appeared/u,
   );
@@ -138,7 +139,7 @@ test("invoice creation preserves invoice identity, without a simulated payment c
     { ...invoiceInput, operation: "invoice" },
     async (url, options) => {
       assert.equal(url, `${input.base}/invoice`);
-      assert.equal(typeof options?.body, "string");
+      assert.ok(typeof options?.body === "string");
       assert.equal(options.body.includes('"case"'), false);
       return new Response(
         '{"id":42,"invoice_url":"https://sandbox.nowpayments.io/payment/?iid=42"}',
