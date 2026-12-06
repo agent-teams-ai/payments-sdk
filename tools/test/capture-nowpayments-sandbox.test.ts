@@ -80,7 +80,16 @@ test("HTTP errors remain unqualified and response bodies are not disclosed", asy
 });
 
 test("invalid or oversized successful bodies do not become observations", async () => {
-  for (const body of ["not JSON", "[]", "x".repeat(256 * 1024 + 1)]) {
+  for (const body of ["not JSON", "[]", "42", "null", "x".repeat(256 * 1024 + 1)]) {
     await assert.rejects(captureSandboxPayment(input, async () => new Response(body)));
   }
+});
+
+test("credential echoed in an allowlisted field is never emitted", async () => {
+  await assert.rejects(
+    captureSandboxPayment(input, async () =>
+      new Response(JSON.stringify({ payment_status: input.apiKey })),
+    ),
+    /Credential appeared/u,
+  );
 });
