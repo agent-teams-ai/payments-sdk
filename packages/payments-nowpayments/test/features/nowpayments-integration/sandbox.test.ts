@@ -36,7 +36,7 @@ void test("sandbox GET captures exact numeric lexemes without granting or loggin
   assert.equal(calls, 1);
   assert.equal(report.qualification, "NOT_QUALIFIED");
   assert.equal(report.responseSha256, createHash("sha256").update(raw).digest("hex"));
-  assert.ok("fields" in report);
+  assert.ok(report.observationAvailable);
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "9007199254740993" });
   assert.deepEqual(report.fields["invoice_id"], { kind: "string", value: "42" });
   assert.deepEqual(report.fields["price_amount"], { kind: "number", value: "10.00" });
@@ -139,7 +139,7 @@ void test("explicit sandbox payment sends one synthetic case and retains exact e
   });
   assert.equal(calls, 1);
   assert.equal(report.qualification, "NOT_QUALIFIED");
-  assert.ok("fields" in report);
+  assert.ok(report.observationAvailable);
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "9007199254740993" });
   assert.equal(JSON.stringify(report).includes(createInput.orderId), false);
 });
@@ -158,7 +158,7 @@ void test("invoice creation preserves invoice identity, without a simulated paym
       );
     },
   );
-  assert.ok("fields" in report);
+  assert.ok(report.observationAvailable);
   assert.deepEqual(report.fields["id"], { kind: "number", value: "42" });
   assert.deepEqual(report.fields["payment_id"], { kind: "missing" });
   assert.equal(report.qualification, "NOT_QUALIFIED");
@@ -189,7 +189,7 @@ void test("API capture keeps exact root lexemes and rejects ambiguous root keys"
     input,
     async () => new Response('{"payment_id":42,"fee":{"amount":0.01},"memo":"{[]:}"}'),
   );
-  assert.ok("fields" in report);
+  assert.ok(report.observationAvailable);
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
   assert.equal(report.qualification, "NOT_QUALIFIED");
   await assert.rejects(
@@ -258,7 +258,7 @@ void test("root scanner respects escaped strings and rejects duplicate decoded k
     nested: { key: "value" },
   });
   const report = await captureSandboxPayment(input, async () => new Response(raw));
-  assert.ok("fields" in report);
+  assert.ok(report.observationAvailable);
   assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
   await assert.rejects(
     captureSandboxPayment(
@@ -296,7 +296,7 @@ void test("invoice lookup keeps independent IDs, exact amounts and observed pagi
   assert.equal(calls, 1);
   assert.equal(result.qualification, "NOT_QUALIFIED");
   assert.equal(result.responseSha256, createHash("sha256").update(raw).digest("hex"));
-  assert.ok("payments" in result);
+  assert.ok(result.observationAvailable);
   assert.equal(result.payments.length, 2);
   assert.deepEqual(result.payments[0]?.["payment_id"], {
     kind: "number",
@@ -332,7 +332,7 @@ void test("empty and unauthorized pages remain unqualified without implicit retr
     calls += 1;
     return new Response('{"data":[],"page":0,"total":0}');
   });
-  assert.ok("payments" in empty);
+  assert.ok(empty.observationAvailable);
   assert.deepEqual(empty.payments, []);
   assert.equal(empty.qualification, "NOT_QUALIFIED");
   const denied = await captureSandboxInvoicePayments(listInput, async () => {

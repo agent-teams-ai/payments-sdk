@@ -24,8 +24,8 @@ function report<T extends object>(
   };
   const result =
     receipt.httpStatus >= 200 && receipt.httpStatus < 300
-      ? { ...base, ...project(parseExactObject(body, false)) }
-      : base;
+      ? { ...base, ...project(parseExactObject(body, false)), observationAvailable: true as const }
+      : { ...base, observationAvailable: false as const };
   const serialized = JSON.stringify(result);
   if (secrets.some((secret) => serialized.includes(secret))) {
     throw new Error("Credential appeared in report");
