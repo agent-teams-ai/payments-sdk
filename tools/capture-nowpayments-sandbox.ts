@@ -43,9 +43,13 @@ type FieldEvidence =
   | Readonly<{ kind: "number" | "string" | "sha256"; value: string }>;
 
 function field(payload: Record<string, unknown>, key: string, allowed: RegExp): FieldEvidence {
-  if (!Object.hasOwn(payload, key)) return { kind: "missing" };
+  if (!Object.hasOwn(payload, key)) {
+    return { kind: "missing" };
+  }
   const value = payload[key];
-  if (value === null) return { kind: "null" };
+  if (value === null) {
+    return { kind: "null" };
+  }
   if (value instanceof NumberToken && allowed.test(value.source)) {
     return { kind: "number", value: value.source };
   }
@@ -63,7 +67,9 @@ function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
   const parsed: unknown = JSON.parse(
     new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     (_key: string, value: unknown, context?: { source?: string }): unknown => {
-      if (typeof value !== "number") return value;
+      if (typeof value !== "number") {
+        return value;
+      }
       if (context?.source === undefined) {
         throw new Error("Exact JSON number source unavailable");
       }
@@ -103,19 +109,25 @@ function fieldsFrom(bytes: Uint8Array): Record<string, FieldEvidence> {
 
 async function readBounded(response: Response): Promise<Uint8Array> {
   const reader = response.body?.getReader();
-  if (reader === undefined) throw new Error("Missing response body");
+  if (reader === undefined) {
+    throw new Error("Missing response body");
+  }
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       size += value.byteLength;
-      if (size > maxBytes) throw new Error("Response exceeds capture limit");
+      if (size > maxBytes) {
+        throw new Error("Response exceeds capture limit");
+      }
       chunks.push(value);
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch(() => null);
     reader.releaseLock();
   }
   return Buffer.concat(chunks, size);
@@ -140,11 +152,15 @@ export type SandboxCreate = SandboxConnection &
   }>;
 
 function validateConnection(input: SandboxConnection): void {
-  if (!sandboxOrigins.has(input.base)) throw new Error("Sandbox origin required");
+  if (!sandboxOrigins.has(input.base)) {
+    throw new Error("Sandbox origin required");
+  }
   if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
     throw new Error("Use a synthetic a0- merchant scope label");
   }
-  if (input.apiKey.trim() === "") throw new Error("Sandbox API key required");
+  if (input.apiKey.trim() === "") {
+    throw new Error("Sandbox API key required");
+  }
 }
 
 type ProbeRequest = Readonly<{
@@ -197,10 +213,11 @@ export async function captureSandboxPayment(input: SandboxRead, transport: typeo
 }
 
 const cases = new Set(["success", "common", "failed", "partially_paid"]);
+const operations = new Set(["payment", "invoice"]);
 
 // Explicit sandbox mutation only. Never retry a failed/unknown POST automatically.
 export async function createSandboxCase(input: SandboxCreate, transport: typeof fetch = fetch) {
-  if (input.operation !== "payment" && input.operation !== "invoice") {
+  if (!operations.has(input.operation)) {
     throw new Error("Invalid sandbox operation");
   }
   if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.orderId)) {
@@ -267,7 +284,9 @@ if (
               : { callbackUrl: process.env["NOWPAYMENTS_SANDBOX_CALLBACK_URL"] }),
           });
     console.log(JSON.stringify(report, null, 2));
-    if (report.httpStatus < 200 || report.httpStatus >= 300) process.exitCode = 1;
+    if (report.httpStatus < 200 || report.httpStatus >= 300) {
+      process.exitCode = 1;
+    }
   } catch {
     // No raw error, response, credential, or authorization header in logs.
     console.error(
