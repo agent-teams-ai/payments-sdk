@@ -31,6 +31,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:fast
+      - name: Temporary synthetic implementation diagnostics (remove before merge)
+        if: failure()
+        run: |
+          node tools/stack-command.ts format || true
+          git diff -- packages/payments-nowpayments tests/e2e/nowpayments-fixed-quote.test.ts
+          pnpm lint:production || true
+          pnpm lint:development || true
+          pnpm test:nowpayments || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-build
