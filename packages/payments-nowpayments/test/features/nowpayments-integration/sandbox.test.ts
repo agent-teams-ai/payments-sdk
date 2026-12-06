@@ -393,7 +393,7 @@ function signed(body: string): string {
     .digest("hex");
 }
 
-function syntheticDirect() {
+function syntheticDirect(checkoutChanges: Record<string, string> = {}) {
   let calls = 0;
   let reads = 0;
   let order = "";
@@ -423,6 +423,8 @@ function syntheticDirect() {
         pay_address: "syntheticDepositAddress",
         payment_status: "waiting",
         updated_at: "2026-12-06T10:00:00Z",
+        network: "trx",
+        ...checkoutChanges,
       };
       if (lost) {
         throw new Error("Synthetic response lost after dispatch");
@@ -534,6 +536,8 @@ void test("underpaid finished, wrong asset, wrong correlation and missing paid p
     { actually_paid_at_fiat: "10.49" },
     { actually_paid: "10.49" },
     { pay_currency: "btc" },
+    { network: "eth" },
+    { network: "" },
     { order_id: "other-intent" },
     { actually_paid_at_fiat: "" },
     { actually_paid_at_fiat: "11.00" },
@@ -619,5 +623,54 @@ void test("authenticated IPN without a provider version is retained without gran
   } finally {
     payments.stop();
     await payments.drain();
+  }
+});
+
+void test("contradictory or terminal direct checkout never returns transfer instructions", async () => {
+  for (const changes of [{ network: "eth" }, { payment_status: "finished" }]) {
+    const { payments, calls } = syntheticDirect(changes);
+    try {
+      const command = { buyerId: "buyer", offerId: "fixed", requestKey: "invalid-checkout" };
+      const result = await payments.startPurchase(command);
+      assert.equal(result.kind, "outcome_unknown");
+      assert.deepEqual(await payments.startPurchase(command), result);
+      assert.equal(calls(), 1);
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
+
+void test("explicit network and fiat contradictions in signed callbacks remain held", async () => {
+  for (const changes of [{ network: "eth" }, { actually_paid_at_fiat: "10.49" }]) {
+    const { payments, provider, reads, set } = syntheticDirect();
+    try {
+      const checkout = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "contradiction",
+      });
+      assert.equal(checkout.kind, "succeeded");
+      const body = set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:01:00Z",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        ...changes,
+      });
+      const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+      assert.equal(verified.kind, "succeeded");
+      assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+      assert.equal(await payments.processInbox(verified.value.inputId), "processed");
+      assert.equal(reads(), 0);
+      const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.equal(transaction?.completion, undefined);
+      assert.ok(transaction?.flags.includes("unsupported"));
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
   }
 });

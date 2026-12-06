@@ -8,6 +8,7 @@ import type {
 import type { PaymentProvider, ProviderResult } from "@agent-teams/payments-core/provider";
 import { createSyntheticDirectPayment, readSandboxPayment } from "./api-client.js";
 import {
+  compatibleDirectNetwork,
   decimal,
   directAsset,
   directReceipt,
@@ -48,6 +49,8 @@ function checkoutResult(
     price.minorUnits !== input.offer.fixedQuote?.amount.minorUnits ||
     payload["price_currency"] !== "usd" ||
     payload["pay_currency"] !== directAsset ||
+    !compatibleDirectNetwork(payload) ||
+    payload["payment_status"] !== "waiting" ||
     amount === undefined ||
     amount === "0" ||
     typeof address !== "string" ||

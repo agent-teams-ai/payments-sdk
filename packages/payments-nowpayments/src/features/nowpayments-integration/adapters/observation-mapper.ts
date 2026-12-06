@@ -15,6 +15,13 @@ const unknown = { presence: "unknown" } as const;
 const observed = <T>(value: T): Field<T> => ({ presence: "known", value });
 export const directAsset = "usdttrc20";
 
+// The asset ticker specifies Tron; a separately supplied network must agree.
+// This is a conservative synthetic profile, not live network qualification.
+export function compatibleDirectNetwork(payload: Record<string, unknown>): boolean {
+  const network = payload["network"];
+  return network === undefined || (typeof network === "string" && network.toLowerCase() === "trx");
+}
+
 export function wireId(value: unknown): string | undefined {
   const text = value instanceof NumberToken ? value.source : value;
   return typeof text === "string" && /^[A-Za-z0-9_-]{1,64}$/u.test(text) ? text : undefined;
@@ -57,6 +64,12 @@ function statusMeaning(
   price: Money | undefined,
   paid: Money | undefined,
 ): TransactionObservation["statusMeaning"] {
+  if (
+    !compatibleDirectNetwork(payload) ||
+    (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset)
+  ) {
+    return { kind: "unsupported" };
+  }
   if (["waiting", "confirming", "confirmed", "sending", "failed", "expired"].includes(status)) {
     return { kind: "not_completed" };
   }
@@ -138,6 +151,8 @@ function notification(
   const status = payload["payment_status"];
   const expected = decimal(payload["pay_amount"]);
   const actual = decimal(payload["actually_paid"]);
+  const price = usd(payload["price_amount"]);
+  const paid = usd(payload["actually_paid_at_fiat"]);
   if (
     source.kind !== "verified_webhook" ||
     transactionRef === undefined ||
@@ -145,9 +160,14 @@ function notification(
     !["waiting", "confirming", "confirmed", "sending", "finished", "failed", "expired"].includes(
       status,
     ) ||
+    !compatibleDirectNetwork(payload) ||
     (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset) ||
     (payload["price_currency"] !== undefined && payload["price_currency"] !== "usd") ||
-    (status === "finished" && expected !== undefined && actual !== undefined && expected !== actual)
+    (status === "finished" && expected !== undefined && actual !== undefined && expected !== actual) ||
+    (status === "finished" &&
+      price !== undefined &&
+      paid !== undefined &&
+      price.minorUnits !== paid.minorUnits)
   ) {
     return;
   }
