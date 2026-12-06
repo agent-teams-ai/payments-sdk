@@ -643,7 +643,11 @@ void test("contradictory or terminal direct checkout never returns transfer inst
 });
 
 void test("explicit network and fiat contradictions in signed callbacks remain held", async () => {
-  for (const changes of [{ network: "eth" }, { actually_paid_at_fiat: "10.49" }]) {
+  for (const changes of [
+    { network: "eth" },
+    { actually_paid_at_fiat: "10.49" },
+    { payment_status: "confirming", price_currency: "eur" },
+  ]) {
     const { payments, provider, reads, set } = syntheticDirect();
     try {
       const checkout = await payments.startPurchase({
@@ -668,6 +672,9 @@ void test("explicit network and fiat contradictions in signed callbacks remain h
         ?.transactions[0];
       assert.equal(transaction?.completion, undefined);
       assert.equal(transaction?.flags.includes("unsupported"), true);
+      const receipt = await provider.readTransaction(checkout.value.transactionRef);
+      assert.equal(receipt.kind, "succeeded");
+      assert.deepEqual(receipt.value.statusMeaning, { kind: "unsupported" });
     } finally {
       payments.stop();
       await payments.drain();

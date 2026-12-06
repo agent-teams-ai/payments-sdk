@@ -25,6 +25,15 @@ export function compatibleDirectNetwork(payload: Record<string, unknown>): boole
   return typeof network === "string" && network.toLowerCase() === "trx";
 }
 
+// Missing denomination fields can be acquired later, but explicit contradictions cannot.
+function compatibleDirectDenomination(payload: Record<string, unknown>): boolean {
+  return (
+    compatibleDirectNetwork(payload) &&
+    (payload["pay_currency"] === undefined || payload["pay_currency"] === directAsset) &&
+    (payload["price_currency"] === undefined || payload["price_currency"] === "usd")
+  );
+}
+
 export function wireId(value: unknown): string | undefined {
   const text = value instanceof NumberToken ? value.source : value;
   return typeof text === "string" && /^[A-Za-z0-9_-]{1,64}$/u.test(text) ? text : undefined;
@@ -67,10 +76,7 @@ function statusMeaning(
   price: Money | undefined,
   paid: Money | undefined,
 ): TransactionObservation["statusMeaning"] {
-  if (
-    !compatibleDirectNetwork(payload) ||
-    (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset)
-  ) {
+  if (!compatibleDirectDenomination(payload)) {
     return { kind: "unsupported" };
   }
   if (["waiting", "confirming", "confirmed", "sending", "failed", "expired"].includes(status)) {
@@ -166,9 +172,7 @@ function notification(
     !["waiting", "confirming", "confirmed", "sending", "finished", "failed", "expired"].includes(
       status,
     ) ||
-    !compatibleDirectNetwork(payload) ||
-    (payload["pay_currency"] !== undefined && payload["pay_currency"] !== directAsset) ||
-    (payload["price_currency"] !== undefined && payload["price_currency"] !== "usd") ||
+    !compatibleDirectDenomination(payload) ||
     (status === "finished" && (assetMismatch || fiatMismatch))
   ) {
     return;
