@@ -30,6 +30,12 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Diagnose exact pinned formatter output (temporary, not qualification)
+        run: |
+          formatter=$(node -e 'const {resolve}=require("node:path"); const root=resolve("node_modules/.pnpm/oxfmt@0.74.0/node_modules/oxfmt"); const manifest=require(root+"/package.json"); console.log(resolve(root,typeof manifest.bin==="string"?manifest.bin:manifest.bin.oxfmt));')
+          "$formatter" tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
+          git diff -- tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
+          git restore -- tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
       - run: pnpm check:fast
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
