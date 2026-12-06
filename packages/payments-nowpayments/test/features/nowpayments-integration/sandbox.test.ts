@@ -305,7 +305,7 @@ void test("invoice lookup keeps independent IDs, exact amounts and observed pagi
     kind: "number",
     value: "9007199254740993",
   });
-  assert.deepEqual(result.payments[0]?.["actually_paid"], {
+  assert.deepEqual(result.payments[0]["actually_paid"], {
     kind: "number",
     value: "9.999999999999999999",
   });

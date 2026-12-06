@@ -49,7 +49,7 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   const name = "@agent-teams/payments-nowpayments";
   const archives = await packPackages(["nowpayments"], join(root, "nowpayments-archive"));
   const archive = archives.get(name);
-  assert.ok(archive, "Missing NOWPayments candidate archive");
+  assert.ok(archive !== undefined && archive !== "", "Missing NOWPayments candidate archive");
   const target = join(root, "nowpayments-consumer");
   await mkdir(target);
   await writeFile(
