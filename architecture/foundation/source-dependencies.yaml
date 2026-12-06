@@ -304,6 +304,7 @@ boundaries:
       boundaries:
         - payments.core
         - payments.paddle
+        - payments.nowpayments
         - payments.postgres
         - payments.get-modular
         - payments.core-tests
@@ -316,6 +317,7 @@ boundaries:
       packages:
         - "@agent-teams/payments-core"
         - "@agent-teams/payments-paddle"
+        - "@agent-teams/payments-nowpayments"
         - "@agent-teams/payments-postgres"
         - pg
         - undici

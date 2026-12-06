@@ -206,6 +206,7 @@ function setup(
       : result;
   };
   provider.readSubscriptionInput = async (ref) => {
+    assert.ok(provider.readSubscription);
     const result = await provider.readSubscription(ref);
     return result.kind === "succeeded"
       ? { kind: "succeeded", value: acquired(result.value) }

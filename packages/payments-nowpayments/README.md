@@ -1,7 +1,7 @@
-# NOWPayments integration candidate
+# NOWPayments synthetic provider
 
-Private sandbox-only workspace package. It owns bounded HTTP acquisition, raw receipt custody, exact number/ID inspection and a narrow offline IPN candidate. The A0 CLI uses the same implementation. No dependencies on Paddle, GetTok, a database or framework.
+Private workspace candidate. Uses the public Payments Core provider port; no Paddle, GetTok, ORM or framework dependencies. Bounded shared HTTP acquisition, exact receipt custody and one-time fixed USD quote. Direct-payment fixture only; never treats an invoice as a transaction.
 
-The package does not yet implement PaymentProvider, emit VerifiedInput or completion facts, decide payment finality, issue allowance, or contact production. Actual provider evidence must qualify the neutral Core contract changes before the payment adapter is admitted. No publication is authorized.
+`createNowPaymentsProvider` requires sandbox scope, explicit injected synthetic transport, synthetic credential and endpoint-bound IPN secret. Production is rejected. Existing Core owns intent/dispatch, T1/T2, dedupe and recovery; a verified webhook cannot complete a fixed quote until authenticated read evidence proves the exact collection. Local quote/benefit slot is separate from provider observations. No grant owner lives here.
 
-See [A0 qualification and agent handoff](../../docs/qualification/nowpayments-sandbox-a0.md). Build with `pnpm build`; run `pnpm test:nowpayments`.
+`pnpm test:nowpayments` runs the public facade tests. Existing packed-consumer checks install the candidate and matching Core archives. External actual A0 remains unqualified; see [handoff](../../docs/qualification/nowpayments-sandbox-a0.md).

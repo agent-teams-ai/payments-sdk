@@ -52,6 +52,8 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   assert.ok(archive !== undefined && archive !== "", "Missing NOWPayments candidate archive");
   const target = join(root, "nowpayments-consumer");
   await mkdir(target);
+  const core = tarballs.get("@agent-teams/payments-core");
+  assert.ok(core !== undefined && core !== "", "Missing matching Core archive");
   await writeFile(
     join(target, "package.json"),
     JSON.stringify({
@@ -59,7 +61,7 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
       type: "module",
       dependencies: {
         [name]: `file:${archive}`,
-        "@agent-teams/payments-core": `file:${tarballs.get("@agent-teams/payments-core")}`,
+        "@agent-teams/payments-core": `file:${core}`,
       },
       overrides: { "@agent-teams/payments-core": "$@agent-teams/payments-core" },
     }),
