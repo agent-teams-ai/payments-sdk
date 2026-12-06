@@ -5,6 +5,7 @@ import type {
   VerifiedInput,
   EvidenceMessage,
   PaymentState,
+  InboxRecord,
 } from "./model.js";
 import { canonicalJson, digest, objectVersionKey } from "./values.js";
 import {
@@ -335,6 +336,37 @@ export function notificationTransactionRef(input: VerifiedInput): string | undef
   return;
 }
 
+function quarantineReductionFailure(
+  state: PaymentState,
+  record: InboxRecord,
+  inputId: string,
+  error: unknown,
+): "quarantined" {
+  record.state = "quarantined";
+  record.issue = error instanceof Error ? error.name : "decoder_failure";
+  const ref =
+    record.input.adverseTransactionRef ??
+    ("transactionRef" in record.input.observation
+      ? record.input.observation.transactionRef
+      : undefined);
+  if (typeof ref === "string" && ref.length > 0) {
+    const aggregate = transactionAggregate(state, ref);
+    flag(aggregate, "incomplete");
+    aggregate.publicationRequired = true;
+  } else if (
+    "subscriptionRef" in record.input.observation &&
+    typeof record.input.observation.subscriptionRef === "string" &&
+    record.input.observation.subscriptionRef
+  ) {
+    const aggregate = subscriptionAggregate(state, record.input.observation.subscriptionRef);
+    flag(aggregate, "incomplete");
+    aggregate.publicationRequired = true;
+  } else {
+    state.issues.push(`quarantine-unresolved:${inputId}`);
+  }
+  return "quarantined";
+}
+
 export function processInput(
   state: PaymentState,
   scope: PaymentScope,
@@ -377,29 +409,7 @@ export function processInput(
       return "quarantined";
     }
   } catch (error) {
-    record.state = "quarantined";
-    record.issue = error instanceof Error ? error.name : "decoder_failure";
-    const ref =
-      record.input.adverseTransactionRef ??
-      ("transactionRef" in record.input.observation
-        ? record.input.observation.transactionRef
-        : undefined);
-    if (typeof ref === "string" && ref.length > 0) {
-      const aggregate = transactionAggregate(state, ref);
-      flag(aggregate, "incomplete");
-      aggregate.publicationRequired = true;
-    } else if (
-      "subscriptionRef" in record.input.observation &&
-      typeof record.input.observation.subscriptionRef === "string" &&
-      record.input.observation.subscriptionRef
-    ) {
-      const aggregate = subscriptionAggregate(state, record.input.observation.subscriptionRef);
-      flag(aggregate, "incomplete");
-      aggregate.publicationRequired = true;
-    } else {
-      state.issues.push(`quarantine-unresolved:${inputId}`);
-    }
-    return "quarantined";
+    return quarantineReductionFailure(state, record, inputId, error);
   }
   const adverse = adverseTransactionRefs(state, record.input);
   if (adverse.length > 0 && record.input.observation.kind === "unsupported") {
