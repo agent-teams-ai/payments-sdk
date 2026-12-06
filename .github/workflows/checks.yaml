@@ -31,6 +31,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:fast
+      - name: Diagnose exact pinned formatter and lint output (temporary)
+        if: failure()
+        run: |
+          formatter=$(node -e 'const {resolve}=require("node:path"); const root=resolve("node_modules/.pnpm/oxfmt@0.74.0/node_modules/oxfmt"); const manifest=require(root+"/package.json"); console.log(resolve(root,typeof manifest.bin==="string"?manifest.bin:manifest.bin.oxfmt));')
+          "$formatter" tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
+          git diff -- tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
+          git restore -- tools/capture-nowpayments-sandbox.ts tools/test/capture-nowpayments-sandbox.test.ts
+          node --test tools/test/capture-nowpayments-sandbox.test.ts
+          pnpm lint:development
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-build
