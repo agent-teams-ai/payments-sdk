@@ -11,7 +11,7 @@ Status: **NOT QUALIFIED**. Development-only evidence collection for the owner-re
 
 ## Run against an existing synthetic payment
 
-The sandbox account owner should confirm the exact sandbox API base in the [official sandbox collection](https://documenter.getpostman.com/view/7907941/T1LSCRHC?version=latest). The collector refuses production, arbitrary hosts, redirects and path injection. It performs a single GET; no payment creation, money movement, retries, webhook listener, dependency, service or database.
+The sandbox account owner should confirm the exact sandbox API base in the [official sandbox collection](https://documenter.getpostman.com/view/7907941/T1LSCRHC?version=latest). The collector refuses production, arbitrary hosts, redirects and path injection. Read mode performs a single GET. The explicitly selected creation modes send at most one simulated POST to sandbox only. No money movement, automatic retry, webhook listener, dependency, service or database.
 
 Set `NOWPAYMENTS_SANDBOX_BASE` to the confirmed sandbox base, `NOWPAYMENTS_SANDBOX_PAYMENT_ID` to an existing synthetic payment ID and `NOWPAYMENTS_SANDBOX_SCOPE` to a non-identifying label starting with `a0-`. Set `NOWPAYMENTS_SANDBOX_API_KEY` through the account owner's local secret environment. Never commit the key, copy it into a PR or use live credentials.
 
@@ -23,6 +23,12 @@ node --test tools/test/capture-nowpayments-sandbox.test.ts
 ```
 
 The report contains GET path, scope label, UTC collection time, HTTP status, SHA-256 of response bytes and selected fields. Exact numeric lexemes are kept as strings with their original JSON type, rather than IEEE-754 amounts. Null and absent are distinct. Order identifier is hashed. Review the report before sharing; no raw response, wallet address or auth header is emitted. Keep original response and authentic callback privately for independent comparison and redaction. The report remains NOT_QUALIFIED even for HTTP 200 or a finished status. The collector is not a production decoder or signature verifier and must not be reused as one without qualifying ambiguous JSON and the provider contract.
+
+## Exercise a new sandbox case only if existing evidence is insufficient
+
+Use the same secret environment and scope as the read example above. In the account owner's sandbox environment, explicitly set `NOWPAYMENTS_SANDBOX_OPERATION=payment`, `NOWPAYMENTS_SANDBOX_ORDER_ID` to a fresh synthetic `a0-` identifier, `NOWPAYMENTS_SANDBOX_PRICE_USD` to an integer from 1 through 1000, `NOWPAYMENTS_SANDBOX_PAY_CURRENCY` to a sandbox-supported asset/network, and `NOWPAYMENTS_SANDBOX_CASE` to one of `success`, `common`, `failed`, `partially_paid`. Optionally set `NOWPAYMENTS_SANDBOX_CALLBACK_URL` to the sandbox agent's existing owned HTTPS receiver. No new receiver or production secret is required. Run the same collector once and retain the payment ID separately. Read the same ID using operation `read`; wait for the provider's simulated lifecycle as appropriate. Never reissue a POST automatically after an HTTP or transport failure; use the retained synthetic order identity to inspect the sandbox dashboard.
+
+For the hosted checkout spike, explicitly use `NOWPAYMENTS_SANDBOX_OPERATION=invoice`, omit the case variable, and use another unique synthetic order. If the sandbox endpoint is unsupported, record that result rather than assuming hosted completion. The collector records invoice response `id` separately from `payment_id` and `invoice_id`; use the sandbox dashboard for the hosted URL, if available. It does not claim invoice creation proves actual payment or callback. A request digest and redacted response fields are evidence to investigate, not SDK payment admission. The provider's [sandbox guide](https://sandbox.nowpayments.io/help/about-nowpayments/how-to-start/i-want-to-integrate-nowpayments) links to its sandbox collection; verify its current supported cases and asset list before sending. Do not use example API keys from public documentation.
 
 ## Required handoff from the sandbox agent (A0)
 
@@ -43,6 +49,12 @@ Do not run payout, production checkout, real funds or live credentials. Follow t
 Exact blobs of `tools/capture-nowpayments-sandbox.ts` and its tests from commit `22e462af6932903d215a4ece44b57692a65e9a58` were reproduced locally (Git blob SHA verified). Four deterministic tests passed on available Node 22.16.0; this is a smoke test, not admitted Node qualification or real external sandbox. Local TS 5.8.3 with available ambient Node declarations reported conflicting TextDecoder/TextEncoder declarations; no admitted TypeScript 7.0.2 or pnpm install is available locally. Full SDK checks: NOT RUN. Actual provider network and credentials unavailable in this session. No real sandbox claims.
 
 Subsequent source review found two weaknesses in the initial probe: scalar JSON numeric roots could be treated as objects and a credential echoed in an allowlisted field could escape the redaction boundary. Both were fixed in commits `32f2dda9a1cea9aef78479ca008b61ffdb085276` and `378c31f2f583c8b8afe697c08a5e3262b6d1f592`. Exact final source/test blobs `8aed347c9e1192bb47b0c08e021bc71e68196897` and `81c2c009f91ac068340e352704f72a6a68ba5341` were reproduced locally; **5/5 deterministic smoke tests PASS** on Node 22.16.0. Still not a qualified runtime or actual external sandbox.
+
+## Continued A0 development (2026-12-06)
+
+The explicit sandbox payment/invoice modes reuse one bounded HTTP capture path; production refusal, exact numeric field capture, no implicit repeat, invoice/payment separation and synthetic order redaction are covered by deterministic tests. Local Node 22 smoke: **8/8 PASS**, on source blob `15067bf5d7236965fb86cf05d80f2092e0220ccc` and test blob `112ee7289f6a8d9f0f162ff8561fe30612c5e8bb`. The earlier exact-head build passed TypeScript and FMS but failed the formatting gate. A subsequent diagnostic run [47690351413](https://github.com/agent-teams-ai/payments-sdk/actions/runs/47690351413) printed the pinned formatter diff and identified the missing test-body type guard; both were fixed. The temporary workflow diagnostic was removed and the workflow restored byte-for-byte to blob `c12406296afbfcb0cf3189abb5bff831feca1516`. No required check was relaxed.
+
+External A0 remains NOT RUN: no actual sandbox account credentials, authenticated responses or signed callbacks are available in this session or the searched project handoffs. The sandbox account owner/teammate must attach the sanitized evidence listed above or run the collector in their authorized sandbox environment; no secret belongs in a PR or chat. Whole-dollar creation is a deliberately narrow test-only probe, not the product money model. No independent SDK adapter or GetTok product change is claimed here.
 
 ## Next boundary
 
