@@ -4,10 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // A0 evidence collection only; not a PaymentProvider or a financial decision.
-const sandboxOrigins = new Set([
-  "https://api-sandbox.nowpayments.io/v1",
-  "https://api.sandbox.nowpayments.io/v1",
-]);
+const sandboxOrigins = new Set(["https://api-sandbox.nowpayments.io/v1"]);
 const maxBytes = 256 * 1024;
 const numericFields = [
   "price_amount",
@@ -64,7 +61,7 @@ function digest(value: Uint8Array | string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function parseFlatObject(bytes: Uint8Array): Record<string, unknown> {
+function parseExactObject(bytes: Uint8Array, flatOnly: boolean): Record<string, unknown> {
   if (bytes.byteLength > maxBytes) {
     throw new Error("Response exceeds capture limit");
   }
@@ -90,22 +87,25 @@ function parseFlatObject(bytes: Uint8Array): Record<string, unknown> {
     throw new Error("Expected a payment response object");
   }
   const payload = parsed as Record<string, unknown>;
-  // A0 qualifies only unambiguous flat callbacks/receipts. JSON.parse validates the
-  // grammar; scan string tokens as a whole so embedded punctuation is not counted.
-  let braces = 0;
+  // JSON.parse validates grammar. Count root keys outside string tokens to
+  // reject ambiguous duplicate root keys. Only the IPN candidate requires a
+  // flat body; API probes may retain unknown nested data via the raw digest.
+  let depth = 0;
   let keys = 0;
-  for (const [token] of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|\{|\}|\[|\]|:/gu)) {
-    if (token === "[" || token === "]") {
-      throw new Error("Nested sandbox representation is not qualified");
-    }
-    if (token === "{" || token === "}") {
-      braces += 1;
-    } else if (token === ":") {
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|\{|\}|\[|\]|:/gsu)) {
+    if (token === "{" || token === "[") {
+      depth += 1;
+      if (flatOnly && depth > 1) {
+        throw new Error("Nested sandbox IPN representation is not qualified");
+      }
+    } else if (token === "}" || token === "]") {
+      depth -= 1;
+    } else if (token === ":" && depth === 1) {
       keys += 1;
     }
   }
-  if (braces !== 2 || keys !== Object.keys(payload).length) {
-    throw new Error("Ambiguous or nested sandbox representation");
+  if (keys !== Object.keys(payload).length) {
+    throw new Error("Ambiguous sandbox representation");
   }
   return payload;
 }
@@ -144,26 +144,28 @@ export function verifySandboxIpn(
   if (secret.trim() === "" || !/^[0-9a-f]{128}$/iu.test(signature)) {
     throw new Error("Sandbox IPN secret and one SHA-512 signature required");
   }
-  const payload = parseFlatObject(bytes);
-  const entries = Object.keys(payload).sort().map((key) => {
-    // Refuse integer-like and unusual keys rather than guess provider sorting.
-    if (!/^[a-z][a-z0-9_]*$/u.test(key)) {
-      throw new Error("Unsupported sandbox IPN key");
-    }
-    const value = payload[key];
-    if (value instanceof NumberToken) {
-      // Match the documented JSON serialization only when it retains the exact
-      // numeric lexeme. Never convert the result into an amount or a grant.
-      if (JSON.stringify(Number(value.source)) !== value.source) {
-        throw new Error("Unqualified sandbox IPN number serialization");
+  const payload = parseExactObject(bytes, true);
+  const entries = Object.keys(payload)
+    .sort()
+    .map((key) => {
+      // Refuse integer-like and unusual keys rather than guess provider sorting.
+      if (!/^[a-z][a-z0-9_]*$/u.test(key)) {
+        throw new Error("Unsupported sandbox IPN key");
       }
-      return `${JSON.stringify(key)}:${value.source}`;
-    }
-    if (value === null || typeof value === "string" || typeof value === "boolean") {
-      return `${JSON.stringify(key)}:${JSON.stringify(value)}`;
-    }
-    throw new Error("Unsupported sandbox IPN value");
-  });
+      const value = payload[key];
+      if (value instanceof NumberToken) {
+        // Match the documented JSON serialization only when it retains the exact
+        // numeric lexeme. Never convert the result into an amount or a grant.
+        if (JSON.stringify(Number(value.source)) !== value.source) {
+          throw new Error("Unqualified sandbox IPN number serialization");
+        }
+        return `${JSON.stringify(key)}:${value.source}`;
+      }
+      if (value === null || typeof value === "string" || typeof value === "boolean") {
+        return `${JSON.stringify(key)}:${JSON.stringify(value)}`;
+      }
+      throw new Error("Unsupported sandbox IPN value");
+    });
   const canonical = `{${entries.join(",")}}`;
   const expected = createHmac("sha512", secret).update(canonical).digest();
   return {
@@ -271,7 +273,7 @@ async function capture(input: SandboxConnection, request: ProbeRequest, transpor
     httpStatus: response.status,
     responseSha256: digest(bytes),
   };
-  const result = response.ok ? { ...report, fields: fieldsFrom(parseFlatObject(bytes)) } : report;
+  const result = response.ok ? { ...report, fields: fieldsFrom(parseExactObject(bytes, false)) } : report;
   // Refuse even allowlisted fields if the provider unexpectedly echoes our credential.
   if (JSON.stringify(result).includes(input.apiKey)) {
     throw new Error("Credential appeared in report");
