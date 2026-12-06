@@ -147,8 +147,10 @@ boundaries:
     packageExports:
       - .
     allow:
-      boundaries: []
-      packages: []
+      boundaries:
+        - payments.core
+      packages:
+        - "@agent-teams/payments-core"
       builtins:
         - node:crypto
       runtimeReferences: []
@@ -160,8 +162,10 @@ boundaries:
     allow:
       boundaries:
         - payments.nowpayments
+        - payments.core
       packages:
         - "@agent-teams/payments-nowpayments"
+        - "@agent-teams/payments-core"
       builtins:
         - node:assert/strict
         - node:test

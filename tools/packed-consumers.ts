@@ -54,7 +54,15 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   await mkdir(target);
   await writeFile(
     join(target, "package.json"),
-    JSON.stringify({ private: true, type: "module", dependencies: { [name]: `file:${archive}` } }),
+    JSON.stringify({
+      private: true,
+      type: "module",
+      dependencies: {
+        [name]: `file:${archive}`,
+        "@agent-teams/payments-core": `file:${tarballs.get("@agent-teams/payments-core")}`,
+      },
+      overrides: { "@agent-teams/payments-core": "$@agent-teams/payments-core" },
+    }),
   );
   await command(
     "npm",
@@ -66,16 +74,20 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   ) as { name: string; private: boolean; dependencies?: unknown; peerDependencies?: unknown };
   assert.equal(installed.name, name);
   assert.equal(installed.private, true, "Unqualified candidate cannot be released");
-  assert.deepEqual(installed.dependencies ?? {}, {});
+  assert.deepEqual(installed.dependencies ?? {}, { "@agent-teams/payments-core": "0.5.0" });
   assert.deepEqual(installed.peerDependencies ?? {}, {});
   const lock = JSON.parse(await readFile(join(target, "package-lock.json"), "utf8")) as {
     packages: Record<string, { link?: boolean }>;
   };
-  assert.deepEqual(Object.keys(lock.packages).toSorted(), ["", `node_modules/${name}`]);
+  assert.deepEqual(Object.keys(lock.packages).toSorted(), [
+    "",
+    "node_modules/@agent-teams/payments-core",
+    `node_modules/${name}`,
+  ]);
   assert.notEqual(lock.packages[`node_modules/${name}`]?.link, true);
   await writeFile(
     join(target, "index.ts"),
-    'import { readSandboxPayment, type SandboxRead } from "@agent-teams/payments-nowpayments";\nconst read = (input: SandboxRead) => readSandboxPayment(input);\nvoid read;\n',
+    'import { createNowPaymentsProvider, type NowPaymentsSyntheticOptions } from "@agent-teams/payments-nowpayments";\nimport type { PaymentProvider } from "@agent-teams/payments-core/provider";\nconst create = (input: NowPaymentsSyntheticOptions): PaymentProvider => createNowPaymentsProvider(input);\nvoid create;\n',
   );
   for (const profile of profiles) {
     await writeFile(

@@ -195,3 +195,29 @@ export async function createSandboxPaymentCase(
   });
   return requestReceipt(input, { method: "POST", path: `/${input.operation}`, body }, transport);
 }
+
+/** Fixed-price direct checkout used only by the explicit synthetic provider profile. */
+export async function createSyntheticDirectPayment(
+  input: SandboxConnection & Readonly<{ orderId: string; priceUsd: string; asset: string }>,
+  transport: typeof fetch,
+): Promise<SandboxReceipt> {
+  const { orderId, priceUsd, asset } = input;
+  if (
+    !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
+    !/^(?:0|[1-9][0-9]{0,9})\.[0-9]{2}$/u.test(priceUsd) ||
+    !/[1-9]/u.test(priceUsd) ||
+    asset !== "usdttrc20"
+  ) {
+    throw new Error("Unsupported fixed-price synthetic checkout");
+  }
+  const body = JSON.stringify({
+    price_amount: priceUsd,
+    price_currency: "usd",
+    pay_currency: asset,
+    order_id: orderId,
+    is_fixed_rate: true,
+    is_fee_paid_by_user: true,
+    case: "success",
+  });
+  return requestReceipt(input, { method: "POST", path: "/payment", body }, transport);
+}

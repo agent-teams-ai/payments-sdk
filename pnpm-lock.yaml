@@ -147,7 +147,11 @@ importers:
         specifier: 'catalog:'
         version: 0.2.1
 
-  packages/payments-nowpayments: {}
+  packages/payments-nowpayments:
+    dependencies:
+      '@agent-teams/payments-core':
+        specifier: workspace:*
+        version: link:../payments-core
 
   packages/payments-paddle:
     dependencies:

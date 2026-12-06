@@ -83,7 +83,7 @@ export async function checkToolchainAdoption(root = repository): Promise<void> {
     ...Object.fromEntries(
       projects.map((project, index) => [
         project,
-        names[index] === "core" || names[index] === "nowpayments" ? [] : ["../payments-core"],
+        names[index] === "core" ? [] : ["../payments-core"],
       ]),
     ),
   };
