@@ -627,7 +627,10 @@ void test(
     (await context.payments.ingestVerifiedInput(adverseInput)).kind,
     "succeeded",
   );
-  assert.equal(await context.payments.processInbox(adverseInput.inputId), "processed");
+  assert.equal(
+    await context.payments.processInbox(adverseInput.inputId),
+    "processed",
+  );
   let aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];
   assert.ok(aggregate?.pendingAdverse.includes(adverseInput.inputId));
