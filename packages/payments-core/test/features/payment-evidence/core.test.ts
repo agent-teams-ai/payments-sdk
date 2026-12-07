@@ -646,10 +646,10 @@ void test(
       ?.transactions[0];
     assert.ok(aggregate?.pendingAdverse.includes(adverseInput.inputId));
     assert.ok(aggregate?.flags.includes("unsupported"));
-  });
-
   },
-);void test("adverse T1 admission invalidates an already prepared completion reduction", async () => {
+);
+
+void test("adverse T1 admission invalidates an already prepared completion reduction", async () => {
   const context = setup(),
     checkout = await purchase(context),
     observation = transaction(checkout.transactionRef, "before-refund");
