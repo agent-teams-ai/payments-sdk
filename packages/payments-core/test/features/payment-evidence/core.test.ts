@@ -617,10 +617,7 @@ void test(
         checkout.transactionRef,
         "direct-adverse",
         "one_time",
-        {
-          source: adverseSource,
-          statusMeaning: { kind: "unsupported" },
-        },
+        { source: adverseSource, statusMeaning: { kind: "unsupported" } },
       ),
       adverseInput = input(adverseObservation, checkout.transactionRef);
     assert.equal(
