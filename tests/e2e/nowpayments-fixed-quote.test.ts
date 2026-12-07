@@ -12,6 +12,20 @@ import {
 } from "@agent-teams/payments-postgres";
 import { sqlWakeupFixture } from "./queue-transport-fixture.ts";
 
+/** Mirrors the provider's recursive object-key ordering for nested IPN fixtures independently of the adapter verifier. */
+function sortIpnValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortIpnValue);
+  }
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record).sort().map((key) => [key, sortIpnValue(record[key])]),
+    );
+  }
+  return value;
+}
+
 void test(
   "fixed-quote direct provider uses PostgreSQL custody, lost ACK and restart",
   { timeout: 30_000 },
@@ -133,10 +147,11 @@ void test(
         payment_id: "p-1",
         payment_status: status,
         pay_currency: "usdttrc20",
+        fee: { currency: "trx", depositFee: 0.001, withdrawalFee: 0, serviceFee: 0.002 },
       };
       const body = JSON.stringify(payload);
       const signature = createHmac("sha512", "synthetic-secret")
-        .update(JSON.stringify(payload, Object.keys(payload).toSorted()))
+        .update(JSON.stringify(sortIpnValue(payload)))
         .digest("hex");
       const notification = createProvider().verifyWebhook(Buffer.from(body), signature);
       assert.equal(notification.kind, "succeeded");
