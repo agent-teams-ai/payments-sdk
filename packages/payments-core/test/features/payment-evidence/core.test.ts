@@ -599,7 +599,9 @@ void test("newer subscription unknown does not carry old scheduled change into c
   );
 });
 
-void test("direct adverse transaction evidence remains held across a newer positive observation", async () => {
+void test(
+  "direct adverse transaction evidence remains held across a newer positive observation",
+  async () => {
   const context = setup(),
     checkout = await purchase(context),
     adverseSource: EvidenceSource = {
