@@ -1,10 +1,22 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { digest, NumberToken, parseExactObject } from "./receipt.js";
 
-// webhook.ts verifies NOWPayments IPN signatures without promoting callbacks into paid facts.
-// It mirrors documented recursive JSON canonicalization while leaving commercial proof to authenticated API evidence in Payments Core.
+// webhook.ts verifies NOWPayments IPN signatures while keeping callback bytes separate from paid facts.
+// The parser retains exact numeric tokens and rejects duplicate keys before canonicalization. This adapter applies
+// recursive object-key ordering and Node's JSON number representation, then checks one HMAC-SHA512 signature.
+//
+// A matching callback only wakes the existing evidence worker. Payments Core still requires an authenticated
+// transaction read and its ownership, quote, and collection checks before a completion can be committed. Arrays,
+// unsupported keys, excessive nesting, and non-finite numbers remain unqualified until authentic sandbox samples
+// establish their serialization.
 
-/** Mirrors recursive object-key ordering and Node JSON number normalization before HMAC calculation, while preserving provider field spelling. */
+/**
+ * canonicalIpnValue converts the exact parser's nested receipt into the value used by the provider's
+ * JSON.stringify/HMAC profile. It normalizes numeric tokens through Node's Number representation and
+ * recursively sorts supported object keys, matching the documented canonical form without changing the
+ * retained raw receipt. It rejects arrays, non-finite numbers, and unsupported keys rather than guessing
+ * provider serialization; callers use the result only for signature verification.
+ */
 function canonicalIpnValue(value: unknown): unknown {
   if (value instanceof NumberToken) {
     const numeric = Number(value.source);
@@ -29,7 +41,12 @@ function canonicalIpnValue(value: unknown): unknown {
   return value;
 }
 
-/** Verifies the provider signature only; a match is a wake-up signal, never authenticated payment evidence or grant authority. */
+/**
+ * verifySandboxIpn checks one endpoint secret against the bounded callback and returns its signature
+ * result with the original body digest. Invalid credentials, malformed JSON, duplicate keys, arrays, and
+ * unsupported values throw before any payment evidence is admitted. A matching signature only wakes
+ * durable acquisition; an authenticated transaction read still establishes collection and grant eligibility.
+ */
 export function verifySandboxIpn(
   bytes: Uint8Array,
   signature: string,
