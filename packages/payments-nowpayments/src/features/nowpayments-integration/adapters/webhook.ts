@@ -1,9 +1,35 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { digest, NumberToken, parseExactObject } from "./receipt.js";
 
-// The provider's documented flat-object JSON.stringify/HMAC profile is only a
-// candidate until checked against an authentic sandbox callback. No fallback
-// algorithms, financial classification, network calls, or grant authority.
+// webhook.ts verifies NOWPayments IPN signatures without promoting callbacks into paid facts.
+// It mirrors documented recursive JSON canonicalization while leaving commercial proof to authenticated API evidence in Payments Core.
+
+/** Mirrors recursive object-key ordering and Node JSON number normalization before HMAC calculation, while preserving provider field spelling. */
+function canonicalIpnValue(value: unknown): unknown {
+  if (value instanceof NumberToken) {
+    const numeric = Number(value.source);
+    if (!Number.isFinite(numeric)) {
+      throw new Error("Unsupported non-finite sandbox IPN number");
+    }
+    return numeric;
+  }
+  if (Array.isArray(value)) {
+    throw new Error("Sandbox IPN arrays remain unqualified");
+  }
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record);
+    if (keys.some((key) => !/^[a-z][A-Za-z0-9_]*$/u.test(key))) {
+      throw new Error("Unsupported sandbox IPN key");
+    }
+    return Object.fromEntries(
+      keys.sort().map((key) => [key, canonicalIpnValue(record[key])]),
+    );
+  }
+  return value;
+}
+
+/** Verifies the provider signature only; a match is a wake-up signal, never authenticated payment evidence or grant authority. */
 export function verifySandboxIpn(
   bytes: Uint8Array,
   signature: string,
@@ -12,29 +38,11 @@ export function verifySandboxIpn(
   if (secret.trim() === "" || !/^[0-9a-f]{128}$/iu.test(signature)) {
     throw new Error("Sandbox IPN secret and one SHA-512 signature required");
   }
-  const payload = parseExactObject(bytes, true);
-  const entries = Object.keys(payload)
-    .toSorted()
-    .map((key) => {
-      // Refuse integer-like and unusual keys rather than guess provider sorting.
-      if (!/^[a-z][a-z0-9_]*$/u.test(key)) {
-        throw new Error("Unsupported sandbox IPN key");
-      }
-      const value = payload[key];
-      if (value instanceof NumberToken) {
-        // Match the documented JSON serialization only when it retains the exact
-        // numeric lexeme. Never convert the result into an amount or a grant.
-        if (JSON.stringify(Number(value.source)) !== value.source) {
-          throw new Error("Unqualified sandbox IPN number serialization");
-        }
-        return `${JSON.stringify(key)}:${value.source}`;
-      }
-      if (value === null || typeof value === "string" || typeof value === "boolean") {
-        return `${JSON.stringify(key)}:${JSON.stringify(value)}`;
-      }
-      throw new Error("Unsupported sandbox IPN value");
-    });
-  const canonical = `{${entries.join(",")}}`;
+  const payload = parseExactObject(bytes, false);
+  const canonical = JSON.stringify(canonicalIpnValue(payload));
+  if (canonical === undefined) {
+    throw new Error("Unsupported sandbox IPN representation");
+  }
   const expected = createHmac("sha512", secret).update(canonical).digest();
   return {
     qualification: "NOT_QUALIFIED",
