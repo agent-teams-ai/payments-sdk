@@ -710,8 +710,9 @@ void test("contradictory and terminal signed evidence remains held after a newer
       assert.equal(reads(), 1);
       const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
         ?.transactions[0];
-      assert.ok(transaction?.flags.includes("unsupported"));
-      assert.ok(transaction?.pendingAdverse.includes(verified.value.inputId));
+      assert.ok(transaction);
+      assert.ok(transaction.flags.includes("unsupported"));
+      assert.ok(transaction.pendingAdverse.includes(verified.value.inputId));
     } finally {
       payments.stop();
       await payments.drain();

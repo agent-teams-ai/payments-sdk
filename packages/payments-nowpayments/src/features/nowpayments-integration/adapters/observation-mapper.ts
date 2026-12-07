@@ -150,10 +150,9 @@ export function mapDirectPayment(
   };
 }
 
-/** A terminal, unqualified or contradictory provider state must remain adverse
- * across later positive API versions. Only ordinary in-flight states may advance
- * through authenticated acquisition; finished evidence is held on any explicit
- * network, denomination or collection contradiction.
+/** A signed notification with terminal, unqualified or contradictory evidence remains adverse
+ * across later positive API reads. Ordinary in-flight notifications only request acquisition;
+ * the authenticated read still must prove the exact collection before completion.
  */
 function adverseDirectPaymentRef(payload: Record<string, unknown>): string | undefined {
   const transactionRef = wireId(payload["payment_id"]);
@@ -227,7 +226,8 @@ export function directReceipt(
     apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
-  const adverseRef = adverseDirectPaymentRef(payload);
+  const adverseRef =
+    authority.kind === "verified_webhook" ? adverseDirectPaymentRef(payload) : undefined;
   let observation: Observation;
   if (adverseRef !== undefined) {
     observation = {
