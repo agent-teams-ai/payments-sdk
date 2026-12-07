@@ -32,7 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Temporary exact Oxfmt diagnostic for NOWPayments API client
         run: |
-          pnpm exec oxfmt packages/payments-nowpayments/src/features/nowpayments-integration/adapters/api-client.ts
+          pnpm dlx oxfmt@0.74.0 packages/payments-nowpayments/src/features/nowpayments-integration/adapters/api-client.ts
           mkdir -p "$RUNNER_TEMP/oxfmt-diagnostic"
           cp packages/payments-nowpayments/src/features/nowpayments-integration/adapters/api-client.ts "$RUNNER_TEMP/oxfmt-diagnostic/api-client.ts"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
