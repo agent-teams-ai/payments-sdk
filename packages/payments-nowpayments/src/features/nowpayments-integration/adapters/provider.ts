@@ -105,10 +105,13 @@ export function createNowPaymentsProvider(
         kind: "authenticated_api",
         query: { transactionRef },
       });
-      if (
-        input.observation.kind !== "transaction" ||
-        input.observation.transactionRef !== transactionRef
-      ) {
+      const matchesRequestedTransaction =
+        (input.observation.kind === "transaction" &&
+          input.observation.transactionRef === transactionRef) ||
+        (input.observation.kind === "unsupported" &&
+          input.observation.transactionRef === transactionRef &&
+          input.adverseTransactionRef === transactionRef);
+      if (!matchesRequestedTransaction) {
         return { kind: "rejected", code: "ownership_mismatch" };
       }
       return { kind: "succeeded", value: input };

@@ -719,3 +719,65 @@ void test("contradictory and terminal signed evidence remains held after a newer
     }
   }
 });
+
+
+void test("terminal and contradictory authenticated API reads remain held after a newer clean read", async () => {
+  for (const changes of [
+    { payment_status: "failed" },
+    { payment_status: "expired" },
+    { payment_status: "partially_paid" },
+    { payment_status: "refunded" },
+    { network: "eth" },
+    { actually_paid_at_fiat: "10.49" },
+  ]) {
+    const { payments, set } = syntheticDirect();
+    try {
+      const checkout = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "api-adverse",
+      });
+      assert.equal(checkout.kind, "succeeded");
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:01:00Z",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        ...changes,
+      });
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
+      let transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.ok(transaction);
+      assert.ok(transaction.pendingAdverse.length > 0);
+      assert.ok(transaction.flags.includes("pending_adverse"));
+
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:02:00Z",
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        network: "trx",
+      });
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
+      transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.ok(transaction);
+      assert.ok(transaction.pendingAdverse.length > 0);
+      assert.ok(transaction.flags.includes("pending_adverse"));
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
