@@ -4,6 +4,7 @@ import type {
   CompletionFact,
   PaymentScope,
   AdjustmentObservation,
+  TransactionAggregate,
 } from "./model.js";
 import { compareTime, exactTime, money } from "./values.js";
 import {
@@ -12,7 +13,7 @@ import {
   transactionOriginMeaning,
 } from "./vocabulary.js";
 import { known, semantic, compatible, mergeFields } from "./observation-fields.js";
-import { transactionStatusFlags, classifyCompletion } from "./completion.js";
+import { transactionStatusFlags, classifyCompletion, type Classification } from "./completion.js";
 import {
   flag,
   removeFlag,
@@ -106,6 +107,57 @@ function comparableCompletion(fact: CompletionFact): unknown {
   });
 }
 
+/** A fixed-price receipt is indivisible proof, including before a purchase is bound.
+ * Prefer the authenticated read to a compatible webhook, never merge their fields.
+ * The version certificate independently retains all conflicting known values. */
+function combineTransactionReceipts(
+  previous: TransactionObservation,
+  incoming: TransactionObservation,
+): TransactionObservation {
+  if (previous.fixedPrice === undefined && incoming.fixedPrice === undefined) {
+    return mergeFields(previous, incoming);
+  }
+  const preferIncoming =
+    incoming.source.kind === "authenticated_api" || previous.source.kind !== "authenticated_api";
+  return preferIncoming ? incoming : previous;
+}
+
+function usesFixedQuote(state: PaymentState, transactionRef: string): boolean {
+  const binding = state.bindings[transactionRef];
+  return binding !== undefined && state.intents[binding.intentId]?.offer.fixedQuote !== undefined;
+}
+
+function classifyCurrentTransaction(
+  state: PaymentState,
+  scope: PaymentScope,
+  aggregate: TransactionAggregate,
+  observation: TransactionObservation,
+): Classification {
+  if (!usesFixedQuote(state, observation.transactionRef)) {
+    return classifyCompletion(state, scope, observation);
+  }
+  const current = aggregate.current;
+  if (
+    current !== undefined &&
+    compareTime(observation.version, current.version) < 0 &&
+    current.statusMeaning.kind !== "completed"
+  ) {
+    return { kind: "held", reason: "conflict" };
+  }
+  // Fixed-price observations reach this classifier as independent receipts, not merged proof.
+  return classifyCompletion(state, scope, observation);
+}
+
+function retainFixedConflict(state: PaymentState, aggregate: TransactionAggregate): void {
+  if (
+    usesFixedQuote(state, aggregate.transactionRef) &&
+    aggregate.completion !== undefined &&
+    aggregate.current?.statusMeaning.kind !== "completed"
+  ) {
+    flag(aggregate, "conflict");
+  }
+}
+
 export function reduceTransaction(
   state: PaymentState,
   scope: PaymentScope,
@@ -124,7 +176,7 @@ export function reduceTransaction(
       aggregate.revision += 1;
       return;
     }
-    effective = mergeFields(sameVersion, observation);
+    effective = combineTransactionReceipts(sameVersion, observation);
     aggregate.observations[aggregate.observations.indexOf(sameVersion)] = effective;
   } else {
     aggregate.observations.push(observation);
@@ -134,7 +186,7 @@ export function reduceTransaction(
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
   bindRenewal(state, effective);
-  const classification = classifyCompletion(state, scope, effective);
+  const classification = classifyCurrentTransaction(state, scope, aggregate, effective);
   if (classification.kind === "commercial") {
     if (aggregate.completion) {
       if (
@@ -169,6 +221,7 @@ export function reduceTransaction(
   } else if (classification.kind === "management") {
     removeFlag(aggregate, "unresolved_binding");
   }
+  retainFixedConflict(state, aggregate);
   aggregate.revision += 1;
   aggregate.publicationRequired = true;
 }

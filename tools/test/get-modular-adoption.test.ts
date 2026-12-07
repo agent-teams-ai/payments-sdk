@@ -11,6 +11,8 @@ import { API } from "typescript/unstable/sync";
 import * as ts from "typescript/unstable/ast";
 import { parse } from "yaml";
 
+import { workspacePackageNames } from "../package-artifacts.ts";
+
 const repository = resolve(import.meta.dirname, "../..");
 const profilePath = "architecture/get-modular-consumer-profile.json";
 const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
@@ -356,7 +358,7 @@ async function fixture(): Promise<string> {
     await mkdir(join(root, path, ".."), { recursive: true });
     await cp(join(repository, path), join(root, path), { recursive: true });
   }
-  for (const name of ["core", "paddle", "postgres", "get-modular"]) {
+  for (const name of workspacePackageNames) {
     for (const path of ["src", "test", "package.json"]) {
       const relative = `packages/payments-${name}/${path}`;
       await mkdir(join(root, relative, ".."), { recursive: true });

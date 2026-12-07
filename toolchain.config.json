@@ -11,6 +11,7 @@
       "packages/payments-paddle/test",
       "packages/payments-postgres/test",
       "packages/payments-get-modular/test",
+      "packages/payments-nowpayments/test",
       "tools",
       "tests",
       "examples",

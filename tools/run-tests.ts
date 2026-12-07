@@ -5,6 +5,7 @@ import { glob } from "node:fs/promises";
 const groups: Readonly<Record<string, readonly string[]>> = {
   core: ["packages/payments-core/test/**/*.test.ts"],
   paddle: ["packages/payments-paddle/test/**/*.test.ts"],
+  nowpayments: ["packages/payments-nowpayments/test/**/*.test.ts"],
   modular: ["packages/payments-get-modular/test/**/*.test.ts"],
   postgres: ["packages/payments-postgres/test/**/*.test.ts", "tests/integration/**/*.test.ts"],
   e2e: ["tests/e2e/**/*.test.ts"],
