@@ -18,7 +18,7 @@ import { sqlWakeupFixture } from "./queue-transport-fixture.ts";
  */
 function sortIpnValue(value: unknown): unknown {
   if (Array.isArray(value)) {
-    return value.map(sortIpnValue);
+    throw new Error("NOWPayments synthetic IPN arrays remain unqualified");
   }
   if (typeof value === "object" && value !== null) {
     const record = value as Record<string, unknown>;
