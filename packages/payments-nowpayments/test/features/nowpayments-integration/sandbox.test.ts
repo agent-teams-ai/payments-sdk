@@ -226,12 +226,29 @@ void test("flat IPN matches the independently calculated vector, never qualifyin
   );
 });
 
-void test("unqualified IPN variants fail closed instead of guessing canonicalization", () => {
+
+const nestedIpnBody = Buffer.from(
+  '{"payment_status":"finished","fee":{"withdrawalFee":0,"depositFee":0.01,"currency":"btc","serviceFee":0},"price_amount":10.00,"payment_id":123456789,"pay_currency":"trx","actually_paid_at_fiat":0,"order_id":null,"pay_amount":15,"actually_paid":15,"price_currency":"usd"}',
+);
+const nestedIpnSignature =
+  "28fc964d6b417fa8bcfd475454fee49eea4a03f11bb16efcfecd04559d27618fcce4ff68949625a32a5db06f83d3c28e9acc9828251dc4680f6eec93d9c315a4";
+
+void test("nested fee IPN matches the recursive provider vector without qualifying payment", () => {
+  assert.deepEqual(verifySandboxIpn(nestedIpnBody, nestedIpnSignature, ipnSecret), {
+    qualification: "NOT_QUALIFIED",
+    signatureMatched: true,
+    bodySha256: "60739461d73ef7bde87e75cbea2e79aa13f16ccb8ceb17d133610459f84a8535",
+  });
+  assert.equal(
+    verifySandboxIpn(nestedIpnBody, nestedIpnSignature, "wrong-secret").signatureMatched,
+    false,
+  );
+});
+
+void test("duplicate, unusual-key, array and top-level IPN variants fail closed", () => {
   for (const body of [
     '{"payment_id":"p1","payment_id":"p2"}',
-    '{"price_amount":9007199254740993}',
-    '{"price_amount":10.00}',
-    '{"fee":{"amount":1}}',
+    '{"fee":{"currency":"btc","currency":"usd"}}',
     '{"fee":[1]}',
     '{"2":"numeric-key"}',
     "[]",
