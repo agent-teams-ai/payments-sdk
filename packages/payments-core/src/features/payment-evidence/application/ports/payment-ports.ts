@@ -41,7 +41,7 @@ export interface PaymentProvider {
     }>,
   ) => Promise<ProviderResult<CheckoutReady>>;
   readTransaction: (transactionRef: string) => Promise<ProviderResult<TransactionObservation>>;
-  readSubscription: (subscriptionRef: string) => Promise<ProviderResult<SubscriptionObservation>>;
+  readSubscription?: (subscriptionRef: string) => Promise<ProviderResult<SubscriptionObservation>>;
   /** Exact API receipt custody. representationDigest is digest(retainedRepresentation), not a projection digest. */
   readTransactionInput?: (transactionRef: string) => Promise<ProviderResult<VerifiedInput>>;
   readSubscriptionInput?: (subscriptionRef: string) => Promise<ProviderResult<VerifiedInput>>;

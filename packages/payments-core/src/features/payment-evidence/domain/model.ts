@@ -22,6 +22,8 @@ export type OfferSnapshot = Readonly<{
   currency: string;
   allowZeroTotal: boolean;
   lines: readonly OfferLine[];
+  /** Local fixed quote, never an externally observed provider price or line. */
+  fixedQuote?: Readonly<{ quoteId: string; benefitSlotId: string; amount: Money }>;
 }>;
 export type Field<T> =
   | Readonly<{
@@ -112,6 +114,8 @@ export type TransactionObservation = Readonly<{
   currency: Field<string>;
   total: Field<Money>;
   lines: Field<readonly ProviderLine[]>;
+  /** Observed requested price; total is the actual collected value, not this quote. */
+  fixedPrice?: Field<Money>;
   source: EvidenceSource;
 }>;
 export type SubscriptionObservation = Readonly<{
@@ -152,6 +156,8 @@ export type UnsupportedObservation = Readonly<{
   reason: string;
   transactionRef?: string;
   subscriptionRef?: string;
+  /** Signed routing notification, not a versioned financial observation. */
+  requiresTransactionRead?: true;
   source: EvidenceSource;
 }>;
 export type Observation =

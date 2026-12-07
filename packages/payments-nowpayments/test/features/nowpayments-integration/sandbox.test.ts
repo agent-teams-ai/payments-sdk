@@ -1,0 +1,721 @@
+import assert from "node:assert/strict";
+import { createHash, createHmac } from "node:crypto";
+import { createPayments, type OfferSnapshot, type PaymentScope } from "@agent-teams/payments-core";
+import { MemoryPaymentStore } from "@agent-teams/payments-core/testing";
+import test from "node:test";
+import {
+  captureSandboxInvoicePayments,
+  captureSandboxPayment,
+  createSandboxCase,
+  createNowPaymentsProvider,
+  readSandboxInvoicePayments,
+  readSandboxPayment,
+  verifySandboxIpn,
+} from "../../../src/index.ts";
+
+const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
+
+const input = {
+  base: "https://api-sandbox.nowpayments.io/v1",
+  apiKey: "synthetic-key-not-for-publication",
+  paymentId: "9007199254740993",
+  merchantScope: "a0-test",
+};
+
+void test("sandbox GET captures exact numeric lexemes without granting or logging credentials", async () => {
+  const raw =
+    '{"payment_id":9007199254740993,"invoice_id":"42","payment_status":"finished","price_amount":10.00,"actually_paid":9.999999999999999999,"actually_paid_at_fiat":null,"order_id":"synthetic-order","pay_address":"PRIVATE","api_key":"synthetic-key-not-for-publication"}';
+  let calls = 0;
+  const report = await captureSandboxPayment(input, async (url, options) => {
+    calls += 1;
+    assert.equal(url, `${input.base}/payment/${input.paymentId}`);
+    assert.ok(options);
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(new Headers(options.headers).get("x-api-key"), input.apiKey);
+    assert.ok(options.signal);
+    return new Response(raw, { status: 200 });
+  });
+  assert.equal(calls, 1);
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+  assert.equal(report.responseSha256, createHash("sha256").update(raw).digest("hex"));
+  assert.ok(report.observationAvailable);
+  assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "9007199254740993" });
+  assert.deepEqual(report.fields["invoice_id"], { kind: "string", value: "42" });
+  assert.deepEqual(report.fields["price_amount"], { kind: "number", value: "10.00" });
+  assert.deepEqual(report.fields["actually_paid"], {
+    kind: "number",
+    value: "9.999999999999999999",
+  });
+  assert.deepEqual(report.fields["actually_paid_at_fiat"], { kind: "null" });
+  assert.deepEqual(report.fields["outcome_amount"], { kind: "missing" });
+  assert.deepEqual(report.fields["order_id"], {
+    kind: "sha256",
+    value: createHash("sha256").update("synthetic-order").digest("hex"),
+  });
+  const output = JSON.stringify(report);
+  for (const forbidden of ["PRIVATE", "synthetic-order", input.apiKey]) {
+    assert.equal(output.includes(forbidden), false);
+  }
+});
+
+void test("invalid environment and path inputs fail before transport", async () => {
+  for (const base of [
+    "https://api.nowpayments.io/v1",
+    "https://api.sandbox.nowpayments.io/v1",
+    "http://api-sandbox.nowpayments.io/v1",
+    "https://api-sandbox.nowpayments.io.evil.example/v1",
+    "https://api-sandbox.nowpayments.io/v1/",
+  ]) {
+    await assert.rejects(captureSandboxPayment({ ...input, base }, unexpected), /Sandbox origin/u);
+  }
+  await assert.rejects(
+    captureSandboxPayment({ ...input, paymentId: "../invoice" }, unexpected),
+    /Invalid payment ID/u,
+  );
+  await assert.rejects(
+    captureSandboxPayment({ ...input, merchantScope: "customer@example.com" }, unexpected),
+    /synthetic/u,
+  );
+  await assert.rejects(
+    captureSandboxPayment({ ...input, apiKey: "" }, unexpected),
+    /API key required/u,
+  );
+});
+
+void test("HTTP errors remain unqualified and response bodies are not disclosed", async () => {
+  let calls = 0;
+  const report = await captureSandboxPayment(input, async () => {
+    calls += 1;
+    return new Response("PRIVATE", { status: 429 });
+  });
+  assert.equal(calls, 1);
+  assert.equal(report.httpStatus, 429);
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+  assert.equal("fields" in report, false);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+void test("invalid or oversized successful bodies do not become observations", async () => {
+  for (const body of ["not JSON", "[]", "42", "null", "x".repeat(256 * 1024 + 1)]) {
+    await assert.rejects(captureSandboxPayment(input, async () => new Response(body)));
+  }
+});
+
+void test("credential echoed in an allowlisted field is never emitted", async () => {
+  await assert.rejects(
+    captureSandboxPayment(
+      input,
+      async () => new Response(JSON.stringify({ payment_status: input.apiKey })),
+    ),
+    /Credential appeared/u,
+  );
+});
+
+const createInput = {
+  base: input.base,
+  apiKey: input.apiKey,
+  merchantScope: input.merchantScope,
+  operation: "payment" as const,
+  orderId: "a0-case-1",
+  priceUsd: 10,
+  payCurrency: "usdttrc20",
+  scenario: "partially_paid" as const,
+};
+
+void test("explicit sandbox payment sends one synthetic case and retains exact evidence", async () => {
+  let calls = 0;
+  const report = await createSandboxCase(createInput, async (url, options) => {
+    calls += 1;
+    assert.equal(url, `${input.base}/payment`);
+    assert.ok(options);
+    assert.equal(options.method, "POST");
+    assert.equal(options.redirect, "error");
+    assert.equal(new Headers(options.headers).get("content-type"), "application/json");
+    assert.equal(
+      options.body,
+      '{"price_amount":10,"price_currency":"usd","pay_currency":"usdttrc20","order_id":"a0-case-1","case":"partially_paid"}',
+    );
+    return new Response('{"payment_id":9007199254740993,"payment_status":"partially_paid"}', {
+      status: 201,
+    });
+  });
+  assert.equal(calls, 1);
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+  assert.ok(report.observationAvailable);
+  assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "9007199254740993" });
+  assert.equal(JSON.stringify(report).includes(createInput.orderId), false);
+});
+
+void test("invoice creation preserves invoice identity, without a simulated payment claim", async () => {
+  const { scenario: _scenario, ...invoiceInput } = createInput;
+  const report = await createSandboxCase(
+    { ...invoiceInput, operation: "invoice" },
+    async (url, options) => {
+      assert.equal(url, `${input.base}/invoice`);
+      assert.ok(typeof options?.body === "string");
+      assert.equal(options.body.includes('"case"'), false);
+      return new Response(
+        '{"id":42,"invoice_url":"https://sandbox.nowpayments.io/payment/?iid=42"}',
+        { status: 201 },
+      );
+    },
+  );
+  assert.ok(report.observationAvailable);
+  assert.deepEqual(report.fields["id"], { kind: "number", value: "42" });
+  assert.deepEqual(report.fields["payment_id"], { kind: "missing" });
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+});
+
+void test("sandbox mutation refuses unsafe input and never retries an uncertain response", async () => {
+  for (const invalid of [
+    { ...createInput, base: "https://api.nowpayments.io/v1" },
+    { ...createInput, orderId: "customer@example.com" },
+    { ...createInput, priceUsd: 10.01 },
+    { ...createInput, callbackUrl: "http://example.com" },
+    { ...createInput, operation: "invoice" as const },
+  ]) {
+    await assert.rejects(createSandboxCase(invalid, unexpected));
+  }
+  let calls = 0;
+  await assert.rejects(
+    createSandboxCase(createInput, async () => {
+      calls += 1;
+      throw new Error("transport lost after dispatch");
+    }),
+  );
+  assert.equal(calls, 1);
+});
+
+void test("API capture keeps exact root lexemes and rejects ambiguous root keys", async () => {
+  const report = await captureSandboxPayment(
+    input,
+    async () => new Response('{"payment_id":42,"fee":{"amount":0.01},"memo":"{[]:}"}'),
+  );
+  assert.ok(report.observationAvailable);
+  assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
+  assert.equal(report.qualification, "NOT_QUALIFIED");
+  await assert.rejects(
+    captureSandboxPayment(input, async () => new Response('{"price_amount":10,"price_amount":1}')),
+    /Ambiguous/u,
+  );
+});
+
+// Fixed HMAC and body digest calculated independently using Python hmac/hashlib.
+const ipnSecret = "synthetic-ipn-secret";
+const ipnBody = Buffer.from(
+  '{"payment_status":"finished","note":"a:{[}]","price_amount":10,"payment_id":"p1"}',
+);
+const ipnSignature =
+  "987692c56bdda9e7ddd427acab599e879c14bbe4dcc9d2ec0511fddc21d52dc48f6f0594231e9cf325a62695e8ecdb56c4e208e542813e1d65f0d424e8e06e0c";
+
+void test("flat IPN matches the independently calculated vector, never qualifying payment", () => {
+  assert.deepEqual(verifySandboxIpn(ipnBody, ipnSignature, ipnSecret), {
+    qualification: "NOT_QUALIFIED",
+    signatureMatched: true,
+    bodySha256: "86c6cb7c7c966c3baafb95b0ab31b519cae8f513d46f01042672912d906df0ec",
+  });
+  assert.equal(verifySandboxIpn(ipnBody, ipnSignature, "wrong-secret").signatureMatched, false);
+  assert.equal(
+    verifySandboxIpn(
+      Buffer.from(ipnBody.toString("utf8").replace('"finished"', '"failed"')),
+      ipnSignature,
+      ipnSecret,
+    ).signatureMatched,
+    false,
+  );
+});
+
+const nestedIpnBody = Buffer.from(
+  '{"payment_status":"finished","fee":{"withdrawalFee":0,"depositFee":0.01,"currency":"btc","serviceFee":0},"price_amount":10.00,"payment_id":123456789,"pay_currency":"trx","actually_paid_at_fiat":0,"order_id":null,"pay_amount":15,"actually_paid":15,"price_currency":"usd"}',
+);
+const nestedIpnSignature =
+  "28fc964d6b417fa8bcfd475454fee49eea4a03f11bb16efcfecd04559d27618fcce4ff68949625a32a5db06f83d3c28e9acc9828251dc4680f6eec93d9c315a4";
+
+// This fixture includes the provider's nested fee object and exact numeric tokens.
+// Its independent HMAC proves recursive key ordering and Node number normalization without treating
+// a valid signature as paid evidence.
+void test("nested fee IPN matches the recursive provider vector without qualifying payment", () => {
+  assert.deepEqual(verifySandboxIpn(nestedIpnBody, nestedIpnSignature, ipnSecret), {
+    qualification: "NOT_QUALIFIED",
+    signatureMatched: true,
+    bodySha256: "60739461d73ef7bde87e75cbea2e79aa13f16ccb8ceb17d133610459f84a8535",
+  });
+  assert.equal(
+    verifySandboxIpn(nestedIpnBody, nestedIpnSignature, "wrong-secret").signatureMatched,
+    false,
+  );
+});
+
+void test("duplicate, unusual-key, array and top-level IPN variants fail closed", () => {
+  for (const body of [
+    '{"payment_id":"p1","payment_id":"p2"}',
+    '{"fee":{"currency":"btc","currency":"usd"}}',
+    '{"fee":[1]}',
+    '{"2":"numeric-key"}',
+    "[]",
+  ]) {
+    assert.throws(() => verifySandboxIpn(Buffer.from(body), ipnSignature, ipnSecret));
+  }
+  assert.throws(() => verifySandboxIpn(ipnBody, "invalid", ipnSecret));
+  assert.throws(() => verifySandboxIpn(ipnBody, ipnSignature, ""));
+  assert.throws(() => verifySandboxIpn(Buffer.alloc(256 * 1024 + 1), ipnSignature, ipnSecret));
+});
+
+void test("raw client retains the original body without commercial admission", async () => {
+  const raw = '{"payment_id":9007199254740993,"actually_paid":0.123456789012345678}';
+  const receipt = await readSandboxPayment(input, async () => new Response(raw));
+  assert.equal(receipt.httpStatus, 200);
+  assert.equal(Buffer.from(receipt.body).toString("utf8"), raw);
+  assert.equal(receipt.request.method, "GET");
+  assert.equal(receipt.merchantScope, input.merchantScope);
+  assert.equal("completion" in receipt, false);
+  assert.equal("apiKey" in receipt, false);
+});
+
+void test("root scanner respects escaped strings and rejects duplicate decoded keys", async () => {
+  const raw = JSON.stringify({
+    payment_id: 42,
+    note: 'quoted " text with \\ { : } '.repeat(4096),
+    nested: { key: "value" },
+  });
+  const report = await captureSandboxPayment(input, async () => new Response(raw));
+  assert.ok(report.observationAvailable);
+  assert.deepEqual(report.fields["payment_id"], { kind: "number", value: "42" });
+  await assert.rejects(
+    captureSandboxPayment(
+      input,
+      async () => new Response('{"payment_id":42,"payment_\\u0069d":43}'),
+    ),
+    /Ambiguous/u,
+  );
+});
+
+const listInput = {
+  base: input.base,
+  apiKey: input.apiKey,
+  merchantScope: input.merchantScope,
+  bearerToken: "synthetic-bearer-token",
+  invoiceId: "42",
+  page: 0,
+  limit: 2,
+};
+
+void test("invoice lookup keeps independent IDs, exact amounts and observed pagination", async () => {
+  let calls = 0;
+  const raw =
+    '{"data":[{"invoice_id":42,"payment_id":9007199254740993,"actually_paid":9.999999999999999999},{"invoice_id":"42","payment_id":"p2"}],"page":0,"limit":2,"total":3,"pagesCount":2}';
+  const result = await captureSandboxInvoicePayments(listInput, async (url, options) => {
+    calls += 1;
+    assert.equal(url, `${input.base}/payment/?invoiceId=42&page=0&limit=2`);
+    assert.ok(options);
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(
+      new Headers(options.headers).get("authorization"),
+      "Bearer synthetic-bearer-token",
+    );
+    assert.equal(new Headers(options.headers).get("x-api-key"), input.apiKey);
+    return new Response(raw);
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.qualification, "NOT_QUALIFIED");
+  assert.equal(result.responseSha256, createHash("sha256").update(raw).digest("hex"));
+  assert.ok(result.observationAvailable);
+  assert.equal(result.payments.length, 2);
+  assert.deepEqual(result.payments[0]?.["payment_id"], {
+    kind: "number",
+    value: "9007199254740993",
+  });
+  assert.deepEqual(result.payments[0]["actually_paid"], {
+    kind: "number",
+    value: "9.999999999999999999",
+  });
+  assert.deepEqual(result.payments[1]?.["payment_id"], { kind: "string", value: "p2" });
+  assert.deepEqual(result.pagination["pagesCount"], { kind: "number", value: "2" });
+  assert.equal(JSON.stringify(result).includes(listInput.bearerToken), false);
+  const receipt = await readSandboxInvoicePayments(listInput, async () => new Response(raw));
+  assert.equal(Buffer.from(receipt.body).toString("utf8"), raw);
+  assert.equal("bearerToken" in receipt, false);
+});
+
+void test("list refuses malformed rows, duplicate nested keys and credential echoes", async () => {
+  for (const raw of [
+    '{"data":null}',
+    '{"data":[{"payment_id":"p1","payment_id":"p2"}]}',
+    '{"data":[[]]}',
+    '{"data":[{"payment_status":"synthetic-bearer-token"}]}',
+    '{"data":[{},{},{}]}',
+  ]) {
+    await assert.rejects(captureSandboxInvoicePayments(listInput, async () => new Response(raw)));
+  }
+});
+
+void test("empty and unauthorized pages remain unqualified without implicit retries", async () => {
+  let calls = 0;
+  const empty = await captureSandboxInvoicePayments(listInput, async () => {
+    calls += 1;
+    return new Response('{"data":[],"page":0,"total":0}');
+  });
+  assert.ok(empty.observationAvailable);
+  assert.deepEqual(empty.payments, []);
+  assert.equal(empty.qualification, "NOT_QUALIFIED");
+  const denied = await captureSandboxInvoicePayments(listInput, async () => {
+    calls += 1;
+    return new Response("PRIVATE", { status: 401 });
+  });
+  assert.equal(calls, 2);
+  assert.equal(denied.httpStatus, 401);
+  assert.equal("payments" in denied, false);
+  assert.equal(denied.qualification, "NOT_QUALIFIED");
+});
+
+void test("invalid list configuration is refused before transport", async () => {
+  for (const invalid of [
+    { ...listInput, invoiceId: "../payment" },
+    { ...listInput, page: -1 },
+    { ...listInput, limit: 51 },
+    { ...listInput, bearerToken: "" },
+    { ...listInput, base: "https://api.nowpayments.io/v1" },
+  ]) {
+    await assert.rejects(captureSandboxInvoicePayments(invalid, unexpected));
+  }
+});
+
+const paymentScope: PaymentScope = {
+  applicationId: "independent",
+  paymentAccountId: "synthetic-account",
+  provider: "nowpayments",
+  environment: "sandbox",
+};
+
+const fixedOffer: OfferSnapshot = {
+  applicationId: paymentScope.applicationId,
+  offerId: "fixed",
+  version: "1",
+  policyVersion: "synthetic-policy",
+  profile: "one_time",
+  currency: "USD",
+  allowZeroTotal: false,
+  lines: [],
+  fixedQuote: {
+    quoteId: "quote-1",
+    benefitSlotId: "allowance",
+    amount: { currency: "USD", minorUnits: "1050" },
+  },
+};
+
+function signed(body: string): string {
+  const payload = JSON.parse(body) as Record<string, unknown>;
+  return createHmac("sha512", ipnSecret)
+    .update(JSON.stringify(payload, Object.keys(payload).toSorted()))
+    .digest("hex");
+}
+
+function syntheticDirect(checkoutChanges: Record<string, string> = {}) {
+  let calls = 0;
+  let reads = 0;
+  let order = "";
+  let latest: Record<string, string> = {};
+  let lost = false;
+  const transport: typeof fetch = async (url, options) => {
+    assert.ok(options);
+    assert.equal(new Headers(options.headers).get("x-api-key"), "synthetic-provider");
+    if (options.method === "POST") {
+      calls += 1;
+      assert.equal(url, "https://api-sandbox.nowpayments.io/v1/payment");
+      assert.ok(typeof options.body === "string");
+      const body = JSON.parse(options.body) as Record<string, unknown>;
+      assert.equal(body["price_amount"], "10.50");
+      assert.equal(body["pay_currency"], "usdttrc20");
+      assert.equal(body["is_fixed_rate"], true);
+      assert.equal(body["is_fee_paid_by_user"], true);
+      assert.equal(typeof body["order_id"], "string");
+      order = String(body["order_id"]);
+      latest = {
+        payment_id: "p-1050",
+        order_id: order,
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        pay_address: "syntheticDepositAddress",
+        payment_status: "waiting",
+        updated_at: "2026-12-06T10:00:00Z",
+        network: "trx",
+        ...checkoutChanges,
+      };
+      if (lost) {
+        throw new Error("Synthetic response lost after dispatch");
+      }
+    } else {
+      reads += 1;
+      assert.equal(url, "https://api-sandbox.nowpayments.io/v1/payment/p-1050");
+    }
+    return new Response(JSON.stringify(latest));
+  };
+  const provider = createNowPaymentsProvider({
+    scope: paymentScope,
+    apiKey: "synthetic-provider",
+    transport,
+    webhook: { endpointId: "destination", secret: ipnSecret },
+  });
+  const payments = createPayments({
+    scope: paymentScope,
+    producerNamespace: "independent",
+    provider,
+    store: new MemoryPaymentStore(),
+    catalog: {
+      resolveOffer: async (_, id) =>
+        id === "monthly"
+          ? {
+              applicationId: paymentScope.applicationId,
+              offerId: "monthly",
+              version: "1",
+              policyVersion: "synthetic-policy",
+              currency: "USD",
+              allowZeroTotal: false,
+              profile: "monthly",
+              lines: [{ providerPriceRef: "old-price", benefitSlotId: "slot", quantity: 1 }],
+            }
+          : fixedOffer,
+    },
+  });
+  return {
+    payments,
+    provider,
+    calls: () => calls,
+    reads: () => reads,
+    loseResponse: () => {
+      lost = true;
+    },
+    set: (changes: Record<string, string>) => {
+      latest = { ...latest, ...changes };
+      return JSON.stringify(latest);
+    },
+  };
+}
+
+void test("public synthetic provider uses durable one-time binding and authenticated collection proof", async () => {
+  const { payments, provider, calls, reads, set } = syntheticDirect();
+  try {
+    const command = { buyerId: "buyer", offerId: "fixed", requestKey: "one" };
+    const checkout = await payments.startPurchase(command);
+    assert.equal(checkout.kind, "succeeded");
+    assert.equal(checkout.value.transactionRef, "p-1050");
+    assert.deepEqual(checkout.value.checkout.transfer, {
+      address: "syntheticDepositAddress",
+      asset: "usdttrc20",
+      amount: "10.5",
+    });
+    assert.deepEqual(await payments.startPurchase(command), checkout);
+    assert.equal(calls(), 1);
+    const body = set({
+      payment_status: "finished",
+      updated_at: "2026-12-06T10:01:00Z",
+      actually_paid: "10.50",
+      actually_paid_at_fiat: "10.50",
+    });
+    assert.equal(provider.verifyWebhook(Buffer.from(body), "bad").kind, "rejected");
+    const verifiedInput = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verifiedInput.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verifiedInput.value)).kind, "succeeded");
+    assert.equal(reads(), 0, "Durable IPN admission must not wait for external GET");
+    assert.equal(await payments.processInbox(verifiedInput.value.inputId), "processed");
+    assert.equal(reads(), 1);
+    let purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.equal(purchase?.transactions[0]?.completion, undefined);
+    await payments.repair();
+    purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    const fact = purchase?.transactions[0]?.completion;
+    assert.ok(fact);
+    assert.equal(fact.classification, "one_time");
+    assert.deepEqual(fact.total, { currency: "USD", minorUnits: "1050" });
+    assert.deepEqual(fact.offer.fixedQuote, fixedOffer.fixedQuote);
+    assert.deepEqual(fact.lines, []);
+    assert.equal(fact.providerSubscriptionRef, undefined);
+    assert.equal(fact.source.kind, "authenticated_api");
+    assert.deepEqual(purchase?.transactions[0]?.flags, []);
+    assert.equal(await payments.processInbox(verifiedInput.value.inputId), "duplicate");
+    await payments.refreshPurchase("buyer", checkout.value.intentId);
+    assert.equal(
+      (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0]?.completion
+        ?.factId,
+      fact.factId,
+    );
+    assert.equal(calls(), 1);
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});
+
+void test("underpaid finished, wrong asset, wrong correlation and missing paid proof never complete", async () => {
+  for (const invalid of [
+    { actually_paid_at_fiat: "10.49" },
+    { actually_paid: "10.49" },
+    { pay_currency: "btc" },
+    { network: "eth" },
+    { network: "" },
+    { order_id: "other-intent" },
+    { actually_paid_at_fiat: "" },
+    { actually_paid_at_fiat: "11.00" },
+  ]) {
+    const { payments, set } = syntheticDirect();
+    try {
+      const result = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "x",
+      });
+      assert.equal(result.kind, "succeeded");
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:01:00Z",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        ...invalid,
+      });
+      await payments.refreshPurchase("buyer", result.value.intentId);
+      const transaction = (await payments.readPurchase("buyer", result.value.intentId))
+        ?.transactions[0];
+      assert.equal(transaction?.completion, undefined);
+      assert.ok((transaction?.flags.length ?? 0) > 0);
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
+
+void test("monthly capability fails before dispatch and unknown direct mutation is never implicitly repeated", async () => {
+  const { payments, calls, loseResponse } = syntheticDirect();
+  try {
+    const monthly = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "monthly",
+      requestKey: "m",
+    });
+    assert.deepEqual(monthly, { kind: "unsupported", capability: "subscription_read" });
+    assert.equal(calls(), 0);
+    loseResponse();
+    const command = { buyerId: "buyer", offerId: "fixed", requestKey: "lost" };
+    const first = await payments.startPurchase(command);
+    assert.equal(first.kind, "outcome_unknown");
+    assert.deepEqual(await payments.startPurchase(command), first);
+    await payments.repair();
+    assert.equal(calls(), 1);
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});
+
+void test("authenticated IPN without a provider version is retained without granting", async () => {
+  const { payments, provider, set } = syntheticDirect();
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "unversioned",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const body = set({
+      payment_status: "finished",
+      updated_at: "",
+      actually_paid: "10.50",
+      actually_paid_at_fiat: "10.50",
+    });
+    const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal(verified.value.observation.kind, "unsupported");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    assert.equal(await payments.processInbox(verified.value.inputId), "conflict");
+    const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.equal(purchase?.transactions[0]?.completion, undefined);
+    set({ updated_at: "2026-12-06T10:02:00Z" });
+    assert.equal(await payments.processInbox(verified.value.inputId), "processed");
+    await payments.repair();
+    const resolved = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.equal(resolved?.transactions[0]?.completion?.source.kind, "authenticated_api");
+    assert.deepEqual(resolved.transactions[0].flags, []);
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});
+
+void test("contradictory or terminal direct checkout never returns transfer instructions", async () => {
+  for (const changes of [{ network: "eth" }, { payment_status: "finished" }]) {
+    const { payments, calls } = syntheticDirect(changes);
+    try {
+      const command = { buyerId: "buyer", offerId: "fixed", requestKey: "invalid-checkout" };
+      const result = await payments.startPurchase(command);
+      assert.equal(result.kind, "outcome_unknown");
+      assert.deepEqual(await payments.startPurchase(command), result);
+      assert.equal(calls(), 1);
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
+
+void test("contradictory and terminal signed evidence remains held after a newer clean API read", async () => {
+  for (const changes of [
+    { network: "eth" },
+    { actually_paid_at_fiat: "10.49" },
+    { payment_status: "confirming", price_currency: "eur" },
+    { payment_status: "partially_paid" },
+    { payment_status: "refunded" },
+    { payment_status: "failed" },
+    { payment_status: "expired" },
+  ]) {
+    const { payments, provider, reads, set } = syntheticDirect();
+    try {
+      const checkout = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "contradiction",
+      });
+      assert.equal(checkout.kind, "succeeded");
+      const body = set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:01:00Z",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        ...changes,
+      });
+      const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+      assert.equal(verified.kind, "succeeded");
+      assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+      assert.equal(await payments.processInbox(verified.value.inputId), "quarantined");
+      assert.equal(reads(), 0, "adverse signed evidence must not trigger an authenticated read");
+
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:02:00Z",
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        network: "trx",
+      });
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
+      assert.equal(reads(), 1);
+      const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.ok(transaction);
+      assert.ok(transaction.flags.includes("unsupported"));
+      assert.ok(transaction.pendingAdverse.includes(verified.value.inputId));
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
