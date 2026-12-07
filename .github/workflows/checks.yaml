@@ -30,38 +30,6 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Temporary typed Oxc diagnostics for NOWPayments IPN verifier
-        continue-on-error: true
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync } from "node:fs";
-          import { createRequire } from "node:module";
-          import { dirname, resolve } from "node:path";
-          import { spawnSync } from "node:child_process";
-
-          const rootRequire = createRequire(resolve("package.json"));
-          const stackManifest = rootRequire.resolve("stack-toolchain/package.json");
-          const stackRequire = createRequire(stackManifest);
-          const packageEntry = (name, command) => {
-            const manifestPath = stackRequire.resolve(`${name}/package.json`);
-            const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-            const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.[command];
-            if (typeof bin !== "string") throw new Error(`Missing ${name} executable`);
-            return resolve(dirname(manifestPath), bin);
-          };
-          const oxlint = packageEntry("oxlint", "oxlint");
-          const typedWrapper = stackRequire.resolve("oxlint-tsgolint/package.json");
-          const typedRequire = createRequire(typedWrapper);
-          const nativeManifest = typedRequire.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/package.json`);
-          const typed = resolve(dirname(nativeManifest), process.platform === "win32" ? "tsgolint.exe" : "tsgolint");
-          const result = spawnSync(process.execPath, [
-            oxlint, "--config", ".oxlintrc.json", "--deny-warnings", "--disable-nested-config",
-            "--no-ignore", "--threads", "1", "--format", "json",
-            "packages/payments-nowpayments/src/features/nowpayments-integration/adapters/webhook.ts",
-          ], { stdio: "inherit", env: { ...process.env, OXLINT_TSGOLINT_PATH: typed } });
-          if (result.error) throw result.error;
-          process.exit(result.status ?? 1);
-          NODE
       - run: pnpm check:fast
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
