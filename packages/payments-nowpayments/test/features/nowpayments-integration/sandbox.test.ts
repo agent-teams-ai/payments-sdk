@@ -226,13 +226,15 @@ void test("flat IPN matches the independently calculated vector, never qualifyin
   );
 });
 
-
 const nestedIpnBody = Buffer.from(
   '{"payment_status":"finished","fee":{"withdrawalFee":0,"depositFee":0.01,"currency":"btc","serviceFee":0},"price_amount":10.00,"payment_id":123456789,"pay_currency":"trx","actually_paid_at_fiat":0,"order_id":null,"pay_amount":15,"actually_paid":15,"price_currency":"usd"}',
 );
 const nestedIpnSignature =
   "28fc964d6b417fa8bcfd475454fee49eea4a03f11bb16efcfecd04559d27618fcce4ff68949625a32a5db06f83d3c28e9acc9828251dc4680f6eec93d9c315a4";
 
+// This fixture includes the provider's nested fee object and exact numeric tokens.
+// Its independent HMAC proves recursive key ordering and Node number normalization without treating
+// a valid signature as paid evidence.
 void test("nested fee IPN matches the recursive provider vector without qualifying payment", () => {
   assert.deepEqual(verifySandboxIpn(nestedIpnBody, nestedIpnSignature, ipnSecret), {
     qualification: "NOT_QUALIFIED",
