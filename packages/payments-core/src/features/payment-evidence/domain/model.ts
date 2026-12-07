@@ -172,6 +172,7 @@ export type VerifiedInput = Readonly<{
   source: EvidenceSource;
   observation: Observation;
   retainedRepresentation: JsonValue;
+  /** Provider-reported adverse evidence whose transaction hold must survive later positive reads. */
   adverseTransactionRef?: string;
 }>;
 export type ObservationProjection =

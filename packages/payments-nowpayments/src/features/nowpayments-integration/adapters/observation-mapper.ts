@@ -150,14 +150,18 @@ export function mapDirectPayment(
   };
 }
 
-/** Nonadverse signed callbacks only wake authenticated acquisition. Keep explicit
- * contradictions and adverse statuses on the existing held-observation path. */
-function notification(
-  payload: Record<string, unknown>,
-  source: EvidenceSource,
-): Observation | undefined {
+/** A terminal, unqualified or contradictory provider state must remain adverse
+ * across later positive API versions. Only ordinary in-flight states may advance
+ * through authenticated acquisition; finished evidence is held on any explicit
+ * network, denomination or collection contradiction.
+ */
+function adverseDirectPaymentRef(payload: Record<string, unknown>): string | undefined {
   const transactionRef = wireId(payload["payment_id"]);
   const status = payload["payment_status"];
+  if (transactionRef === undefined || typeof status !== "string") {
+    return;
+  }
+  const supportedStatuses = ["waiting", "confirming", "confirmed", "sending", "finished"];
   const expected = decimal(payload["pay_amount"]);
   const actual = decimal(payload["actually_paid"]);
   const price = usd(payload["price_amount"]);
@@ -165,15 +169,26 @@ function notification(
   const assetMismatch = expected !== undefined && actual !== undefined && expected !== actual;
   const fiatMismatch =
     price !== undefined && paid !== undefined && price.minorUnits !== paid.minorUnits;
+  const terminalOrUnqualified = !supportedStatuses.includes(status);
+  const contradictory =
+    !compatibleDirectDenomination(payload) ||
+    (status === "finished" && (assetMismatch || fiatMismatch));
+  return terminalOrUnqualified || contradictory ? transactionRef : undefined;
+}
+
+/** A valid signed notification only wakes authenticated acquisition.
+ * Explicit contradictions and terminal states are retained as adverse evidence.
+ */
+function notification(
+  payload: Record<string, unknown>,
+  source: EvidenceSource,
+): Observation | undefined {
+  const transactionRef = wireId(payload["payment_id"]);
   if (
     source.kind !== "verified_webhook" ||
     transactionRef === undefined ||
-    typeof status !== "string" ||
-    !["waiting", "confirming", "confirmed", "sending", "finished", "failed", "expired"].includes(
-      status,
-    ) ||
-    !compatibleDirectDenomination(payload) ||
-    (status === "finished" && (assetMismatch || fiatMismatch))
+    typeof payload["payment_status"] !== "string" ||
+    adverseDirectPaymentRef(payload) !== undefined
   ) {
     return;
   }
@@ -225,8 +240,7 @@ export function directReceipt(
       source,
     };
   }
-  const adverseRef =
-    payload["payment_status"] === "refunded" ? wireId(payload["payment_id"]) : undefined;
+  const adverseRef = adverseDirectPaymentRef(payload);
   return {
     scope,
     inputId: receiptId,

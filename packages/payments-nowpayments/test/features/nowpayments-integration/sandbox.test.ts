@@ -661,11 +661,15 @@ void test("contradictory or terminal direct checkout never returns transfer inst
   }
 });
 
-void test("explicit network and fiat contradictions in signed callbacks remain held", async () => {
+void test("contradictory and terminal signed evidence remains held after a newer clean API read", async () => {
   for (const changes of [
     { network: "eth" },
     { actually_paid_at_fiat: "10.49" },
     { payment_status: "confirming", price_currency: "eur" },
+    { payment_status: "partially_paid" },
+    { payment_status: "refunded" },
+    { payment_status: "failed" },
+    { payment_status: "expired" },
   ]) {
     const { payments, provider, reads, set } = syntheticDirect();
     try {
@@ -686,14 +690,25 @@ void test("explicit network and fiat contradictions in signed callbacks remain h
       assert.equal(verified.kind, "succeeded");
       assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
       assert.equal(await payments.processInbox(verified.value.inputId), "processed");
-      assert.equal(reads(), 0);
+      assert.equal(reads(), 0, "adverse signed evidence must not trigger an authenticated read");
+
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:02:00Z",
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        network: "trx",
+      });
+      assert.equal((await payments.refreshPurchase("buyer", checkout.value.intentId)).kind, "succeeded");
+      assert.equal(reads(), 1);
       const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
         ?.transactions[0];
-      assert.equal(transaction?.completion, undefined);
-      assert.equal(transaction?.flags.includes("unsupported"), true);
-      const receipt = await provider.readTransaction(checkout.value.transactionRef);
-      assert.equal(receipt.kind, "succeeded");
-      assert.deepEqual(receipt.value.statusMeaning, { kind: "unsupported" });
+      assert.ok(transaction?.flags.includes("unsupported"));
+      assert.ok(transaction?.pendingAdverse.includes(verified.value.inputId));
     } finally {
       payments.stop();
       await payments.drain();
