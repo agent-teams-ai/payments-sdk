@@ -23,7 +23,9 @@ function sortIpnValue(value: unknown): unknown {
   if (typeof value === "object" && value !== null) {
     const record = value as Record<string, unknown>;
     return Object.fromEntries(
-      Object.keys(record).sort().map((key) => [key, sortIpnValue(record[key])]),
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, sortIpnValue(record[key])]),
     );
   }
   return value;
