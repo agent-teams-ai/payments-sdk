@@ -34,7 +34,7 @@ function canonicalIpnValue(value: unknown): unknown {
     if (keys.some((key) => !/^[a-z][A-Za-z0-9_]*$/u.test(key))) {
       throw new Error("Unsupported sandbox IPN key");
     }
-    return Object.fromEntries(keys.sort().map((key) => [key, canonicalIpnValue(record[key])]));
+    return Object.fromEntries(keys.toSorted().map((key) => [key, canonicalIpnValue(record[key])]));
   }
   return value;
 }
@@ -55,9 +55,6 @@ export function verifySandboxIpn(
   }
   const payload = parseExactObject(bytes, false);
   const canonical = JSON.stringify(canonicalIpnValue(payload));
-  if (canonical === undefined) {
-    throw new Error("Unsupported sandbox IPN representation");
-  }
   const expected = createHmac("sha512", secret).update(canonical).digest();
   return {
     qualification: "NOT_QUALIFIED",
