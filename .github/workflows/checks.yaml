@@ -30,6 +30,16 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Temporary exact-version Oxfmt capture
+        run: pnpm exec oxfmt packages/payments-nowpayments/src/features/nowpayments-integration/adapters/webhook.ts tests/e2e/nowpayments-fixed-quote.test.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: temporary-oxfmt-0.74.0-output
+          path: |
+            packages/payments-nowpayments/src/features/nowpayments-integration/adapters/webhook.ts
+            tests/e2e/nowpayments-fixed-quote.test.ts
+          retention-days: 1
+          if-no-files-found: error
       - run: pnpm check:fast
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
