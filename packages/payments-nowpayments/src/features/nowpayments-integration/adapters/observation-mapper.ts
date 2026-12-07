@@ -187,8 +187,7 @@ function notification(
   if (
     source.kind !== "verified_webhook" ||
     transactionRef === undefined ||
-    typeof payload["payment_status"] !== "string" ||
-    adverseDirectPaymentRef(payload) !== undefined
+    typeof payload["payment_status"] !== "string"
   ) {
     return;
   }
@@ -228,19 +227,28 @@ export function directReceipt(
     apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
+  const adverseRef = adverseDirectPaymentRef(payload);
   let observation: Observation;
-  try {
-    observation = notification(payload, source) ?? mapDirectPayment(payload, source);
-  } catch {
-    const transactionRef = wireId(payload["payment_id"]);
+  if (adverseRef !== undefined) {
     observation = {
       kind: "unsupported",
-      reason: "unqualified_direct_payment_observation",
-      ...(transactionRef === undefined ? {} : { transactionRef }),
+      reason: "adverse_direct_payment_evidence",
+      transactionRef: adverseRef,
       source,
     };
+  } else {
+    try {
+      observation = notification(payload, source) ?? mapDirectPayment(payload, source);
+    } catch {
+      const transactionRef = wireId(payload["payment_id"]);
+      observation = {
+        kind: "unsupported",
+        reason: "unqualified_direct_payment_observation",
+        ...(transactionRef === undefined ? {} : { transactionRef }),
+        source,
+      };
+    }
   }
-  const adverseRef = adverseDirectPaymentRef(payload);
   return {
     scope,
     inputId: receiptId,

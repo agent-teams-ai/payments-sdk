@@ -419,17 +419,6 @@ export function processInput(
   }
   for (const ref of adverse) {
     const aggregate = transactionAggregate(state, ref);
-    if (
-      record.input.adverseTransactionRef === ref &&
-      record.input.observation.kind === "transaction"
-    ) {
-      // A direct adverse provider status has no separate adjustment record to carry
-      // the hold. Retain both its unsupported flag and pending marker across later reads.
-      flag(aggregate, "unsupported");
-      aggregate.revision += 1;
-      aggregate.publicationRequired = true;
-      continue;
-    }
     aggregate.pendingAdverse = aggregate.pendingAdverse.filter((id) => id !== inputId);
     aggregate.revision += 1;
     aggregate.publicationRequired = true;

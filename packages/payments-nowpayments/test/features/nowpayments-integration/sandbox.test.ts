@@ -689,7 +689,7 @@ void test("contradictory and terminal signed evidence remains held after a newer
       const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
       assert.equal(verified.kind, "succeeded");
       assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
-      assert.equal(await payments.processInbox(verified.value.inputId), "processed");
+      assert.equal(await payments.processInbox(verified.value.inputId), "quarantined");
       assert.equal(reads(), 0, "adverse signed evidence must not trigger an authenticated read");
 
       set({

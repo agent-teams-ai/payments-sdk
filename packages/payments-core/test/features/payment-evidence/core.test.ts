@@ -599,53 +599,6 @@ void test("newer subscription unknown does not carry old scheduled change into c
   );
 });
 
-void test(
-  "direct adverse transaction evidence remains held across a newer positive observation",
-  async () => {
-    const context = setup(),
-      checkout = await purchase(context),
-      adverseSource: EvidenceSource = {
-        ...source("direct-adverse"),
-        kind: "verified_webhook",
-        verification: {
-          verifiedAt: at,
-          endpointId: "test-endpoint",
-          rawBodyDigest: digest("direct-adverse"),
-        },
-      },
-      adverseObservation = transaction(
-        checkout.transactionRef,
-        "direct-adverse",
-        "one_time",
-        { source: adverseSource, statusMeaning: { kind: "unsupported" } },
-      ),
-      adverseInput = input(adverseObservation, checkout.transactionRef);
-    assert.equal(
-      (await context.payments.ingestVerifiedInput(adverseInput)).kind,
-      "succeeded",
-    );
-    assert.equal(
-      await context.payments.processInbox(adverseInput.inputId),
-      "processed",
-    );
-    let aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
-      ?.transactions[0];
-    assert.ok(aggregate?.pendingAdverse.includes(adverseInput.inputId));
-    assert.ok(aggregate?.flags.includes("unsupported"));
-
-    await observe(
-      context,
-      transaction(checkout.transactionRef, "later-positive", "one_time", {
-        version: "2026-01-01T00:00:02Z",
-      }),
-    );
-    aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
-      ?.transactions[0];
-    assert.ok(aggregate?.pendingAdverse.includes(adverseInput.inputId));
-    assert.ok(aggregate?.flags.includes("unsupported"));
-  },
-);
-
 void test("adverse T1 admission invalidates an already prepared completion reduction", async () => {
   const context = setup(),
     checkout = await purchase(context),
