@@ -611,12 +611,20 @@ void test("direct adverse transaction evidence remains held across a newer posit
         rawBodyDigest: digest("direct-adverse"),
       },
     },
-    adverseObservation = transaction(checkout.transactionRef, "direct-adverse", "one_time", {
-      source: adverseSource,
-      statusMeaning: { kind: "unsupported" },
-    }),
+    adverseObservation = transaction(
+      checkout.transactionRef,
+      "direct-adverse",
+      "one_time",
+      {
+        source: adverseSource,
+        statusMeaning: { kind: "unsupported" },
+      },
+    ),
     adverseInput = input(adverseObservation, checkout.transactionRef);
-  assert.equal((await context.payments.ingestVerifiedInput(adverseInput)).kind, "succeeded");
+  assert.equal(
+    (await context.payments.ingestVerifiedInput(adverseInput)).kind,
+    "succeeded",
+  );
   assert.equal(await context.payments.processInbox(adverseInput.inputId), "processed");
   let aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];

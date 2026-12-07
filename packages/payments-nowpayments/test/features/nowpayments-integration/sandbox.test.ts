@@ -703,7 +703,10 @@ void test("contradictory and terminal signed evidence remains held after a newer
         actually_paid_at_fiat: "10.50",
         network: "trx",
       });
-      assert.equal((await payments.refreshPurchase("buyer", checkout.value.intentId)).kind, "succeeded");
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
       assert.equal(reads(), 1);
       const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
         ?.transactions[0];
