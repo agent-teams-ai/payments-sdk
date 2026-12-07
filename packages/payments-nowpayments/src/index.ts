@@ -4,6 +4,7 @@ export {
   createSandboxCase,
   createSandboxPaymentCase,
   createNowPaymentsProvider,
+  createNowPaymentsSandboxProvider,
   maxSandboxBodyBytes,
   readSandboxInvoicePayments,
   readSandboxPayment,
@@ -11,6 +12,7 @@ export {
 } from "./features/nowpayments-integration/composition/public.js";
 export type {
   NowPaymentsProvider,
+  NowPaymentsSandboxOptions,
   NowPaymentsSyntheticOptions,
   SandboxCase,
   SandboxCreate,

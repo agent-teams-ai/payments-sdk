@@ -232,7 +232,13 @@ export async function createSyntheticDirectPayment(
 /** Real sandbox-only direct checkout. The provider mutation is never retried automatically. */
 export async function createSandboxDirectPayment(
   input: SandboxConnection &
-    Readonly<{ orderId: string; priceUsd: string; asset: string; callbackUrl: string; feePaidByUser: boolean }>,
+    Readonly<{
+      orderId: string;
+      priceUsd: string;
+      asset: string;
+      callbackUrl: string;
+      feePaidByUser: boolean;
+    }>,
   transport: typeof fetch = fetch,
 ): Promise<SandboxReceipt> {
   const { orderId, priceUsd, asset, callbackUrl, feePaidByUser } = input;

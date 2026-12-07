@@ -721,7 +721,6 @@ void test("contradictory and terminal signed evidence remains held after a newer
   }
 });
 
-
 void test("authenticated API adverse reads stay held after a newer clean read", async () => {
   for (const changes of [
     { payment_status: "failed" },
@@ -782,7 +781,6 @@ void test("authenticated API adverse reads stay held after a newer clean read", 
     }
   }
 });
-
 
 void test("sandbox provider uses documented direct payment and authenticated read", async () => {
   let posts = 0;

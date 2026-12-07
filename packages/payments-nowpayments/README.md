@@ -1,4 +1,4 @@
-# NOWPayments synthetic provider
+# NOWPayments private provider candidate
 
 Private workspace candidate. Uses the public Payments Core provider port; no Paddle, GetTok, ORM or framework dependencies. Bounded shared HTTP acquisition, exact receipt custody and one-time fixed USD quote. It provides a synthetic fixture factory and a separate direct-payment sandbox factory pinned to the documented sandbox origin; neither can select production. It never treats an invoice as a transaction. The USDTTRC20 ticker denotes Tron ([provider network guidance](https://nowpayments.io/blog/why-using-the-correct-network-when-sending-cryptocurrency-is-important)); a separately reported network must agree with TRX. A signed notification or authenticated API read reporting a partial, failed, expired, refunded, unrecognized or contradictory payment remains held across later positive API reads. An API read never grants unless it independently proves the exact collection. Transfer instructions require a waiting checkout.
 
