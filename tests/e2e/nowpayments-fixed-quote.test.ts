@@ -12,7 +12,10 @@ import {
 } from "@agent-teams/payments-postgres";
 import { sqlWakeupFixture } from "./queue-transport-fixture.ts";
 
-/** Mirrors the provider's recursive object-key ordering for nested IPN fixtures independently of the adapter verifier. */
+/**
+ * sortIpnValue creates the nested, recursively key-sorted value used to sign synthetic provider notifications.
+ * The fixture keeps this implementation separate from the adapter so the integration test can detect matching bugs.
+ */
 function sortIpnValue(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(sortIpnValue);
@@ -26,6 +29,9 @@ function sortIpnValue(value: unknown): unknown {
   return value;
 }
 
+// This scenario drives a nested fee notification through the PostgreSQL SDK store and native evidence owner.
+// It checks retry after lost acknowledgment, process reconstruction, and duplicate delivery without
+// another provider mutation.
 void test(
   "fixed-quote direct provider uses PostgreSQL custody, lost ACK and restart",
   { timeout: 30_000 },
