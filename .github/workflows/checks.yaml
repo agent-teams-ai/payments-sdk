@@ -31,7 +31,28 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Temporary exact-version Oxfmt capture
-        run: pnpm exec oxfmt packages/payments-nowpayments/src/features/nowpayments-integration/adapters/webhook.ts tests/e2e/nowpayments-fixed-quote.test.ts
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import { createRequire } from "node:module";
+          import { dirname, resolve } from "node:path";
+          import { spawnSync } from "node:child_process";
+
+          const rootRequire = createRequire(resolve("package.json"));
+          const stackManifest = rootRequire.resolve("stack-toolchain/package.json");
+          const stackRequire = createRequire(stackManifest);
+          const formatterManifest = stackRequire.resolve("oxfmt/package.json");
+          const formatter = JSON.parse(readFileSync(formatterManifest, "utf8"));
+          const entry = typeof formatter.bin === "string" ? formatter.bin : formatter.bin?.oxfmt;
+          if (typeof entry !== "string") throw new Error("Pinned Oxfmt executable is missing");
+          const executable = resolve(dirname(formatterManifest), entry);
+          const result = spawnSync(executable, [
+            "packages/payments-nowpayments/src/features/nowpayments-integration/adapters/webhook.ts",
+            "tests/e2e/nowpayments-fixed-quote.test.ts",
+          ], { stdio: "inherit" });
+          if (result.error) throw result.error;
+          process.exit(result.status ?? 1);
+          NODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: temporary-oxfmt-0.74.0-output
