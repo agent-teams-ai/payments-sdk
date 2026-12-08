@@ -881,8 +881,8 @@ void test("sandbox provider uses documented direct payment and authenticated rea
     const transaction = purchase.transactions[0];
     assert.ok(transaction);
     assert.equal(transaction.completion?.classification, "one_time");
-    assert.equal(transaction.completion?.total.minorUnits, "1050");
-    assert.equal(transaction.completion?.source.kind, "authenticated_api");
+    assert.equal(transaction.completion.total.minorUnits, "1050");
+    assert.equal(transaction.completion.source.kind, "authenticated_api");
     assert.equal(transaction.pendingAdverse.length, 0);
     assert.equal(posts, 1);
     assert.equal(reads, 1);
