@@ -210,7 +210,7 @@ export async function createSyntheticDirectPayment(
   }
   if (
     !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
-    !/^(?:0|[1-9][0-9]{0,9})\\.[0-9]{2}$/u.test(priceUsd) ||
+    !/^(?:0|[1-9][0-9]{0,9})\.[0-9]{2}$/u.test(priceUsd) ||
     !/[1-9]/u.test(priceUsd) ||
     asset !== "usdttrc20"
   ) {
@@ -244,7 +244,7 @@ export async function createSandboxDirectPayment(
   const callback = new URL(callbackUrl);
   if (
     !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
-    !/^(?:0|[1-9][0-9]{0,9})\\.[0-9]{2}$/u.test(priceUsd) ||
+    !/^(?:0|[1-9][0-9]{0,9})\.[0-9]{2}$/u.test(priceUsd) ||
     !/[1-9]/u.test(priceUsd) ||
     asset !== "usdttrc20" ||
     typeof feePaidByUser !== "boolean" ||
