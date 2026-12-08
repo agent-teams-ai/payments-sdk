@@ -790,7 +790,8 @@ void test("sandbox provider uses documented direct payment and authenticated rea
   const callbackUrl = "https://payments.example.test/webhooks/nowpayments";
   const transport: typeof fetch = async (url, options) => {
     assert.ok(options);
-    const parsed = new URL(String(url));
+    const requestUrl = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    const parsed = new URL(requestUrl);
     assert.equal(parsed.origin, "https://api-sandbox.nowpayments.io");
     assert.equal(new Headers(options.headers).get("x-api-key"), "merchant-sandbox-api-key");
     if (options.method === "POST") {
@@ -877,10 +878,10 @@ void test("sandbox provider uses documented direct payment and authenticated rea
     const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
     assert.ok(purchase);
     assert.equal(purchase.transactions.length, 1);
-    assert.equal(purchase.transactions[0]?.completion?.classification, "one_time");
-    assert.equal(purchase.transactions[0]?.completion?.total.minorUnits, "1050");
-    assert.equal(purchase.transactions[0]?.completion?.source.kind, "authenticated_api");
-    assert.equal(purchase.transactions[0]?.pendingAdverse.length, 0);
+    assert.equal(purchase.transactions[0].completion?.classification, "one_time");
+    assert.equal(purchase.transactions[0].completion?.total.minorUnits, "1050");
+    assert.equal(purchase.transactions[0].completion?.source.kind, "authenticated_api");
+    assert.equal(purchase.transactions[0].pendingAdverse.length, 0);
     assert.equal(posts, 1);
     assert.equal(reads, 1);
     assert.equal(orderId, checkout.value.intentId);
