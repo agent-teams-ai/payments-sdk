@@ -639,7 +639,7 @@ void test("adverse T1 admission invalidates an already prepared completion reduc
   const aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];
   assert.deepEqual(aggregate?.pendingAdverse, ["refund"]);
-  assert.ok(aggregate?.flags.includes("pending_adverse"));
+  assert.ok(aggregate.flags.includes("pending_adverse"));
   await context.payments.processInbox("refund");
   const cleared = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];
