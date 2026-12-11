@@ -960,3 +960,139 @@ void test("sandbox factory rejects production scope and unsafe callback URLs", a
     );
   }
 });
+
+// Shapes observed from the real NOWPayments sandbox on 2026-12-11: a simulated `finished`
+// payment reports `actually_paid` 0, the authenticated GET has no `actually_paid_at_fiat`
+// and no `network`, and the signed IPN carries a nested fee object and a numeric `updated_at`.
+function sandboxObserved(orderId: string, status: string, actuallyPaid: string): string {
+  return `{"payment_id":6180314270,"invoice_id":null,"payment_status":"${status}","pay_address":"sandboxDepositAddress","payin_extra_id":null,"price_amount":10.5,"price_currency":"usd","pay_amount":13.031147,"actually_paid":${actuallyPaid},"pay_currency":"usdttrc20","order_id":"${orderId}","order_description":null,"purchase_id":4899032840,"created_at":"2026-12-11T19:25:09.440Z","updated_at":"2026-12-11T19:26:21.931Z","outcome_amount":0.00042849,"outcome_currency":"btc","payout_hash":null,"payin_hash":null,"type":"crypto2crypto"}`;
+}
+
+function sandboxIpn(orderId: string, status: string, actuallyPaid: number): string {
+  return JSON.stringify({
+    actually_paid: actuallyPaid,
+    actually_paid_at_fiat: 0,
+    fee: { currency: "btc", depositFee: 0, serviceFee: 0, withdrawalFee: 0 },
+    invoice_id: null,
+    order_description: null,
+    order_id: orderId,
+    outcome_amount: 0.00042849,
+    outcome_currency: "btc",
+    parent_payment_id: null,
+    pay_address: "sandboxDepositAddress",
+    pay_amount: 13.031147,
+    pay_currency: "usdttrc20",
+    payin_extra_id: null,
+    payment_id: 6180314270,
+    payment_status: status,
+    price_amount: 10.5,
+    price_currency: "usd",
+    purchase_id: "4899032840",
+    updated_at: 1797017181927,
+  });
+}
+
+function sortKeys(value: unknown): unknown {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.keys(value)
+          .toSorted()
+          .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
+      )
+    : value;
+}
+
+function signedRecursive(body: string): string {
+  return createHmac("sha512", ipnSecret)
+    .update(JSON.stringify(sortKeys(JSON.parse(body))))
+    .digest("hex");
+}
+
+async function sandboxRun(
+  simulatedSandboxCollection: boolean | undefined,
+  read: (order: string) => string,
+) {
+  let orderId = "";
+  const transport: typeof fetch = async (_url, options) => {
+    assert.ok(options);
+    if (options.method === "POST") {
+      assert.ok(typeof options.body === "string");
+      orderId = String((JSON.parse(options.body) as Record<string, unknown>)["order_id"]);
+      return new Response(sandboxObserved(orderId, "waiting", "0"), { status: 201 });
+    }
+    return new Response(read(orderId), { status: 200 });
+  };
+  const provider = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: false,
+    ...(simulatedSandboxCollection === undefined ? {} : { simulatedSandboxCollection }),
+    transport,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  });
+  const payments = createPayments({
+    scope: paymentScope,
+    producerNamespace: "sandbox-simulated",
+    provider,
+    store: new MemoryPaymentStore(),
+    catalog: { resolveOffer: async () => fixedOffer },
+  });
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "sandbox-simulated-collection",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const body = sandboxIpn(orderId, "finished", 0);
+    const verified = provider.verifyWebhook(Buffer.from(body), signedRecursive(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    const inbox = await payments.processInbox(verified.value.inputId);
+    await payments.repair();
+    const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.ok(purchase);
+    return { purchase, verified: verified.value, inbox };
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+}
+
+void test("observed sandbox zero collection is held unless the sandbox factory opts in", async () => {
+  for (const option of [undefined, false]) {
+    const { purchase, verified, inbox } = await sandboxRun(option, (order) =>
+      sandboxObserved(order, "finished", "0"),
+    );
+    assert.equal(inbox, "quarantined");
+    assert.equal(verified.adverseTransactionRef, "6180314270");
+    assert.equal(purchase.transactions[0]?.completion, undefined);
+  }
+});
+
+void test("opt-in sandbox simulation completes the exact fixed quote from the authenticated read", async () => {
+  const { purchase, verified, inbox } = await sandboxRun(true, (order) =>
+    sandboxObserved(order, "finished", "0"),
+  );
+  assert.equal(inbox, "processed");
+  assert.equal(verified.adverseTransactionRef, undefined);
+  assert.equal(verified.source.apiProfile, "nowpayments-direct-sandbox-simulated-v1");
+  const transaction = purchase.transactions[0];
+  assert.ok(transaction?.completion);
+  assert.equal(transaction.completion.classification, "one_time");
+  assert.equal(transaction.completion.total.minorUnits, "1050");
+  assert.equal(transaction.completion.source.kind, "authenticated_api");
+  assert.equal(transaction.pendingAdverse.length, 0);
+});
+
+void test("opt-in sandbox simulation never relaxes partial or mismatched amounts", async () => {
+  for (const read of [
+    (order: string) => sandboxObserved(order, "partially_paid", "0"),
+    (order: string) => sandboxObserved(order, "finished", "5.000001"),
+    (order: string) => sandboxObserved(order, "finished", "13.031148"),
+  ]) {
+    const { purchase } = await sandboxRun(true, read);
+    assert.equal(purchase.transactions[0]?.completion, undefined);
+  }
+});
