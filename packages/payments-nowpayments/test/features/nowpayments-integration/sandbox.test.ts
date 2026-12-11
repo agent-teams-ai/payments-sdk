@@ -413,7 +413,10 @@ function signed(body: string): string {
     .digest("hex");
 }
 
-function syntheticDirect(checkoutChanges: Record<string, string> = {}) {
+function syntheticDirect(
+  checkoutChanges: Record<string, string> = {},
+  underpaymentToleranceBps = 0,
+) {
   let calls = 0;
   let reads = 0;
   let order = "";
@@ -460,6 +463,7 @@ function syntheticDirect(checkoutChanges: Record<string, string> = {}) {
     apiKey: "synthetic-provider",
     transport,
     webhook: { endpointId: "destination", secret: ipnSecret },
+    underpaymentToleranceBps,
   });
   const payments = createPayments({
     scope: paymentScope,
@@ -553,14 +557,16 @@ void test("public synthetic provider uses durable one-time binding and authentic
 
 void test("underpaid finished, wrong asset, wrong correlation and missing paid proof never complete", async () => {
   for (const invalid of [
-    { actually_paid_at_fiat: "10.49" },
     { actually_paid: "10.49" },
+    { actually_paid: "10.499999" },
+    { actually_paid: "" },
+    { pay_amount: "0" },
+    { price_amount: "10.49" },
     { pay_currency: "btc" },
     { network: "eth" },
     { network: "" },
     { order_id: "other-intent" },
-    { actually_paid_at_fiat: "" },
-    { actually_paid_at_fiat: "11.00" },
+    { payment_status: "partially_paid" },
   ]) {
     const { payments, set } = syntheticDirect();
     try {
@@ -665,7 +671,7 @@ void test("contradictory or terminal direct checkout never returns transfer inst
 void test("contradictory and terminal signed evidence remains held after a newer clean API read", async () => {
   for (const changes of [
     { network: "eth" },
-    { actually_paid_at_fiat: "10.49" },
+    { actually_paid: "10.49" },
     { payment_status: "confirming", price_currency: "eur" },
     { payment_status: "partially_paid" },
     { payment_status: "refunded" },
@@ -728,7 +734,7 @@ void test("authenticated API adverse reads stay held after a newer clean read", 
     { payment_status: "partially_paid" },
     { payment_status: "refunded" },
     { network: "eth" },
-    { actually_paid_at_fiat: "10.49" },
+    { actually_paid: "10.49" },
   ]) {
     const { payments, set } = syntheticDirect();
     try {
@@ -826,20 +832,20 @@ void test("sandbox provider uses documented direct payment and authenticated rea
     reads += 1;
     assert.equal(parsed.pathname, "/v1/payment/p-1050");
     assert.equal(options.method, "GET");
+    // The real authenticated GET carries no `actually_paid_at_fiat` (observed 2026-12-11).
     latest = {
       ...latest,
       payment_status: "finished",
       updated_at: "2026-12-08T10:01:00Z",
       actually_paid: "10.50",
-      actually_paid_at_fiat: "10.50",
     };
     return new Response(JSON.stringify(latest), { status: 200 });
   };
+  // feePaidByUser is omitted: the buyer pays the provider fee by default.
   const provider = createNowPaymentsSandboxProvider({
     scope: paymentScope,
     apiKey: "merchant-sandbox-api-key",
     ipnCallbackUrl: callbackUrl,
-    feePaidByUser: true,
     transport,
     webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
   });
@@ -862,12 +868,13 @@ void test("sandbox provider uses documented direct payment and authenticated rea
       asset: "usdttrc20",
       amount: "10.5",
     });
+    // The documented and observed IPN reports a zero fiat valuation even when finished.
     const callback = {
       ...latest,
       payment_status: "finished",
       updated_at: "2026-12-08T10:01:00Z",
       actually_paid: "10.50",
-      actually_paid_at_fiat: "10.50",
+      actually_paid_at_fiat: "0",
     };
     const body = JSON.stringify(callback);
     const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
@@ -883,6 +890,7 @@ void test("sandbox provider uses documented direct payment and authenticated rea
     assert.equal(transaction.completion?.classification, "one_time");
     assert.equal(transaction.completion.total.minorUnits, "1050");
     assert.equal(transaction.completion.source.kind, "authenticated_api");
+    assert.equal(transaction.completion.source.apiProfile, "nowpayments-direct-quoted-v1");
     assert.equal(transaction.pendingAdverse.length, 0);
     assert.equal(posts, 1);
     assert.equal(reads, 1);
@@ -1086,11 +1094,11 @@ void test("opt-in sandbox simulation completes the exact fixed quote from the au
   assert.equal(transaction.pendingAdverse.length, 0);
 });
 
-void test("opt-in sandbox simulation never relaxes partial or mismatched amounts", async () => {
+void test("opt-in sandbox simulation never relaxes partial or short amounts", async () => {
   for (const read of [
     (order: string) => sandboxObserved(order, "partially_paid", "0"),
     (order: string) => sandboxObserved(order, "finished", "5.000001"),
-    (order: string) => sandboxObserved(order, "finished", "13.031148"),
+    (order: string) => sandboxObserved(order, "finished", "13.031146"),
   ]) {
     const { purchase } = await sandboxRun(true, read);
     assert.equal(purchase.transactions[0]?.completion, undefined);
@@ -1133,4 +1141,145 @@ void test("receipt identity includes the collection policy, so a changed policy 
   }).verifyWebhook(body, signature);
   assert.equal(again.kind, "succeeded");
   assert.equal(again.value.inputId, simulated.inputId);
+});
+
+/** settleSynthetic reads one settled synthetic payment and returns its transaction and IPN receipt. */
+async function settleSynthetic(changes: Record<string, string>, underpaymentToleranceBps = 0) {
+  const { payments, provider, set } = syntheticDirect({}, underpaymentToleranceBps);
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "quoted-collection",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const body = set({
+      payment_status: "finished",
+      updated_at: "2026-12-06T10:01:00Z",
+      ...changes,
+    });
+    const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    await payments.processInbox(verified.value.inputId);
+    await payments.repair();
+    const transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+      ?.transactions[0];
+    assert.ok(transaction);
+    return { transaction, ipn: verified.value };
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+}
+
+void test("fiat valuation is not proof: the fixed quote and exact crypto amount complete", async () => {
+  for (const fiat of [{}, { actually_paid_at_fiat: "0" }, { actually_paid_at_fiat: "10.47" }]) {
+    const { transaction, ipn } = await settleSynthetic({ actually_paid: "10.50", ...fiat });
+    assert.equal(ipn.adverseTransactionRef, undefined);
+    assert.equal(transaction.completion?.total.minorUnits, "1050");
+    assert.equal(transaction.completion.source.kind, "authenticated_api");
+    assert.equal(transaction.completion.source.apiProfile, "nowpayments-direct-quoted-v1");
+    assert.deepEqual(transaction.flags, []);
+  }
+});
+
+void test("an overpaid payment completes the quote and marks the surplus for review", async () => {
+  const { transaction, ipn } = await settleSynthetic({ actually_paid: "10.600001" });
+  assert.equal(ipn.adverseTransactionRef, undefined);
+  assert.equal(ipn.source.apiProfile, "nowpayments-direct-quoted-overpaid-v1");
+  assert.equal(transaction.completion?.total.minorUnits, "1050");
+  assert.equal(transaction.completion.source.apiProfile, "nowpayments-direct-quoted-overpaid-v1");
+  assert.deepEqual(transaction.flags, []);
+});
+
+void test("underpayment tolerance completes a small shortfall and holds anything shorter", async () => {
+  // 50 basis points of 10.50 USDT is 0.0525, so 10.4475 is the smallest accepted amount.
+  for (const [status, paid] of [
+    ["finished", "10.4475"],
+    ["finished", "10.49"],
+    ["partially_paid", "10.4475"],
+  ] as const) {
+    const { transaction, ipn } = await settleSynthetic(
+      { payment_status: status, actually_paid: paid },
+      50,
+    );
+    assert.equal(ipn.adverseTransactionRef, undefined, `${status} ${paid}`);
+    assert.equal(transaction.completion?.total.minorUnits, "1050", `${status} ${paid}`);
+    assert.equal(
+      transaction.completion.source.apiProfile,
+      "nowpayments-direct-quoted-underpaid-tolerated-v1",
+    );
+  }
+  for (const [status, paid, tolerance] of [
+    ["finished", "10.447499", 50],
+    ["partially_paid", "10.447499", 50],
+    ["partially_paid", "10.49", 0],
+    ["finished", "10.49", 0],
+    ["partially_paid", "10.50", 50],
+  ] as const) {
+    const { transaction, ipn } = await settleSynthetic(
+      { payment_status: status, actually_paid: paid },
+      tolerance,
+    );
+    assert.equal(ipn.adverseTransactionRef, "p-1050", `${status} ${paid} ${tolerance}`);
+    assert.equal(transaction.completion, undefined, `${status} ${paid} ${tolerance}`);
+    assert.ok(transaction.flags.includes("pending_adverse"), `${status} ${paid} ${tolerance}`);
+  }
+});
+
+void test("factories validate the fee payer and the underpayment tolerance", () => {
+  const sandbox = {
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    transport: unexpected,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  };
+  assert.doesNotThrow(() => createNowPaymentsSandboxProvider(sandbox));
+  assert.doesNotThrow(() =>
+    createNowPaymentsSandboxProvider({
+      ...sandbox,
+      feePaidByUser: false,
+      underpaymentToleranceBps: 500,
+    }),
+  );
+  const synthetic = {
+    scope: paymentScope,
+    apiKey: "synthetic-provider",
+    transport: unexpected,
+    webhook: { endpointId: "destination", secret: ipnSecret },
+  };
+  for (const underpaymentToleranceBps of [-1, 501, 1.5, Number.NaN, "5" as unknown as number]) {
+    assert.throws(
+      () => createNowPaymentsSandboxProvider({ ...sandbox, underpaymentToleranceBps }),
+      TypeError,
+    );
+    assert.throws(
+      () => createNowPaymentsProvider({ ...synthetic, underpaymentToleranceBps }),
+      TypeError,
+    );
+  }
+  assert.throws(
+    () =>
+      createNowPaymentsSandboxProvider({
+        ...sandbox,
+        feePaidByUser: "yes" as unknown as boolean,
+      }),
+    TypeError,
+  );
+});
+
+void test("a real sandbox collection under the simulation option keeps its quoted profile", async () => {
+  for (const [paid, profile] of [
+    ["13.031147", "nowpayments-direct-quoted-v1"],
+    ["13.5", "nowpayments-direct-quoted-overpaid-v1"],
+  ] as const) {
+    const { purchase } = await sandboxRun(true, (order) =>
+      sandboxObserved(order, "finished", paid),
+    );
+    const completion = purchase.transactions[0]?.completion;
+    assert.equal(completion?.total.minorUnits, "1050", paid);
+    assert.equal(completion.source.apiProfile, profile, paid);
+  }
 });
