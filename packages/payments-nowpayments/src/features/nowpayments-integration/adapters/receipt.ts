@@ -56,7 +56,6 @@ function field(payload: Record<string, unknown>, key: string, allowed: RegExp): 
   return { kind: "redacted" };
 }
 
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === "object" &&
