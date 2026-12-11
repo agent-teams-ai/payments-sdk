@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { Paddle, Environment, LogLevel, SDK_VERSION } from "@paddle/paddle-node-sdk";
 import type { CurrencyCode } from "@paddle/paddle-node-sdk";
 import {
@@ -6,6 +5,7 @@ import {
   assertScope,
   digest,
   exactTime,
+  rawSha256,
   sameScope,
 } from "@agent-teams/payments-core";
 import type {
@@ -69,9 +69,6 @@ export type PaddleProviderOptions = Readonly<{
     }>,
   ) => Promise<boolean>;
 }>;
-function rawDigest(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
 function httpsUrl(value: unknown): string {
   const result = string(value),
     parsed = new URL(result);
@@ -405,7 +402,7 @@ export class PaddlePaymentProvider implements PaymentProvider {
         occurred_at: event.occurredAt,
         data: event.data,
       });
-      const representationDigest = rawDigest(body),
+      const representationDigest = rawSha256(body),
         receiptId = digest([this.scope, config.endpointId, representationDigest]);
       const source: EvidenceSource = {
         kind: "verified_webhook",
@@ -478,7 +475,7 @@ export class PaddlePaymentProvider implements PaymentProvider {
       throw new TypeError("Untrusted durable input");
     }
     const body = string(object(input.retainedRepresentation)["rawBody"]);
-    if (rawDigest(body) !== input.source.verification.rawBodyDigest) {
+    if (rawSha256(body) !== input.source.verification.rawBodyDigest) {
       throw new TypeError("Retained body digest mismatch");
     }
     const event = envelope(JSON.parse(body) as unknown);
@@ -486,7 +483,7 @@ export class PaddlePaymentProvider implements PaymentProvider {
       event.eventId !== input.source.eventId ||
       event.eventType !== input.source.eventType ||
       event.occurredAt !== input.source.occurredAt ||
-      rawDigest(body) !== input.source.representationDigest
+      rawSha256(body) !== input.source.representationDigest
     ) {
       throw new TypeError("Retained event mismatch");
     }
