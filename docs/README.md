@@ -12,6 +12,7 @@ Start with the smallest route that answers your task. The [agent instructions](.
 | Change persistence or transport | [Storage portability](storage-portability.md), [queue transport](queue-transport.md) |
 | Operate or recover | [Operations](operations.md), [recovery](recovery.md), [reconciliation](reconciliation.md), [reclassification](reclassification.md) |
 | Qualify or release | [Qualification](qualification.md), [security qualification](security-qualification.md), [runtime security admission](runtime-security-admission.md), [upstream qualification](upstream-qualification.md) |
+| Author or qualify the SDK | [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md), [local Embedded profile](qualification.md#universal-sdk-embedded-profile) |
 | Change composition or tooling | [Feature Module Standard](feature-module-adoption.md), [Foundation adoption](foundation-adoption.md), [Get Modular adoption](get-modular-adoption.md), [Get Modular growth](get-modular-growth.md), [Node or Bun adoption](node-or-bun-adoption.md), [governance rollout](governance-rollout.md) |
 
 ## Document organization
