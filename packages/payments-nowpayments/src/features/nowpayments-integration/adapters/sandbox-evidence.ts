@@ -7,7 +7,8 @@ import {
   type SandboxRead,
   type SandboxReceipt,
 } from "./api-client.js";
-import { digest, fieldsFrom, listFieldsFrom, parseExactObject } from "./receipt.js";
+import { rawSha256 } from "@agent-teams/payments-core";
+import { fieldsFrom, listFieldsFrom, parseExactObject } from "./receipt.js";
 
 // Redacted qualification reports are deliberately not Core payment evidence.
 function report<T extends object>(
@@ -20,7 +21,7 @@ function report<T extends object>(
     ...metadata,
     environment: "sandbox" as const,
     qualification: "NOT_QUALIFIED" as const,
-    responseSha256: digest(body),
+    responseSha256: rawSha256(body),
   };
   const result =
     receipt.httpStatus >= 200 && receipt.httpStatus < 300

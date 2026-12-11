@@ -34,6 +34,10 @@ export function canonicalJson(value: unknown): string {
 export function digest(value: unknown): string {
   return createHash("sha256").update(canonicalJson(value)).digest("hex");
 }
+/** rawSha256 hashes exact provider bytes or text, unlike `digest`, which hashes canonical JSON. */
+export function rawSha256(value: Uint8Array | string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
 export function scopeKey(scope: PaymentScope): string {
   return canonicalJson([
     scope.applicationId,

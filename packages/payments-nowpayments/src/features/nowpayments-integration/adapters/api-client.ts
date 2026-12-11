@@ -1,4 +1,5 @@
-import { digest, maxSandboxBodyBytes } from "./receipt.js";
+import { rawSha256 } from "@agent-teams/payments-core";
+import { maxSandboxBodyBytes } from "./receipt.js";
 
 // This candidate accepts only the documented sandbox origin.
 const sandboxOrigins = new Set(["https://api-sandbox.nowpayments.io/v1"]);
@@ -105,7 +106,7 @@ async function requestReceipt(
     request: {
       method: request.method,
       url,
-      ...(request.body === undefined ? {} : { bodySha256: digest(request.body) }),
+      ...(request.body === undefined ? {} : { bodySha256: rawSha256(request.body) }),
     },
     httpStatus: response.status,
     body: bytes,

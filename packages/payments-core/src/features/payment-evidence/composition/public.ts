@@ -81,6 +81,7 @@ export type {
 export {
   canonicalJson,
   digest,
+  rawSha256,
   scopeKey,
   sameScope,
   assertScope,
