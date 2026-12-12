@@ -1,30 +1,43 @@
-import {
-  assertIdentifier,
-  compareTime,
-  exactTime,
-  money,
-  transactionOrigins,
-} from "@agent-teams/payments-core";
+import { transactionOrigins } from "@agent-teams/payments-core";
 import type {
   AdjustmentObservation,
-  BillingCycle,
   CollectionMethod,
   EvidenceSource,
   Field,
   LineBreakdown,
-  Money,
   Observation,
   PaymentScope,
-  Period,
   ProviderLine,
   SubscriptionObservation,
   TransactionObservation,
   TransactionStatusMeaning,
   UnsupportedObservation,
 } from "@agent-teams/payments-core";
+import {
+  array,
+  billingCycle,
+  currency,
+  exactMoney,
+  field,
+  get,
+  id,
+  known,
+  lineMoney,
+  lineQuantity,
+  nonTrial,
+  nullable,
+  period,
+  positiveInteger,
+  proration,
+  prorationTerms,
+  record,
+  text,
+  timestamp,
+  unknown,
+  type Mode,
+  type RecordValue,
+} from "./decoding.js";
 
-type RecordValue = Record<string, unknown>;
-type Mode = "raw" | "mapped";
 const transactionEvents = new Set([
   "transaction.created",
   "transaction.ready",
@@ -48,121 +61,6 @@ const subscriptionEvents = new Set([
   "subscription.past_due",
   "subscription.imported",
 ]);
-const unknown = <T>(): Field<T> => ({ presence: "unknown" });
-const known = <T>(value: T, assumed = false): Field<T> =>
-  assumed
-    ? { presence: "known", value, provenance: "schema_assumed_null" }
-    : { presence: "known", value, provenance: "observed" };
-const record = (value: unknown): RecordValue => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError("Expected object");
-  }
-  return value as RecordValue;
-};
-const text = (value: unknown): string => {
-  if (typeof value !== "string" || value.length === 0) {
-    throw new TypeError("Expected string");
-  }
-  return value;
-};
-const id = (value: unknown): string => {
-  const result = text(value);
-  assertIdentifier(result);
-  return result;
-};
-const timestamp = (value: unknown): string => {
-  const result = text(value);
-  exactTime(result);
-  return result;
-};
-const array = (value: unknown): unknown[] => {
-  if (!Array.isArray(value)) {
-    throw new TypeError("Expected array");
-  }
-  return value as unknown[];
-};
-const get = (value: RecordValue, mode: Mode, raw: string, mapped: string): unknown =>
-  value[mode === "raw" ? raw : mapped];
-const field = <T>(read: () => T): Field<T> => {
-  try {
-    return known(read());
-  } catch {
-    return unknown();
-  }
-};
-
-function nullable<T>(
-  value: unknown,
-  mode: Mode,
-  schemaAssumption: boolean,
-  decode: (input: unknown) => T,
-): Field<T | null> {
-  if (value === null) {
-    return mode === "raw" ? known(null) : schemaAssumption ? known(null, true) : unknown();
-  }
-  return field(() => decode(value));
-}
-function positiveInteger(value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
-    throw new TypeError("Expected positive integer");
-  }
-  return value;
-}
-function period(value: unknown, mode: Mode): Period {
-  const item = record(value),
-    startsAt = timestamp(get(item, mode, "starts_at", "startsAt")),
-    endsAt = timestamp(get(item, mode, "ends_at", "endsAt"));
-  if (compareTime(startsAt, endsAt) >= 0) {
-    throw new TypeError("Invalid period");
-  }
-  return { startsAt, endsAt };
-}
-function currency(value: unknown): string {
-  const result = text(value);
-  money(result, "0");
-  return result;
-}
-function exactMoney(value: unknown, code: string, signed = false): Money {
-  const result = money(code, text(value));
-  if (!signed && result.minorUnits.startsWith("-")) {
-    throw new TypeError("Negative commercial total");
-  }
-  return result;
-}
-function proration(value: unknown, mode: Mode): Field<boolean> {
-  if (value === null) {
-    return known(false, mode === "mapped");
-  }
-  return field(() => {
-    const item = record(value),
-      rate = text(item["rate"]);
-    if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u.test(rate)) {
-      throw new TypeError("Invalid proration rate");
-    }
-    period(get(item, mode, "billing_period", "billingPeriod"), mode);
-    return true;
-  });
-}
-function billingCycle(value: unknown, mode: Mode): Field<BillingCycle | null> {
-  return nullable(value, mode, true, (current) => {
-    const cycle = record(current);
-    return { interval: text(cycle["interval"]), frequency: positiveInteger(cycle["frequency"]) };
-  });
-}
-function nonTrial(value: unknown, mode: Mode): Field<boolean> {
-  if (value === null) {
-    return known(false, mode === "mapped");
-  }
-  return field(() => {
-    const item = record(value);
-    text(item["interval"]);
-    positiveInteger(item["frequency"]);
-    if (typeof get(item, mode, "requires_payment_method", "requiresPaymentMethod") !== "boolean") {
-      throw new TypeError("Invalid trial payment-method requirement");
-    }
-    return true;
-  });
-}
 
 function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLine[] {
   const details = record(data["details"]);
@@ -195,8 +93,9 @@ function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLi
       throw new TypeError("Missing matching price");
     }
     const price = record(item["price"]),
-      quantity = positiveInteger(line["quantity"]);
-    if (positiveInteger(item["quantity"]) !== quantity) {
+      quantity = lineQuantity(line["quantity"]),
+      credit = quantity < 0;
+    if (lineQuantity(item["quantity"]) !== quantity) {
       throw new TypeError("Quantity mismatch");
     }
     const cycle = get(price, mode, "billing_cycle", "billingCycle");
@@ -216,19 +115,26 @@ function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLi
     // totals share these keys. An unreadable split is left out instead of holding the line.
     const totals = record(line["totals"]),
       split = field<LineBreakdown>(() => ({
-        subtotal: exactMoney(totals["subtotal"], code),
-        discount: exactMoney(totals["discount"], code),
-        tax: exactMoney(totals["tax"], code),
+        subtotal: lineMoney(totals["subtotal"], code, credit),
+        discount: lineMoney(totals["discount"], code, credit),
+        tax: lineMoney(totals["tax"], code, credit),
       }));
+    const rawTerms = line["proration"] ?? item["proration"];
+    const terms = field(() =>
+      rawTerms === null || rawTerms === undefined ? undefined : prorationTerms(rawTerms, mode),
+    );
     return {
       providerLineRef,
       providerPriceRef,
       quantity,
-      amount: exactMoney(totals["total"], code),
+      amount: lineMoney(totals["total"], code, credit),
       ...(split.presence === "known" ? { breakdown: split.value } : {}),
       billingCycle: cycleField,
       trial: nonTrial(get(price, mode, "trial_period", "trialPeriod"), mode),
       proration: combinedProration,
+      ...(terms.presence === "known" && terms.value !== undefined
+        ? { prorationTerms: terms.value }
+        : {}),
       period: nullable(get(data, mode, "billing_period", "billingPeriod"), mode, false, (value) =>
         period(value, mode),
       ),

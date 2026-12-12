@@ -9,8 +9,10 @@ export const paddleIds = {
   subscription: "sub_01j00000000000000000000001",
   customer: "ctm_01j00000000000000000000001",
   price: "pri_01j00000000000000000000001",
+  targetPrice: "pri_01j00000000000000000000002",
   product: "pro_01j00000000000000000000001",
   line: "txnitm_01j00000000000000000000001",
+  creditLine: "txnitm_01j00000000000000000000002",
   adjustment: "adj_01j00000000000000000000001",
   reverseAdjustment: "adj_01j00000000000000000000002",
   allocation: "adjitm_01j00000000000000000000001",
@@ -165,6 +167,7 @@ export function subscriptionFixture(
     collectionMode?: string;
     trial?: boolean;
     monthly?: boolean;
+    priceRef?: string;
   }> = {},
 ): FixtureObject {
   return {
@@ -209,12 +212,99 @@ export function subscriptionFixture(
         previously_billed_at: fixtureTime,
         next_billed_at: fixturePeriod.ends_at,
         trial_dates: null,
-        price: priceFixture(options.monthly, options.trial, options.maximumQuantity),
+        price: {
+          ...priceFixture(options.monthly, options.trial, options.maximumQuantity),
+          id: options.priceRef ?? paddleIds.price,
+        },
         product: productFixture(),
       },
     ],
     custom_data: null,
     import_meta: null,
+  };
+}
+
+type FixtureSplit = Readonly<{ subtotal: string; tax: string }>;
+function lineTotals(split: FixtureSplit): FixtureObject {
+  const total = (BigInt(split.subtotal) + BigInt(split.tax)).toString();
+  return { subtotal: split.subtotal, discount: "0", tax: split.tax, total };
+}
+function sum(values: readonly unknown[]): string {
+  return values.reduce<bigint>((result, value) => result + BigInt(String(value)), 0n).toString();
+}
+
+/**
+ * A completed `subscription_update` charge for an immediate upgrade from `price` to
+ * `targetPrice`: the target item prorated over the rest of the period and, unless `credit` is
+ * null, the removed item as a negative-quantity credit line. Amounts are minor units with tax
+ * on top. Paddle may instead credit the old item through an adjustment; that shape is the
+ * `credit: null` case.
+ */
+export function planChangeTransactionFixture(
+  options: Readonly<{
+    id?: string;
+    rate?: string;
+    charge?: FixtureSplit;
+    credit?: FixtureSplit | null;
+    total?: string;
+    changedAt?: string;
+    endsAt?: string;
+    version?: string;
+    customerRef?: string | null;
+  }> = {},
+): FixtureObject {
+  const changedAt = options.changedAt ?? "2026-10-16T12:00:00.123456Z",
+    period = { starts_at: changedAt, ends_at: options.endsAt ?? fixturePeriod.ends_at },
+    proration = { rate: options.rate ?? "0.5", billing_period: period },
+    charge = lineTotals(options.charge ?? { subtotal: "1000", tax: "200" }),
+    credit =
+      options.credit === null
+        ? undefined
+        : lineTotals(options.credit ?? { subtotal: "-500", tax: "-100" }),
+    parts = credit === undefined ? [charge] : [charge, credit],
+    total = options.total ?? sum(parts.map((part) => part["total"]));
+  const base = transactionFixture({
+    origin: "subscription_update",
+    total,
+    ...(options.id === undefined ? {} : { id: options.id }),
+    ...(options.version === undefined ? {} : { version: options.version }),
+    ...(options.customerRef === undefined ? {} : { customerRef: options.customerRef }),
+  });
+  const target = {
+    ...priceFixture(),
+    id: paddleIds.targetPrice,
+    unit_price: { amount: "2000", currency_code: "USD" },
+  };
+  const line = (id: string, priceRef: string, quantity: number, totals: FixtureObject) => ({
+    id,
+    price_id: priceRef,
+    quantity,
+    proration,
+    tax_rate: "0.2",
+    unit_totals: totals,
+    totals,
+    product: productFixture(),
+  });
+  const details = base["details"] as FixtureObject;
+  return {
+    ...base,
+    billing_period: period,
+    items: [
+      { price: target, quantity: 1, proration },
+      ...(credit === undefined ? [] : [{ price: priceFixture(), quantity: -1, proration }]),
+    ],
+    details: {
+      ...details,
+      totals: {
+        ...(details["totals"] as FixtureObject),
+        subtotal: sum(parts.map((part) => part["subtotal"])),
+        tax: sum(parts.map((part) => part["tax"])),
+      },
+      line_items: [
+        line(paddleIds.line, paddleIds.targetPrice, 1, charge),
+        ...(credit === undefined ? [] : [line(paddleIds.creditLine, paddleIds.price, -1, credit)]),
+      ],
+    },
   };
 }
 

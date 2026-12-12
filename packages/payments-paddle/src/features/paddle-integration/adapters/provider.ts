@@ -15,6 +15,7 @@ import type {
   OfferSnapshot,
   PaymentScope,
   PaymentUpdateReady,
+  PlanChangeOutcome,
   SubscriptionObservation,
   TransactionObservation,
   VerifiedInput,
@@ -30,6 +31,8 @@ import {
   transactionObservation,
 } from "./observations.js";
 import { translatePaddleError } from "./errors.js";
+import { validatePaddleOffer } from "./offers.js";
+import { changePaddlePlan, type PaddlePlanChange } from "./plan-change.js";
 
 import {
   PADDLE_API_PROFILE,
@@ -97,25 +100,6 @@ function envelope(
   object(result["data"]);
   return { eventId, eventType, occurredAt, data: result["data"] };
 }
-function validateOffer(offer: OfferSnapshot, scope: PaymentScope): void {
-  if (
-    offer.applicationId !== scope.applicationId ||
-    offer.lines.length !== 1 ||
-    !["one_time", "monthly"].includes(offer.profile) ||
-    !/^[A-Z]{3}$/u.test(offer.currency)
-  ) {
-    throw new TypeError("Unsupported offer");
-  }
-  const line = offer.lines[0];
-  if (line === undefined || object(line)["quantity"] !== 1) {
-    throw new TypeError("Unsupported quantity");
-  }
-  providerId(line.providerPriceRef, "pri");
-  assertIdentifier(line.benefitSlotId);
-  assertIdentifier(offer.offerId);
-  assertIdentifier(offer.version);
-}
-
 export class PaddlePaymentProvider implements PaymentProvider {
   readonly scope: PaymentScope;
   readonly capabilities: CapabilityProfile;
@@ -149,6 +133,7 @@ export class PaddlePaymentProvider implements PaymentProvider {
       transactionRead: true,
       subscriptionRead: true,
       cancellation: ["now", "period_end"] as const,
+      planChange: ["prorated_now", "next_renewal"] as const,
       paymentUpdate: true,
       customerManagement: options.authorizeCustomerManagement !== undefined,
     });
@@ -164,7 +149,7 @@ export class PaddlePaymentProvider implements PaymentProvider {
     input: Readonly<{ intentId: string; attemptId: string; buyerId: string; offer: OfferSnapshot }>,
   ): Promise<ProviderResult<CheckoutReady>> {
     try {
-      validateOffer(input.offer, this.scope);
+      validatePaddleOffer(input.offer, this.scope);
       assertIdentifier(input.intentId);
       assertIdentifier(input.attemptId);
     } catch {
@@ -300,6 +285,10 @@ export class PaddlePaymentProvider implements PaymentProvider {
     } catch (error) {
       return translatePaddleError(error, true);
     }
+  }
+
+  changePlan(input: PaddlePlanChange): Promise<ProviderResult<PlanChangeOutcome>> {
+    return changePaddlePlan(this.#sdk, this.scope, input);
   }
 
   async openPaymentUpdate(

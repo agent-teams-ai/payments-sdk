@@ -19,7 +19,7 @@ import { normalizeObservation } from "./observations.js";
 import { translatePaddleError } from "./errors.js";
 
 export const PADDLE_API_PROFILE = "paddle-billing-api-1";
-export const PADDLE_DECODER_VERSION = "paddle-supported-profile/4";
+export const PADDLE_DECODER_VERSION = "paddle-supported-profile/5";
 export type PaddleEventScanQuery = Readonly<{
   from: string;
   to: string;
