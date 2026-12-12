@@ -237,10 +237,13 @@ export type OperationKind = "purchase" | "cancellation" | "payment_update" | "pl
 /** `prorated_now` charges the prorated difference at once and switches the plan now.
  * `next_renewal` switches the provider item without billing, so the next renewal bills it. */
 export type PlanChangeBilling = "prorated_now" | "next_renewal";
+/** `requestedAt` is when the command was admitted; a change still unsent 15 minutes later is
+ * refused instead of being sent late. */
 export type PlanChangeTerms = Readonly<{
   billing: PlanChangeBilling;
   sourceOffer: OfferSnapshot;
   targetOffer: OfferSnapshot;
+  requestedAt: string;
 }>;
 /** A plan change dispatched for a binding. `period` is the paid period it was requested in; its
  * end is where the target offer starts to renew. `confirmedVersion` is the first certified
@@ -328,7 +331,8 @@ export type SubscriptionBinding = {
   customerRef: string | null;
   planChanges?: BindingPlanChange[];
 };
-/** Immutable Published Language leaf. Its serialized v1 event shape is unchanged. */
+/** Immutable Published Language leaf. Schema v1 gains only the optional `planChanges`, the
+ * binding's plan-change history; every other field keeps its serialized shape. */
 export type SubscriptionBindingEvidence = Readonly<{
   bindingId: string;
   buyerId: string;

@@ -26,17 +26,9 @@ import {
 } from "./selection.js";
 import { repair } from "./repair.js";
 import { tracked, stop, drain } from "./lifecycle.js";
-export function createPaymentRuntime(
-  options: PaymentRuntimeOptions,
-  platform: RuntimePlatform,
-): Payments {
-  const { provider, store, catalog, producerNamespace } = options;
-  const scope = Object.freeze(structuredClone(options.scope));
-  assertScope(scope);
-  assertIdentifier(producerNamespace);
-  if (!sameScope(scope, provider.scope)) {
-    throw new TypeError("Provider scope mismatch");
-  }
+
+/** Capabilities are checked once at composition, including values a JavaScript Host passes. */
+function assertCapabilities(provider: PaymentRuntimeOptions["provider"]): void {
   const requiredCapabilities: readonly unknown[] = [
     provider.capabilities.checkout,
     provider.capabilities.transactionRead,
@@ -50,6 +42,29 @@ export function createPaymentRuntime(
   ) {
     throw new TypeError("Inconsistent subscription read capability");
   }
+  const planChange: unknown = provider.capabilities.planChange;
+  if (
+    planChange !== undefined &&
+    (!Array.isArray(planChange) ||
+      !planChange.every((billing) => billing === "prorated_now" || billing === "next_renewal") ||
+      (planChange.length > 0 && typeof provider.changePlan !== "function"))
+  ) {
+    throw new TypeError("Inconsistent plan change capability");
+  }
+}
+
+export function createPaymentRuntime(
+  options: PaymentRuntimeOptions,
+  platform: RuntimePlatform,
+): Payments {
+  const { provider, store, catalog, producerNamespace } = options;
+  const scope = Object.freeze(structuredClone(options.scope));
+  assertScope(scope);
+  assertIdentifier(producerNamespace);
+  if (!sameScope(scope, provider.scope)) {
+    throw new TypeError("Provider scope mismatch");
+  }
+  assertCapabilities(provider);
   const now = options.now ?? platform.now,
     newId = options.newId ?? platform.newId;
   const maxBytes = options.maxEvidenceBytes ?? 262_144,

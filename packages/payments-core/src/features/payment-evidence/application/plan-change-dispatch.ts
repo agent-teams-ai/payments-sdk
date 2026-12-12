@@ -35,20 +35,26 @@ function preparePlanChange(
   );
 }
 
-/** A refused precondition is a durable answer, not a deferred command: the job runner must never
- * dispatch it later, for example once a past-due subscription recovers. Nothing was sent. */
+type Refusal = Extract<OperationResult<never>, { kind: "rejected" | "unsupported" }>;
+
+/** A refused plan change is a durable answer, not a deferred command: the job runner must never
+ * dispatch it later, for example once a past-due subscription recovers or a failed authority
+ * read succeeds. Nothing was sent. */
 async function refusePrepared(
   ctx: PaymentRuntimeContext,
   input: OperationInput,
-  refusal: Extract<PlanChangeDispatch, { kind: "refused" }>,
+  refusal: Refusal,
 ): Promise<OperationResult<JsonValue>> {
   const operation = structuredClone(input.operation);
   operation.state = "rejected";
-  operation.result = {
-    kind: "rejected",
-    code: refusal.code,
-    ...(refusal.retryAt === undefined ? {} : { retryAt: refusal.retryAt }),
-  };
+  operation.result =
+    refusal.kind === "unsupported"
+      ? { kind: "unsupported", capability: refusal.capability }
+      : {
+          kind: "rejected",
+          code: refusal.code,
+          ...(refusal.retryAt === undefined ? {} : { retryAt: refusal.retryAt }),
+        };
   operation.revision += 1;
   const committed = await ctx.store.commitOperation(ctx.scope, operationCommit(input, operation));
   if (committed.kind === "committed") {
@@ -71,11 +77,20 @@ export async function subscriptionDispatch(
   }
   const authority = await subscriptionAuthority(ctx, input.operation);
   if (authority.kind !== "succeeded") {
-    return authority;
+    // A plan change answers once. Leaving it prepared after a refusal would let the job runner
+    // charge the buyer later, after the Host already showed that the change did not happen.
+    return input.operation.kind === "plan_change" &&
+      (authority.kind === "rejected" || authority.kind === "unsupported")
+      ? refusePrepared(ctx, input, authority)
+      : authority;
   }
   const planChange = preparePlanChange(authority.value, input.operation, ctx.now());
   if (planChange?.kind === "refused") {
-    return refusePrepared(ctx, input, planChange);
+    return refusePrepared(ctx, input, {
+      kind: "rejected",
+      code: planChange.code,
+      ...(planChange.retryAt === undefined ? {} : { retryAt: planChange.retryAt }),
+    });
   }
   return {
     marker: {

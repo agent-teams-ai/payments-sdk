@@ -8,10 +8,10 @@ The SDK keeps payment state separate from commercial access, credit accounting a
 
 - **Subscriptions:** one monthly recurring price, quantity **1**, with no trial.
 - **Top-ups:** separate one-time purchases, independent of the subscription.
-- **Operations:** checkout, verified webhook intake, provider reads and reconciliation, cancellation, payment-method updates and authorized customer management links.
+- **Operations:** checkout, verified webhook intake, provider reads and reconciliation, cancellation, single-item plan changes (immediate prorated upgrade or change at renewal), payment-method updates and authorized customer management links.
 - **Recovery:** durable inbox and evidence delivery, replay protection, and explicit unknown outcomes. After a durable dispatch marker, an uncertain external mutation is never retried automatically.
 
-Trials, mixed baskets/seats, plan-change/proration commands, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the supported command profile. Unsupported external changes remain observable and can hold fulfillment; they are not silently accepted. See [architecture and guarantees](docs/architecture.md).
+Trials, mixed baskets/seats, quantity or multi-item changes, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the supported command profile. Unsupported external changes remain observable and can hold fulfillment; they are not silently accepted. See [architecture and guarantees](docs/architecture.md).
 
 ## Universal SDK profile
 
@@ -28,7 +28,7 @@ Payments SDK follows the **E — embedded library** profile in the [organization
 
 For Paddle with durable storage, choose core + Paddle + PostgreSQL. The PostgreSQL root requires neither `pg` nor `pg-boss`: select the optional `/node-postgres` driver wrapper and `/pg-boss` transport explicitly, or supply the adapter-owned database and transactional transport contracts. The driver wrapper can borrow an existing host pool, including one used by Drizzle. Get Modular is optional for every other package; observation hooks do not replace durable financial delivery.
 
-All four packages currently declare **`0.6.0`** and emit ESM JavaScript and declarations. This version is **not published to npm** yet. Build this checkout, or use matching verified prerelease tarballs when available. The [release and installation guide](docs/releasing.md) covers checksums, package overrides and installation; the [0.6 migration guide](docs/migrations/0.6.md) covers the new evidence flags and Get Modular revisions, and the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts. Earlier changes remain in the [changelog](CHANGELOG.md).
+All four packages currently declare **`0.6.0`** and emit ESM JavaScript and declarations. This version is **not published to npm** yet. Build this checkout, or use matching verified prerelease tarballs when available. The [release and installation guide](docs/releasing.md) covers checksums, package overrides and installation; the unreleased [0.7 migration guide](docs/migrations/0.7.md) covers line tax splits and plan changes, the [0.6 migration guide](docs/migrations/0.6.md) covers the new evidence flags and Get Modular revisions, and the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts. Earlier changes remain in the [changelog](CHANGELOG.md).
 
 **Current qualification:** Linux Node **24.22.1 LTS** and **26.12.1** are the corrected runtime floors. The [0.4 source candidate](docs/qualification.md#sdk-04-source-candidate) has its own fresh qualification; [older hosted baselines](docs/qualification.md#reviewed-hosted-baselines) remain bound to their recorded sources. Each revision requires its own checks; deployment and Paddle-account gates remain separate. See [runtime admission status](docs/runtime-security-admission.md) and [qualification](docs/qualification.md) before production use.
 

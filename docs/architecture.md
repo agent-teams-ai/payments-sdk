@@ -20,13 +20,13 @@ flowchart TD
   GM --> Modular["Published Assembly, Resources and optional Observation"]
 ```
 
-| Owner                   | Authoritative data and decisions                                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Payment owner           | Intents, dispatch attempts, provider bindings, inbox, observations, immutable facts, evidence revisions and delivery obligations       |
-| Commercial access owner | Product subscriptions, entitlement policy, restrictions, validity and lifecycle decisions                                              |
-| Credit accounting owner | Included and purchased buckets, causal grants, holds, corrections, restoration, consumption and audit                                  |
-| Operational usage owner | Measured execution/usage; it cannot establish that a purchase settled                                                                  |
-| Host                    | Authentication and authorization, catalog policy, configuration, HTTP/UI, secrets, worker/pool ownership and deployment recovery fence |
+| Owner | Authoritative data and decisions |
+| --- | --- |
+| Payment owner | Intents, dispatch attempts, provider bindings, inbox, observations, immutable facts, evidence revisions and delivery obligations |
+| Commercial access owner | Product subscriptions, entitlement policy, restrictions, validity and lifecycle decisions |
+| Credit accounting owner | Included and purchased buckets, causal grants, holds, corrections, restoration, consumption and audit |
+| Operational usage owner | Measured execution/usage; it cannot establish that a purchase settled |
+| Host | Authentication and authorization, catalog policy, configuration, HTTP/UI, secrets, worker/pool ownership and deployment recovery fence |
 
 These remain independent owners even on one PostgreSQL server. No shared Unit of Work, cross-owner SQL, repository reuse or distributed payment-plus-credit transaction is exposed. Financial evidence crosses the boundary through the durable public delivery protocol. An access success cannot establish a credit effect, and a payment subscription projection cannot authorize product use.
 
@@ -34,11 +34,11 @@ The first provider/profile supports one monthly recurring price, quantity one, n
 
 ## Three local commit boundaries
 
-| Boundary                  | Commits atomically                                                                                                      | Does not establish                         |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| T1: authenticated ingress | Source receipt, digest/verification metadata, deduplication and adverse barrier/work obligation                         | Fulfillment or a consumer effect           |
-| T2: payment reduction     | Full bounded read-set validation, observations/bindings/facts, evidence revision, delivery targets and inbox completion | A transaction with an independent consumer |
-| T3: consumer acceptance   | Consumer receipt/revision fence, current contributions, decision, effect or persistent held obligation and owner outbox | Another consumer's success                 |
+| Boundary | Commits atomically | Does not establish |
+| --- | --- | --- |
+| T1: authenticated ingress | Source receipt, digest/verification metadata, deduplication and adverse barrier/work obligation | Fulfillment or a consumer effect |
+| T2: payment reduction | Full bounded read-set validation, observations/bindings/facts, evidence revision, delivery targets and inbox completion | A transaction with an independent consumer |
+| T3: consumer acceptance | Consumer receipt/revision fence, current contributions, decision, effect or persistent held obligation and owner outbox | Another consumer's success |
 
 HTTP 200 follows confirmed T1. Producer delivery ACK follows confirmed T3. Both can be replayed after a lost response. Each record owner must retain durable logged data and a crash-safe local commit profile. A lost COMMIT reply is uncertainty, not proof of rollback.
 
@@ -86,11 +86,11 @@ retry never authorizes an unknown external mutation. The
 the [adapter guide](../packages/payments-postgres/README.md) owns its operational
 configuration and recovery procedure.
 
-| Mechanism                       | Contract and owner                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `watch` / `load`                | Optional, replaceable read projections with Resources lifetime; no durable financial delivery                |
-| Payment evidence and deliveries | Core-owned immutable identity/digest, revisions, pending delivery and acknowledgement after consumer T3      |
-| Queue or broker                 | Infrastructure scheduling/transport; successful enqueue or broker acknowledgement does not prove consumer T3 |
+| Mechanism | Contract and owner |
+| --- | --- |
+| `watch` / `load` | Optional, replaceable read projections with Resources lifetime; no durable financial delivery |
+| Payment evidence and deliveries | Core-owned immutable identity/digest, revisions, pending delivery and acknowledgement after consumer T3 |
+| Queue or broker | Infrastructure scheduling/transport; successful enqueue or broker acknowledgement does not prove consumer T3 |
 
 An application can drive the public processing and delivery methods without
 using the PostgreSQL job runner. No generic EventBus, shared ORM transaction or

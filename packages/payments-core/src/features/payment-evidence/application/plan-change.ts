@@ -59,7 +59,7 @@ export async function changePlan(
   ctx: PaymentRuntimeContext,
   command: ChangePlan,
 ): Promise<OperationResult<PlanChangeOutcome>> {
-  const { store, scope, catalog, newId } = ctx;
+  const { store, scope, catalog, newId, now } = ctx;
   if (!ctx.accepting) {
     return unavailable;
   }
@@ -111,6 +111,7 @@ export async function changePlan(
       billing: command.billing,
       sourceOffer: structuredClone(source),
       targetOffer: structuredClone(target),
+      requestedAt: now(),
     },
     revision: 1,
     state: "prepared",

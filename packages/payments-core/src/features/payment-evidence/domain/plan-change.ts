@@ -1,4 +1,5 @@
 import type {
+  BindingPlanChange,
   ErrorCode,
   OfferSnapshot,
   PaymentOperation,
@@ -16,6 +17,13 @@ import { subscriptionStatuses } from "./vocabulary.js";
 
 /** Paddle refuses item changes when "the next billing period is within 30 minutes". */
 export const PLAN_CHANGE_RENEWAL_LOCK_SECONDS = 1800n;
+/** A plan change still unsent this long after the buyer asked is refused, never sent late. */
+const DISPATCH_WINDOW_SECONDS = 900n;
+/** Changes dispatched within one paid period. With compaction this bounds the history a binding
+ * stores and publishes in its subscription evidence. */
+const CHANGES_PER_PERIOD = 3;
+/** History length from which changes of periods that already ended are compacted. */
+const HISTORY_LIMIT = 12;
 
 export type PlanChangeDispatch =
   | Readonly<{ kind: "refused"; code: ErrorCode; retryAt?: string }>
@@ -27,6 +35,14 @@ export function offerPrices(offer: OfferSnapshot): string {
 
 function sameOffer(a: OfferSnapshot, b: OfferSnapshot): boolean {
   return canonicalJson(a) === canonicalJson(b);
+}
+
+/** Whether `to` is at most `limit` seconds after `from`. */
+function within(from: string, to: string, limit: bigint): boolean {
+  const start = exactTime(from),
+    end = exactTime(to),
+    seconds = BigInt(end.seconds) - BigInt(start.seconds);
+  return seconds < limit || (seconds === limit && end.fraction <= start.fraction);
 }
 
 /** The offer whose price the provider holds now: the target of the latest confirmed change. It
@@ -67,12 +83,12 @@ export function confirmPlanChange(
 ): void {
   const changes = binding.planChanges ?? [];
   const last = changes.at(-1);
-  if (last === undefined) {
+  // Only the stream the changes were made on can confirm them or move the paid offer.
+  if (last === undefined || last.providerSubscriptionRef !== observation.subscriptionRef) {
     return;
   }
   const confirms =
     last.confirmedVersion === undefined &&
-    last.providerSubscriptionRef === observation.subscriptionRef &&
     known(observation.items) &&
     canonicalJson(observation.items.value.map((item) => item.providerPriceRef).toSorted()) ===
       offerPrices(last.targetOffer) &&
@@ -88,20 +104,36 @@ export function confirmPlanChange(
   }
 }
 
+/** What a renewal transaction bills: its sorted price refs and its subscription stream. */
+type Billed = Readonly<{ prices: string; subscriptionRef: string | null }>;
+
 /** A renewal bills the target of the last confirmed change whose period ended by its start. An
- * older period keeps its own offer, so a late copy of an earlier renewal still completes. */
+ * older period keeps its own offer, so a late copy of an earlier renewal still completes. A
+ * renewal can also complete before the subscription update that confirms the latest change: one
+ * on the same stream billing exactly that change's target, from the end of its period, is billed
+ * by that change. */
 export function renewalOffer(
   binding: SubscriptionBinding,
   fallback: OfferSnapshot,
   startsAt: string,
+  billed?: Billed,
 ): OfferSnapshot {
-  let offer = fallback;
-  for (const change of binding.planChanges ?? []) {
+  const changes = binding.planChanges ?? [];
+  let offer = changes[0]?.sourceOffer ?? fallback;
+  for (const change of changes) {
     if (change.confirmedVersion !== undefined && compareTime(change.period.endsAt, startsAt) <= 0) {
       offer = change.targetOffer;
     }
   }
-  return offer;
+  const last = changes.at(-1);
+  return last !== undefined &&
+    last.confirmedVersion === undefined &&
+    compareTime(last.period.endsAt, startsAt) <= 0 &&
+    billed?.subscriptionRef === last.providerSubscriptionRef &&
+    billed.prices === offerPrices(last.targetOffer) &&
+    sameOffer(last.sourceOffer, offer)
+    ? last.targetOffer
+    : offer;
 }
 
 /** The offer a completed transaction bills. Only a renewal can follow an earlier plan change. */
@@ -116,22 +148,79 @@ export function billedOffer(
     renewal && typeof basis === "string" && basis.length > 0
       ? state.subscriptionBindings[basis]
       : undefined;
-  const line = known(observation.lines) ? observation.lines.value[0] : undefined;
+  const lines = known(observation.lines) ? observation.lines.value : [];
+  const line = lines[0];
   const period = line !== undefined && known(line.period) ? line.period.value : null;
-  return binding && period ? renewalOffer(binding, intent.offer, period.startsAt) : intent.offer;
-}
-
-function renewalLocked(now: string, endsAt: string): boolean {
-  const from = exactTime(now),
-    to = exactTime(endsAt),
-    seconds = BigInt(to.seconds) - BigInt(from.seconds);
-  return (
-    seconds < PLAN_CHANGE_RENEWAL_LOCK_SECONDS ||
-    (seconds === PLAN_CHANGE_RENEWAL_LOCK_SECONDS && to.fraction <= from.fraction)
-  );
+  const billed = {
+    prices: canonicalJson(lines.map((item) => item.providerPriceRef).toSorted()),
+    subscriptionRef: known(observation.subscriptionRef) ? observation.subscriptionRef.value : null,
+  };
+  return binding && period
+    ? renewalOffer(binding, intent.offer, period.startsAt, billed)
+    : intent.offer;
 }
 
 type Refusal = Extract<PlanChangeDispatch, { kind: "refused" }>;
+
+/** The history a new change is appended to. The fresh read just showed the held price, so an
+ * unconfirmed latest change never took effect and is dropped. A long history sheds the changes
+ * of periods that ended before this one, but only while the plan held, paid and renewed from
+ * this period on stays exactly the same. A late transaction of a shed period is held. */
+function retainedHistory(
+  binding: SubscriptionBinding,
+  period: Period,
+  now: string,
+): BindingPlanChange[] {
+  const changes = binding.planChanges ?? [];
+  const live = changes.at(-1)?.confirmedVersion === undefined ? changes.slice(0, -1) : [...changes];
+  let first = 0;
+  for (const change of live) {
+    if (
+      live.length - first < HISTORY_LIMIT ||
+      compareTime(change.period.endsAt, period.startsAt) > 0
+    ) {
+      break;
+    }
+    first += 1;
+  }
+  if (first === 0) {
+    return live;
+  }
+  const kept = live.slice(first),
+    before = { ...binding, planChanges: live },
+    after = { ...binding, planChanges: kept };
+  const unchanged = [period.startsAt, period.endsAt].every((at) =>
+    sameOffer(renewalOffer(before, binding.offer, at), renewalOffer(after, binding.offer, at)),
+  );
+  return unchanged &&
+    sameOffer(heldOffer(before), heldOffer(after)) &&
+    sameOffer(paidOffer(before, now), paidOffer(after, now))
+    ? kept
+    : live;
+}
+
+/** Facts the fresh authority must show before a plan change is considered at all. */
+function authorityRefusal(
+  binding: SubscriptionBinding | undefined,
+  aggregate: SubscriptionAggregate | undefined,
+  operation: PaymentOperation,
+  now: string,
+): Refusal | undefined {
+  const terms = operation.planChange;
+  if (
+    !binding ||
+    !terms ||
+    aggregate?.current === undefined ||
+    aggregate.current.subscriptionRef !== operation.providerSubscriptionRef ||
+    aggregate.flags.some((item) => item === "conflict" || item === "incomplete_history")
+  ) {
+    return { kind: "refused", code: "unclassified_external_state" };
+  }
+  // The job runner may pick a deferred command up long after the buyer asked for it.
+  return within(terms.requestedAt, now, DISPATCH_WINDOW_SECONDS)
+    ? undefined
+    : { kind: "refused", code: "unavailable" };
+}
 
 /** The single-item profile Paddle can change: active, nothing scheduled, automatic collection
  * and exactly the source price. Anything else is refused before the provider is called. */
@@ -173,17 +262,11 @@ export function planChangeDispatch(
   operation: PaymentOperation,
   now: string,
 ): PlanChangeDispatch {
-  const terms = operation.planChange,
+  const refusal = authorityRefusal(binding, aggregate, operation, now),
+    terms = operation.planChange,
     current = aggregate?.current;
-  if (
-    !binding ||
-    !terms ||
-    !aggregate ||
-    current === undefined ||
-    current.subscriptionRef !== operation.providerSubscriptionRef ||
-    aggregate.flags.some((item) => item === "conflict" || item === "incomplete_history")
-  ) {
-    return { kind: "refused", code: "unclassified_external_state" };
+  if (refusal || !binding || !terms || !current) {
+    return refusal ?? { kind: "refused", code: "unclassified_external_state" };
   }
   const held = heldOffer(binding);
   if (!sameOffer(held, terms.sourceOffer)) {
@@ -193,7 +276,7 @@ export function planChangeDispatch(
   if ("kind" in period) {
     return period;
   }
-  if (renewalLocked(now, period.endsAt)) {
+  if (within(now, period.endsAt, PLAN_CHANGE_RENEWAL_LOCK_SECONDS)) {
     return { kind: "refused", code: "conflict", retryAt: period.endsAt };
   }
   // A scheduled renewal change means the provider already holds a price the buyer has not paid
@@ -201,9 +284,16 @@ export function planChangeDispatch(
   if (terms.billing === "prorated_now" && !sameOffer(paidOffer(binding, now), held)) {
     return { kind: "refused", code: "conflict" };
   }
+  const history = retainedHistory(binding, period, now);
+  if (
+    history.filter((change) => compareTime(change.period.startsAt, period.startsAt) === 0).length >=
+    CHANGES_PER_PERIOD
+  ) {
+    return { kind: "refused", code: "rate_limited", retryAt: period.endsAt };
+  }
   const recorded = structuredClone(binding);
   recorded.planChanges = [
-    ...(recorded.planChanges ?? []),
+    ...structuredClone(history),
     {
       ...structuredClone(terms),
       operationId: operation.operationId,

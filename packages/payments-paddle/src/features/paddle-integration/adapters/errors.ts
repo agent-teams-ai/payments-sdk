@@ -55,6 +55,10 @@ const rejections: Readonly<Record<string, ErrorCode>> = {
   subscription_update_when_past_due: "conflict",
   subscription_payment_declined: "payment_declined",
   subscription_missing_payment_method_cannot_update: "payment_declined",
+  // "The payment couldn't be completed because the payment provider was temporarily
+  // unavailable ... the request can be retried shortly." Under prevent_change an uncompleted
+  // payment leaves the items unchanged. Should the provider still apply the change, the
+  // change recorded at dispatch confirms from the subscription update and its charge completes.
   subscription_payment_provider_unavailable: "unavailable",
   subscription_invalid_billing_mode_for_scheduled_change: "conflict",
   subscription_credit_creation_against_processing_transaction: "conflict",

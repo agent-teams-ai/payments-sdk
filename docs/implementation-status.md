@@ -16,6 +16,16 @@ separate provider/storage SPIs and curated public application reads. The
 reviews below are historical; current review and fresh qualification are bound
 to the reconstructed source, not inherited from the preserved distributions.
 
+## Post-plan additions
+
+The frozen plan lists plan change and proration as outside the v1 public commands. The
+owner later accepted mid-period plan changes for GetTok's Upgrade and Downgrade buttons:
+one monthly item, `prorated_now` for an upgrade and `next_renewal` for a downgrade,
+delivered in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) together
+with the line tax split of [PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41).
+The [0.7 migration guide](migrations/0.7.md) describes the contract. Quantity, multi-item
+and trial changes stay outside the supported profile.
+
 ## Plan traceability
 
 | Stage | Delivered implementation | Maintained evidence |

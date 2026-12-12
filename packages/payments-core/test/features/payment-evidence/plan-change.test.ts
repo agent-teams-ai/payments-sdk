@@ -167,11 +167,17 @@ function setup() {
   let counter = 0,
     reads = 0,
     clock = midPeriod;
-  const remote = { price: "price-basic", status: "active", version: "2026-01-01T00:00:00.000001Z" };
+  const remote = {
+    price: "price-basic",
+    status: "active",
+    version: "2026-01-01T00:00:00.000001Z",
+    period,
+  };
   const commands: ChangeCommand[] = [];
+  let readFault: ProviderResult<VerifiedInput> | undefined;
   const apply = (command: ChangeCommand): ProviderResult<PlanChangeOutcome> => {
     remote.price = command.targetOffer.lines[0]?.providerPriceRef ?? "";
-    remote.version = `2026-01-16T12:00:00.${String(commands.length).padStart(6, "0")}Z`;
+    remote.version = `${clock.replace(/Z$/u, "")}.${String(commands.length).padStart(6, "0")}Z`;
     return {
       kind: "succeeded",
       value: { billing: command.billing, providerPriceRef: remote.price },
@@ -185,7 +191,7 @@ function setup() {
     status: yes(remote.status),
     customerRef: yes("payer"),
     scheduledChange: yes(null),
-    currentPeriod: yes(period),
+    currentPeriod: yes(remote.period),
     collection: yes({ kind: "automatic" }),
     items: yes([
       {
@@ -214,10 +220,11 @@ function setup() {
     }),
     readTransaction: async () => ({ kind: "unsupported", capability: "test-read" }),
     readSubscription: async () => ({ kind: "succeeded", value: subscription("read") }),
-    readSubscriptionInput: async () => ({
-      kind: "succeeded",
-      value: acquired(subscription(`authority-${++reads}`)),
-    }),
+    readSubscriptionInput: async () =>
+      readFault ?? {
+        kind: "succeeded",
+        value: acquired(subscription(`authority-${++reads}`)),
+      },
     changePlan: (command) => {
       commands.push(command);
       return respond(command);
@@ -244,6 +251,9 @@ function setup() {
     subscription,
     setClock: (value: string) => {
       clock = value;
+    },
+    failReads: (fault?: ProviderResult<VerifiedInput>) => {
+      readFault = fault;
     },
     respond: (handler: (command: ChangeCommand) => Promise<ProviderResult<PlanChangeOutcome>>) => {
       respond = handler;
@@ -546,6 +556,132 @@ void test("refused preconditions never reach the provider and stay refused", asy
   context.setClock("2026-01-31T23:29:59Z");
   assert.equal((await context.change("just-in-time", "pro", "prorated_now")).kind, "succeeded");
   assert.equal(context.commands.length, 1);
+});
+
+void test("an answered plan change is never charged later by the job runner", async () => {
+  const context = await subscribed("basic");
+  // The fresh authority read fails, so the Host tells the buyer the change did not happen.
+  context.failReads({ kind: "outcome_unknown" });
+  assert.deepEqual(await context.change("read-failed", "pro", "prorated_now"), {
+    kind: "rejected",
+    code: "unavailable",
+  });
+  context.failReads();
+  assert.equal((await context.store.findRequest(scope, "buyer", "read-failed"))?.state, "rejected");
+  assert.equal((await context.payments.repair(10)).prepared, 0);
+  assert.equal(context.commands.length, 0);
+
+  // A command a lost race leaves prepared is sent only within its dispatch window.
+  const loseDispatchRace = () => {
+    const begin = context.store.beginExternalDispatch.bind(context.store);
+    context.store.beginExternalDispatch = async () => {
+      context.store.beginExternalDispatch = begin;
+      return { kind: "conflict" };
+    };
+  };
+  loseDispatchRace();
+  const late = await context.change("late", "pro", "prorated_now");
+  assert.ok(late.kind === "pending");
+  context.setClock("2026-01-16T12:15:01Z");
+  assert.equal((await context.payments.repair(10)).prepared, 1);
+  assert.equal(context.commands.length, 0);
+  assert.deepEqual(await context.payments.executeOperation(late.operationId), {
+    kind: "rejected",
+    code: "unavailable",
+  });
+  loseDispatchRace();
+  assert.equal((await context.change("prompt", "pro", "prorated_now")).kind, "pending");
+  context.setClock("2026-01-16T12:29:00Z");
+  await context.payments.repair(10);
+  assert.equal(context.commands.length, 1);
+});
+
+void test("a renewal billing a pending change completes before the subscription update confirms it", async () => {
+  const context = await subscribed("basic");
+  assert.equal((await context.change("later", "pro", "next_renewal")).kind, "succeeded");
+  // The renewal webhook overtakes the subscription update that shows the new price.
+  await observe(
+    context,
+    transaction("renewal-feb", "renewal-feb", [line("line-feb", "pro", nextPeriod)], {
+      version: "2026-02-01T00:00:01Z",
+    }),
+  );
+  const february = await context.purchased("renewal-feb");
+  assert.equal(february?.completion?.offer.offerId, "pro");
+  assert.deepEqual(february.flags, []);
+  // The same change cannot bill a period that started before it was requested.
+  await observe(
+    context,
+    transaction("renewal-jan", "renewal-jan", [line("line-jan", "pro", period)], {
+      version: "2026-01-01T00:00:01Z",
+    }),
+  );
+  const january = await context.purchased("renewal-jan");
+  assert.ok(january);
+  assert.equal(january.completion, undefined);
+  assert.ok(january.flags.includes("catalog_mismatch"));
+
+  context.remote.period = nextPeriod;
+  context.remote.version = "2026-02-01T00:00:02Z";
+  await observe(context, context.subscription("february"));
+  const binding = await context.binding();
+  assert.equal(binding?.planChanges?.[0]?.confirmedVersion, "2026-02-01T00:00:02Z");
+  assert.equal(binding.offer.offerId, "pro");
+});
+
+void test("plan changes are limited per period and old history compacts without moving the plan", async () => {
+  const context = await subscribed("basic");
+  const months = ["01", "02", "03", "04", "05", "06"].map((month) => `2026-${month}-01T00:00:00Z`);
+  let plan: Plan = "basic",
+    sequence = 0;
+  const toggle = (): Plan => (plan === "basic" ? "pro" : "basic");
+  const changeNow = async () => {
+    plan = toggle();
+    sequence += 1;
+    assert.equal(
+      (await context.change(`change-${sequence}`, plan, "next_renewal")).kind,
+      "succeeded",
+    );
+    await observe(context, context.subscription(`confirm-${sequence}`));
+  };
+  for (let index = 0; index < 4; index += 1) {
+    const current = { startsAt: months[index] ?? "", endsAt: months[index + 1] ?? "" };
+    context.remote.period = current;
+    context.setClock(current.startsAt.replace("-01T", "-10T"));
+    context.remote.version = current.startsAt.replace("-01T", "-10T");
+    for (let turn = 0; turn < 3; turn += 1) {
+      await changeNow();
+    }
+    if (index === 0) {
+      assert.deepEqual(await context.change("fourth", toggle(), "next_renewal"), {
+        kind: "rejected",
+        code: "rate_limited",
+        retryAt: current.endsAt,
+      });
+    }
+  }
+  const full = await context.binding();
+  assert.equal(full?.planChanges?.length, 12);
+  assert.equal(full.offer.offerId, "pro", "March's last change renews in April");
+
+  const may = { startsAt: months[4] ?? "", endsAt: months[5] ?? "" };
+  context.remote.period = may;
+  context.setClock("2026-05-10T00:00:00Z");
+  context.remote.version = "2026-05-10T00:00:00Z";
+  await changeNow();
+  const compacted = await context.binding();
+  assert.equal(compacted?.planChanges?.length, 12);
+  assert.equal(compacted.planChanges[0]?.operationId, full.planChanges[1]?.operationId);
+  assert.equal(compacted.offer.offerId, "basic", "April's last change renews in May");
+  assert.equal(compacted.planChanges.at(-1)?.targetOffer.offerId, plan);
+  // The renewal of the current period still completes at the plan it billed.
+  await observe(
+    context,
+    transaction("renewal-may", "renewal-may", [line("line-may", "basic", may)], {
+      version: "2026-05-01T00:00:01Z",
+    }),
+  );
+  assert.equal((await context.purchased("renewal-may"))?.completion?.offer.offerId, "basic");
 });
 
 void test("a plan-change charge is held unless its owner, lines, rate, period and amounts reconcile", async () => {
