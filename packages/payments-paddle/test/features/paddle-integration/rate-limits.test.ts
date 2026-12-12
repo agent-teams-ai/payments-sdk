@@ -87,9 +87,7 @@ void test("official SDK rate hints are absolute and never turn unknown mutations
     });
     await t.test("inherited object keys are never documented rejections", async () => {
       for (const code of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
-        api
-          .intercept({ path: /^\/transactions\??$/u, method: "POST" })
-          .reply(400, error(code));
+        api.intercept({ path: /^\/transactions\??$/u, method: "POST" }).reply(400, error(code));
         const result = await create();
         assert.equal(result.kind, "outcome_unknown", code);
       }
