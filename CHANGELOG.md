@@ -22,6 +22,9 @@
   `createNowPaymentsSandboxProvider` with a fixed sandbox origin and an owned HTTPS
   `/webhooks/nowpayments` callback; production scope is refused. A later clean read never
   erases an earlier failed, expired, partial, refunded or wrong-asset observation.
+- Export `rawSha256` from `@agent-teams/payments-core` for hashing raw provider bytes, next
+  to the canonical JSON `digest`. Paddle and NOWPayments use it instead of private copies;
+  the algorithm, encoding and existing digests are unchanged.
 - Add the `unfunded_terminal` transaction flag and the optional
   `VerifiedInput.adverseUnfunded`. An adapter marks an adverse terminal fact that
   collected nothing; the flag is published only while every retained adverse fact is
