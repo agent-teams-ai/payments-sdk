@@ -13,12 +13,39 @@
 - Completions and replays without a split stay valid. A transaction whose completion was
   already retained keeps that completion, so its later evidence revisions still carry no
   split, and a later read that reports one is not a conflict.
+- Add `changePlan` to move a monthly binding to another monthly catalog price mid-period.
+  `prorated_now` bills the prorated difference at once and is meant for upgrades;
+  `next_renewal` switches without billing, so the next renewal bills the new price, and is
+  meant for downgrades. The request key is the idempotency key. Core re-reads the
+  subscription right before dispatch and refuses, without calling the provider, a
+  subscription that is not active, has a scheduled change, renews within 30 minutes or
+  still bills a different price; an immediate change is also refused while a renewal-time
+  change is pending. A refusal is stored, so the job runner never sends it later.
+- A completed `subscription_update` transaction becomes a `plan_change` completion when it
+  matches a change this SDK dispatched for the same subscription: one charge line for the
+  target price, at most one credit line for the old price with the same rate and period
+  end, consistent signed splits and a total equal to their sum. Anything else, including a
+  change made in the Paddle dashboard, is held. The fact names the target offer, the
+  charge line with its tax split and `planChange` with the source offer, the rate and the
+  optional credit. A renewal bills the plan of the last confirmed change whose period
+  ended by its start, so a late copy of an earlier renewal keeps its own plan.
+- Paddle: `changePlan` sends one target item with `prorated_immediately` and
+  `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
+  Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.
+- `ErrorCode` gains `payment_declined`; `OperationKind` and `CommercialClassification`
+  gain `plan_change`; `CapabilityProfile` gains optional `planChange`; `PaymentProvider`
+  gains optional `changePlan`; operations, bindings, read models and completion facts gain
+  optional plan-change fields. `ChangePlan`, `PlanChangeOutcome`, `PlanChangeBilling`,
+  `PlanChangeTerms`, `BindingPlanChange`, `PlanChangeCompletion` and `ProrationTerms` are
+  exported.
 - Breaking for Get Modular bindings, so the next release is a minor one: `Configuration`
   advances to revision 4, `Read` and `Processing` to revision 5 and `Delivery` to
-  revision 3, because their ports carry `ProviderLine` or `CompletionFact`. Rebuild
-  bindings against the new revisions; a Host that hands in its own `PaymentProvider` or
-  `PaymentStore` recompiles it. `Checkout`, `Management` and the observation contracts are
-  unchanged.
+  revision 3, because their ports carry `ProviderLine` or `CompletionFact`. `Checkout`
+  and `Management` advance to revision 3 because their results carry `ErrorCode`, and
+  `Management` gains `changePlan`. The observation `reader`, `view`, `renderer` and
+  `display` contracts advance to revision 3 for the new classification. Rebuild bindings
+  against the new revisions; a Host that hands in its own `PaymentProvider` or
+  `PaymentStore` recompiles it. See the [0.7 migration guide](docs/migrations/0.7.md).
 
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
