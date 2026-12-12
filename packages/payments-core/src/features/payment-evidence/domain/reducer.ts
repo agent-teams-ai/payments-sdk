@@ -17,6 +17,7 @@ import {
 } from "./event-identity.js";
 import {
   flag,
+  releaseUnfundedHold,
   retainAdverseFunding,
   transactionAggregate,
   transactionFlags,
@@ -415,6 +416,10 @@ export function processInput(
     }
   } catch (error) {
     return quarantineReductionFailure(state, record, inputId, error);
+  }
+  const observation = record.input.observation;
+  if (observation.kind === "transaction" && record.input.adverseUnfunded !== true) {
+    releaseUnfundedHold(state, observation.transactionRef);
   }
   const adverse = adverseTransactionRefs(state, record.input);
   if (adverse.length > 0 && record.input.observation.kind === "unsupported") {

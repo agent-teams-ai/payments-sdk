@@ -54,6 +54,19 @@ export function retainAdverseFunding(
   }
 }
 
+/** releaseUnfundedHold drops `unfunded_terminal` for good once a provider read of the transaction
+ * is processed after the unfunded fact. A late deposit can first appear as an ordinary in-flight
+ * read that is not adverse. The flag only permits releasing an order, so an ambiguous later read
+ * must remove it rather than leave a released order while funds are still arriving. */
+export function releaseUnfundedHold(state: PaymentState, ref: string): void {
+  const aggregate = state.transactions[ref];
+  if (aggregate?.flags.includes("unfunded_terminal") === true) {
+    removeFlag(aggregate, "unfunded_terminal");
+    aggregate.revision += 1;
+    aggregate.publicationRequired = true;
+  }
+}
+
 /** transactionFlags lists the flags a transaction publishes. A completion or adjustment proves
  * collected funds, so `unfunded_terminal` is never published next to one. */
 export function transactionFlags(aggregate: TransactionAggregate): EvidenceFlag[] {

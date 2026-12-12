@@ -1105,6 +1105,45 @@ void test("opt-in sandbox simulation never relaxes partial or short amounts", as
   }
 });
 
+// The simulation only replaces the missing crypto amount. Every other binding of the fixed quote
+// still has to hold, and a zero-paid payment that is not `finished` never completes.
+void test("opt-in sandbox simulation keeps every quote binding and the finished status", async () => {
+  const zeroFinished = (order: string) => sandboxObserved(order, "finished", "0");
+  for (const read of [
+    (order: string) => zeroFinished(order).replace('"usdttrc20"', '"usdterc20"'),
+    (order: string) => zeroFinished(order).replace('"price_currency":"usd"', '"price_currency":"eur"'),
+    (order: string) => zeroFinished(order).replace('"price_amount":10.5', '"price_amount":10.49'),
+    (order: string) => zeroFinished(order).replace('"type":', '"network":"eth","type":'),
+    (order: string) => zeroFinished(order).replace('"actually_paid":0', '"actually_paid":0,"actually_paid_at_fiat":10.5'),
+    (order: string) => sandboxObserved(order, "expired", "0"),
+    (order: string) => sandboxObserved(order, "failed", "0"),
+    (order: string) => sandboxObserved(order, "confirmed", "0"),
+  ]) {
+    const { purchase } = await sandboxRun(true, read);
+    assert.equal(purchase.transactions[0]?.completion, undefined, read("order"));
+  }
+  const { purchase, verified } = await sandboxRun(true, (order) =>
+    sandboxObserved(order, "finished", "0.000"),
+  );
+  assert.equal(verified.source.apiProfile, "nowpayments-direct-sandbox-simulated-v1");
+  assert.equal(purchase.transactions[0]?.completion?.total.minorUnits, "1050");
+});
+
+void test("the simulation option never reaches production scope", () => {
+  assert.throws(
+    () =>
+      createNowPaymentsSandboxProvider({
+        scope: { ...paymentScope, environment: "production" },
+        apiKey: "merchant-sandbox-api-key",
+        ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+        simulatedSandboxCollection: true,
+        transport: unexpected,
+        webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+      }),
+    /sandbox/u,
+  );
+});
+
 void test("receipt identity includes the collection policy, so a changed policy never deduplicates", () => {
   const body = Buffer.from(sandboxIpn("intent-policy", "finished", 0));
   const signature = signedRecursive(body.toString());
@@ -1392,5 +1431,60 @@ void test("an expired payment that received nothing is marked unfunded until fun
     assert.equal(verified.kind, "succeeded");
     assert.notEqual(verified.value.adverseTransactionRef, undefined, JSON.stringify(changes));
     assert.equal(verified.value.adverseUnfunded, undefined, JSON.stringify(changes));
+  }
+});
+
+// A late deposit after an unpaid expiry can first show up as an ordinary in-flight read. The
+// unfunded flag lets a consumer release the order, so that read must withdraw it.
+void test("an in-flight read after an unpaid expiry withdraws the unfunded flag", async () => {
+  const { payments, provider, reads, set } = syntheticDirect();
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "late-deposit",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const expired = set({
+      payment_status: "expired",
+      updated_at: "2026-12-06T10:01:00Z",
+      actually_paid: "0",
+    });
+    const verified = provider.verifyWebhook(Buffer.from(expired), signed(expired));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    assert.equal(await payments.processInbox(verified.value.inputId), "quarantined");
+    let transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+      ?.transactions[0];
+    assert.ok(transaction?.flags.includes("unfunded_terminal"));
+
+    set({ payment_status: "confirming", updated_at: "2026-12-06T10:05:00Z", actually_paid: "4" });
+    assert.equal(
+      (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+      "succeeded",
+    );
+    assert.equal(reads(), 1);
+    transaction = (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0];
+    assert.ok(transaction);
+    assert.ok(!transaction.flags.includes("unfunded_terminal"));
+    assert.ok(transaction.flags.includes("pending_adverse"));
+    assert.equal(transaction.completion, undefined);
+
+    // The withdrawal is final: the same unpaid expiry seen again does not restore the flag.
+    const again = set({
+      payment_status: "expired",
+      updated_at: "2026-12-06T10:06:00Z",
+      actually_paid: "0",
+    });
+    const replayed = provider.verifyWebhook(Buffer.from(again), signed(again));
+    assert.equal(replayed.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(replayed.value)).kind, "succeeded");
+    await payments.processInbox(replayed.value.inputId);
+    transaction = (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0];
+    assert.ok(transaction);
+    assert.ok(!transaction.flags.includes("unfunded_terminal"));
+  } finally {
+    payments.stop();
+    await payments.drain();
   }
 });
