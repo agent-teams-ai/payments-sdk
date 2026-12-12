@@ -77,7 +77,7 @@ bound, Paddle event history is retained for a limited period, and entity refresh
 cannot reconstruct missing historical refunds. Keep local financial history and recorded
 coverage limitations independently of queue cleanup.
 
-SDK 3.10.0 publicly forwards the additional `from`/`to` query parameters although its
+SDK 3.13.0 publicly forwards the additional `from`/`to` query parameters although its
 published type omits them. Tests prove the exact SDK request serialization using synthetic
 fixtures; they do not establish live API acceptance. If those filters are rejected, the
 scan stays a visible gap. A host must qualify its API profile before enabling this path in

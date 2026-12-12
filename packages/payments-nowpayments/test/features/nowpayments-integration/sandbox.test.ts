@@ -8,6 +8,7 @@ import {
   captureSandboxPayment,
   createSandboxCase,
   createNowPaymentsProvider,
+  createNowPaymentsSandboxProvider,
   readSandboxInvoicePayments,
   readSandboxPayment,
   verifySandboxIpn,
@@ -75,7 +76,7 @@ void test("invalid environment and path inputs fail before transport", async () 
   );
   await assert.rejects(
     captureSandboxPayment({ ...input, merchantScope: "customer@example.com" }, unexpected),
-    /synthetic/u,
+    /canonical merchant scope/u,
   );
   await assert.rejects(
     captureSandboxPayment({ ...input, apiKey: "" }, unexpected),
@@ -718,4 +719,418 @@ void test("contradictory and terminal signed evidence remains held after a newer
       await payments.drain();
     }
   }
+});
+
+void test("authenticated API adverse reads stay held after a newer clean read", async () => {
+  for (const changes of [
+    { payment_status: "failed" },
+    { payment_status: "expired" },
+    { payment_status: "partially_paid" },
+    { payment_status: "refunded" },
+    { network: "eth" },
+    { actually_paid_at_fiat: "10.49" },
+  ]) {
+    const { payments, set } = syntheticDirect();
+    try {
+      const checkout = await payments.startPurchase({
+        buyerId: "buyer",
+        offerId: "fixed",
+        requestKey: "api-adverse",
+      });
+      assert.equal(checkout.kind, "succeeded");
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:01:00Z",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        ...changes,
+      });
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
+      let transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.ok(transaction);
+      assert.ok(transaction.pendingAdverse.length > 0);
+      assert.ok(transaction.flags.includes("pending_adverse"));
+
+      set({
+        payment_status: "finished",
+        updated_at: "2026-12-06T10:02:00Z",
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        actually_paid: "10.50",
+        actually_paid_at_fiat: "10.50",
+        network: "trx",
+      });
+      assert.equal(
+        (await payments.refreshPurchase("buyer", checkout.value.intentId)).kind,
+        "succeeded",
+      );
+      transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+        ?.transactions[0];
+      assert.ok(transaction);
+      assert.ok(transaction.pendingAdverse.length > 0);
+      assert.ok(transaction.flags.includes("pending_adverse"));
+    } finally {
+      payments.stop();
+      await payments.drain();
+    }
+  }
+});
+
+void test("sandbox provider uses documented direct payment and authenticated read", async () => {
+  let posts = 0;
+  let reads = 0;
+  let orderId = "";
+  let latest: Record<string, unknown> = {};
+  const callbackUrl = "https://payments.example.test/webhooks/nowpayments";
+  const transport: typeof fetch = async (url, options) => {
+    assert.ok(options);
+    const requestUrl = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    const parsed = new URL(requestUrl);
+    assert.equal(parsed.origin, "https://api-sandbox.nowpayments.io");
+    assert.equal(new Headers(options.headers).get("x-api-key"), "merchant-sandbox-api-key");
+    if (options.method === "POST") {
+      posts += 1;
+      assert.equal(parsed.pathname, "/v1/payment");
+      assert.equal(options.redirect, "error");
+      assert.ok(typeof options.body === "string");
+      const body = JSON.parse(options.body) as Record<string, unknown>;
+      assert.equal(body["price_amount"], "10.50");
+      assert.equal(body["price_currency"], "usd");
+      assert.equal(body["pay_currency"], "usdttrc20");
+      assert.equal(body["ipn_callback_url"], callbackUrl);
+      assert.equal(body["is_fixed_rate"], true);
+      assert.equal(body["is_fee_paid_by_user"], true);
+      assert.equal("case" in body, false);
+      assert.equal(typeof body["order_id"], "string");
+      orderId = String(body["order_id"]);
+      latest = {
+        payment_id: "p-1050",
+        order_id: orderId,
+        price_currency: "usd",
+        price_amount: "10.50",
+        pay_currency: "usdttrc20",
+        pay_amount: "10.50",
+        pay_address: "sandboxDepositAddress",
+        payment_status: "waiting",
+        updated_at: "2026-12-08T10:00:00Z",
+        network: "trx",
+      };
+      return new Response(JSON.stringify(latest), { status: 201 });
+    }
+    reads += 1;
+    assert.equal(parsed.pathname, "/v1/payment/p-1050");
+    assert.equal(options.method, "GET");
+    latest = {
+      ...latest,
+      payment_status: "finished",
+      updated_at: "2026-12-08T10:01:00Z",
+      actually_paid: "10.50",
+      actually_paid_at_fiat: "10.50",
+    };
+    return new Response(JSON.stringify(latest), { status: 200 });
+  };
+  const provider = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: callbackUrl,
+    feePaidByUser: true,
+    transport,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  });
+  const payments = createPayments({
+    scope: paymentScope,
+    producerNamespace: "sandbox-provider",
+    provider,
+    store: new MemoryPaymentStore(),
+    catalog: { resolveOffer: async () => fixedOffer },
+  });
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "sandbox-one-time",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    assert.deepEqual(checkout.value.checkout.transfer, {
+      address: "sandboxDepositAddress",
+      asset: "usdttrc20",
+      amount: "10.5",
+    });
+    const callback = {
+      ...latest,
+      payment_status: "finished",
+      updated_at: "2026-12-08T10:01:00Z",
+      actually_paid: "10.50",
+      actually_paid_at_fiat: "10.50",
+    };
+    const body = JSON.stringify(callback);
+    const verified = provider.verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    assert.equal(await payments.processInbox(verified.value.inputId), "processed");
+    await payments.repair();
+    const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.ok(purchase);
+    assert.equal(purchase.transactions.length, 1);
+    const transaction = purchase.transactions[0];
+    assert.ok(transaction);
+    assert.equal(transaction.completion?.classification, "one_time");
+    assert.equal(transaction.completion.total.minorUnits, "1050");
+    assert.equal(transaction.completion.source.kind, "authenticated_api");
+    assert.equal(transaction.pendingAdverse.length, 0);
+    assert.equal(posts, 1);
+    assert.equal(reads, 1);
+    assert.equal(orderId, checkout.value.intentId);
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});
+
+void test("sandbox lost POST response never triggers a retry", async () => {
+  let posts = 0;
+  const transport: typeof fetch = async (_url, options) => {
+    assert.ok(options);
+    if (options.method === "POST") {
+      posts += 1;
+      throw new Error("Sandbox response lost after dispatch");
+    }
+    throw new Error("A payment id was never returned");
+  };
+  const provider = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: true,
+    transport,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  });
+  const payments = createPayments({
+    scope: paymentScope,
+    producerNamespace: "sandbox-unknown",
+    provider,
+    store: new MemoryPaymentStore(),
+    catalog: { resolveOffer: async () => fixedOffer },
+  });
+  try {
+    const command = { buyerId: "buyer", offerId: "fixed", requestKey: "lost-sandbox-response" };
+    const first = await payments.startPurchase(command);
+    const second = await payments.startPurchase(command);
+    assert.equal(first.kind, "outcome_unknown");
+    assert.deepEqual(second, first);
+    assert.equal(posts, 1);
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+});
+
+void test("sandbox factory rejects production scope and unsafe callback URLs", async () => {
+  const base = {
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: true,
+    transport: unexpected,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  };
+  assert.throws(
+    () =>
+      createNowPaymentsSandboxProvider({
+        ...base,
+        scope: { ...paymentScope, environment: "production" },
+      }),
+    /sandbox/u,
+  );
+  for (const ipnCallbackUrl of [
+    "http://payments.example.test/webhooks/nowpayments",
+    "https://payments.example.test/other",
+    "https://user:pass@payments.example.test/webhooks/nowpayments",
+    "https://payments.example.test/webhooks/nowpayments?redirect=https://evil.test",
+  ]) {
+    assert.throws(
+      () => createNowPaymentsSandboxProvider({ ...base, ipnCallbackUrl }),
+      /HTTPS webhook endpoint/u,
+    );
+  }
+});
+
+// Shapes observed from the real NOWPayments sandbox on 2026-12-11: a simulated `finished`
+// payment reports `actually_paid` 0, the authenticated GET has no `actually_paid_at_fiat`
+// and no `network`, and the signed IPN carries a nested fee object and a numeric `updated_at`.
+function sandboxObserved(orderId: string, status: string, actuallyPaid: string): string {
+  return `{"payment_id":6180314270,"invoice_id":null,"payment_status":"${status}","pay_address":"sandboxDepositAddress","payin_extra_id":null,"price_amount":10.5,"price_currency":"usd","pay_amount":13.031147,"actually_paid":${actuallyPaid},"pay_currency":"usdttrc20","order_id":"${orderId}","order_description":null,"purchase_id":4899032840,"created_at":"2026-12-11T19:25:09.440Z","updated_at":"2026-12-11T19:26:21.931Z","outcome_amount":0.00042849,"outcome_currency":"btc","payout_hash":null,"payin_hash":null,"type":"crypto2crypto"}`;
+}
+
+function sandboxIpn(orderId: string, status: string, actuallyPaid: number): string {
+  return JSON.stringify({
+    actually_paid: actuallyPaid,
+    actually_paid_at_fiat: 0,
+    fee: { currency: "btc", depositFee: 0, serviceFee: 0, withdrawalFee: 0 },
+    invoice_id: null,
+    order_description: null,
+    order_id: orderId,
+    outcome_amount: 0.00042849,
+    outcome_currency: "btc",
+    parent_payment_id: null,
+    pay_address: "sandboxDepositAddress",
+    pay_amount: 13.031147,
+    pay_currency: "usdttrc20",
+    payin_extra_id: null,
+    payment_id: 6180314270,
+    payment_status: status,
+    price_amount: 10.5,
+    price_currency: "usd",
+    purchase_id: "4899032840",
+    updated_at: 1797017181927,
+  });
+}
+
+function sortKeys(value: unknown): unknown {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.keys(value)
+          .toSorted()
+          .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
+      )
+    : value;
+}
+
+function signedRecursive(body: string): string {
+  return createHmac("sha512", ipnSecret)
+    .update(JSON.stringify(sortKeys(JSON.parse(body))))
+    .digest("hex");
+}
+
+async function sandboxRun(
+  simulatedSandboxCollection: boolean | undefined,
+  read: (order: string) => string,
+) {
+  let orderId = "";
+  const transport: typeof fetch = async (_url, options) => {
+    assert.ok(options);
+    if (options.method === "POST") {
+      assert.ok(typeof options.body === "string");
+      orderId = String((JSON.parse(options.body) as Record<string, unknown>)["order_id"]);
+      return new Response(sandboxObserved(orderId, "waiting", "0"), { status: 201 });
+    }
+    return new Response(read(orderId), { status: 200 });
+  };
+  const provider = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: false,
+    ...(simulatedSandboxCollection === undefined ? {} : { simulatedSandboxCollection }),
+    transport,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  });
+  const payments = createPayments({
+    scope: paymentScope,
+    producerNamespace: "sandbox-simulated",
+    provider,
+    store: new MemoryPaymentStore(),
+    catalog: { resolveOffer: async () => fixedOffer },
+  });
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "sandbox-simulated-collection",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const body = sandboxIpn(orderId, "finished", 0);
+    const verified = provider.verifyWebhook(Buffer.from(body), signedRecursive(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    const inbox = await payments.processInbox(verified.value.inputId);
+    await payments.repair();
+    const purchase = await payments.readPurchase("buyer", checkout.value.intentId);
+    assert.ok(purchase);
+    return { purchase, verified: verified.value, inbox };
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+}
+
+void test("observed sandbox zero collection is held unless the sandbox factory opts in", async () => {
+  for (const option of [undefined, false]) {
+    const { purchase, verified, inbox } = await sandboxRun(option, (order) =>
+      sandboxObserved(order, "finished", "0"),
+    );
+    assert.equal(inbox, "quarantined");
+    assert.equal(verified.adverseTransactionRef, "6180314270");
+    assert.equal(purchase.transactions[0]?.completion, undefined);
+  }
+});
+
+void test("opt-in sandbox simulation completes the exact fixed quote from the authenticated read", async () => {
+  const { purchase, verified, inbox } = await sandboxRun(true, (order) =>
+    sandboxObserved(order, "finished", "0"),
+  );
+  assert.equal(inbox, "processed");
+  assert.equal(verified.adverseTransactionRef, undefined);
+  assert.equal(verified.source.apiProfile, "nowpayments-direct-sandbox-simulated-v1");
+  const transaction = purchase.transactions[0];
+  assert.ok(transaction?.completion);
+  assert.equal(transaction.completion.classification, "one_time");
+  assert.equal(transaction.completion.total.minorUnits, "1050");
+  assert.equal(transaction.completion.source.kind, "authenticated_api");
+  assert.equal(transaction.pendingAdverse.length, 0);
+});
+
+void test("opt-in sandbox simulation never relaxes partial or mismatched amounts", async () => {
+  for (const read of [
+    (order: string) => sandboxObserved(order, "partially_paid", "0"),
+    (order: string) => sandboxObserved(order, "finished", "5.000001"),
+    (order: string) => sandboxObserved(order, "finished", "13.031148"),
+  ]) {
+    const { purchase } = await sandboxRun(true, read);
+    assert.equal(purchase.transactions[0]?.completion, undefined);
+  }
+});
+
+void test("receipt identity includes the collection policy, so a changed policy never deduplicates", () => {
+  const body = Buffer.from(sandboxIpn("intent-policy", "finished", 0));
+  const signature = signedRecursive(body.toString());
+  const receipts = [undefined, true].map((simulatedSandboxCollection) => {
+    const provider = createNowPaymentsSandboxProvider({
+      scope: paymentScope,
+      apiKey: "merchant-sandbox-api-key",
+      ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+      feePaidByUser: false,
+      ...(simulatedSandboxCollection === undefined ? {} : { simulatedSandboxCollection }),
+      transport: unexpected,
+      webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+    });
+    const verified = provider.verifyWebhook(body, signature);
+    assert.equal(verified.kind, "succeeded");
+    return verified.value;
+  });
+  const [exact, simulated] = receipts;
+  assert.ok(exact && simulated);
+  assert.equal(exact.source.representationDigest, simulated.source.representationDigest);
+  assert.notEqual(exact.inputId, simulated.inputId);
+  assert.notEqual(exact.source.receiptId, simulated.source.receiptId);
+  assert.equal(exact.adverseTransactionRef, "6180314270");
+  assert.equal(simulated.adverseTransactionRef, undefined);
+  // The identity is stable for the same bytes under the same policy.
+  const again = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: false,
+    simulatedSandboxCollection: true,
+    transport: unexpected,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  }).verifyWebhook(body, signature);
+  assert.equal(again.kind, "succeeded");
+  assert.equal(again.value.inputId, simulated.inputId);
 });

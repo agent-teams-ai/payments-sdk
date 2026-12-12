@@ -15,6 +15,40 @@ const unknown = { presence: "unknown" } as const;
 const observed = <T>(value: T): Field<T> => ({ presence: "known", value });
 export const directAsset = "usdttrc20";
 
+/** How a provider read reports collected value.
+ * `exact` trusts only the reported crypto and fiat amounts.
+ * `sandbox_simulated` exists because the NOWPayments sandbox finishes a simulated payment
+ * with `actually_paid` 0 and no fiat value (observed 2026-12-11 through the API and a signed IPN).
+ * Only the sandbox factory can select it; it never applies to a non-zero or partial amount.
+ */
+export type DirectCollectionPolicy = "exact" | "sandbox_simulated";
+export const NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE = "nowpayments-direct-sandbox-simulated-v1";
+
+/** collected returns the crypto and USD value a read proves was received. */
+function collected(
+  payload: Record<string, unknown>,
+  policy: DirectCollectionPolicy,
+): Readonly<{ actual: string | undefined; paid: Money | undefined }> {
+  const actual = decimal(payload["actually_paid"]);
+  const fiat = payload["actually_paid_at_fiat"];
+  if (
+    policy === "sandbox_simulated" &&
+    payload["payment_status"] === "finished" &&
+    actual === "0" &&
+    (fiat === undefined || decimal(fiat) === "0")
+  ) {
+    // A simulated sandbox completion stands for the full fixed quote; nothing else is relaxed.
+    return {
+      actual: decimal(payload["pay_amount"]),
+      paid: payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined,
+    };
+  }
+  return {
+    actual,
+    paid: payload["price_currency"] === "usd" ? usd(fiat) : undefined,
+  };
+}
+
 // The asset ticker specifies Tron; a separately supplied network must agree.
 // This is a conservative synthetic profile, not live network qualification.
 export function compatibleDirectNetwork(payload: Record<string, unknown>): boolean {
@@ -75,6 +109,7 @@ function statusMeaning(
   payload: Record<string, unknown>,
   price: Money | undefined,
   paid: Money | undefined,
+  actual: string | undefined,
 ): TransactionObservation["statusMeaning"] {
   if (!compatibleDirectDenomination(payload)) {
     return { kind: "unsupported" };
@@ -83,7 +118,6 @@ function statusMeaning(
     return { kind: "not_completed" };
   }
   const amount = decimal(payload["pay_amount"]);
-  const actual = decimal(payload["actually_paid"]);
   // Synthetic conservative rule: explicit gross fiat proof and exact asset amount;
   // never equate requested price or net payout with actual collection.
   const settled =
@@ -116,6 +150,7 @@ function wireVersion(value: unknown): string | undefined {
 export function mapDirectPayment(
   payload: Record<string, unknown>,
   source: EvidenceSource,
+  policy: DirectCollectionPolicy = "exact",
 ): TransactionObservation {
   const transactionRef = wireId(payload["payment_id"]);
   const version = wireVersion(payload["updated_at"]);
@@ -129,15 +164,14 @@ export function mapDirectPayment(
     throw new Error("Unversioned or invalid direct-payment observation");
   }
   const price = payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined;
-  const paid =
-    payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
+  const { actual, paid } = collected(payload, policy);
   const correlation = wireId(payload["order_id"]);
   return {
     kind: "transaction",
     transactionRef,
     version,
     status,
-    statusMeaning: statusMeaning(status, payload, price, paid),
+    statusMeaning: statusMeaning(status, payload, price, paid, actual),
     origin: unknown,
     customerRef: unknown,
     subscriptionRef: unknown,
@@ -154,7 +188,10 @@ export function mapDirectPayment(
  * across later positive API reads. Ordinary in-flight notifications only request acquisition;
  * the authenticated read still must prove the exact collection before completion.
  */
-function adverseDirectPaymentRef(payload: Record<string, unknown>): string | undefined {
+function adverseDirectPaymentRef(
+  payload: Record<string, unknown>,
+  policy: DirectCollectionPolicy,
+): string | undefined {
   const transactionRef = wireId(payload["payment_id"]);
   const status = payload["payment_status"];
   if (transactionRef === undefined || typeof status !== "string") {
@@ -162,9 +199,8 @@ function adverseDirectPaymentRef(payload: Record<string, unknown>): string | und
   }
   const supportedStatuses = ["waiting", "confirming", "confirmed", "sending", "finished"];
   const expected = decimal(payload["pay_amount"]);
-  const actual = decimal(payload["actually_paid"]);
   const price = usd(payload["price_amount"]);
-  const paid = usd(payload["actually_paid_at_fiat"]);
+  const { actual, paid } = collected(payload, policy);
   const assetMismatch = expected !== undefined && actual !== undefined && expected !== actual;
   const fiatMismatch =
     price !== undefined && paid !== undefined && price.minorUnits !== paid.minorUnits;
@@ -203,6 +239,7 @@ export function directReceipt(
   scope: PaymentScope,
   bytes: Uint8Array,
   authority: Pick<EvidenceSource, "kind" | "verification" | "query">,
+  policy: DirectCollectionPolicy = "exact",
 ): VerifiedInput {
   const payload = parseExactObject(bytes, false);
   const retainedRepresentation = {
@@ -211,11 +248,14 @@ export function directReceipt(
     body: Buffer.from(bytes).toString("base64"),
   } as const;
   const representationDigest = digest(retainedRepresentation);
+  // The collection policy is part of the receipt identity: the same provider bytes read under
+  // another policy are a different evaluation and must not deduplicate into the earlier one.
   const receiptId = digest([
     scope,
     authority.kind,
     representationDigest,
     NOWPAYMENTS_SYNTHETIC_PROFILE,
+    policy,
   ]);
   const occurredAt = wireVersion(payload["updated_at"]);
   const source: EvidenceSource = {
@@ -223,11 +263,16 @@ export function directReceipt(
     receiptId,
     representationDigest,
     decoderVersion: NOWPAYMENTS_SYNTHETIC_PROFILE,
-    apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
+    apiProfile:
+      policy === "sandbox_simulated"
+        ? NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE
+        : NOWPAYMENTS_SYNTHETIC_PROFILE,
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
-  const adverseRef =
-    authority.kind === "verified_webhook" ? adverseDirectPaymentRef(payload) : undefined;
+  // Contradictory or terminal facts from an authenticated API read are just as
+  // durable as the same facts from a signed IPN. A later positive read must not
+  // erase a previously observed expired/failed/partial/refunded or wrong-asset fact.
+  const adverseRef = adverseDirectPaymentRef(payload, policy);
   let observation: Observation;
   if (adverseRef !== undefined) {
     observation = {
@@ -238,7 +283,7 @@ export function directReceipt(
     };
   } else {
     try {
-      observation = notification(payload, source) ?? mapDirectPayment(payload, source);
+      observation = notification(payload, source) ?? mapDirectPayment(payload, source, policy);
     } catch {
       const transactionRef = wireId(payload["payment_id"]);
       observation = {

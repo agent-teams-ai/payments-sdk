@@ -2,6 +2,7 @@ import type {
   PaymentOperation,
   ProviderResult,
   JsonValue,
+  EvidenceFlag,
   PurchaseIntent,
   SubscriptionBinding,
   TransactionAggregate,
@@ -93,6 +94,10 @@ export function bindingSnapshot(binding: SubscriptionBinding): SubscriptionBindi
   });
 }
 function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransactionRead {
+  const flags: EvidenceFlag[] = [...transaction.flags];
+  if (transaction.pendingAdverse.length > 0 && !flags.includes("pending_adverse")) {
+    flags.push("pending_adverse");
+  }
   return {
     transactionRef: transaction.transactionRef,
     revision: transaction.revision,
@@ -100,7 +105,7 @@ function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransac
     observations: transaction.observations,
     adjustments: transaction.adjustments,
     pendingAdverse: transaction.pendingAdverse,
-    flags: transaction.flags,
+    flags,
     ...(transaction.currentProfileFlags === undefined
       ? {}
       : { currentProfileFlags: transaction.currentProfileFlags }),

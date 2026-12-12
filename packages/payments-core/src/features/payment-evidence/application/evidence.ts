@@ -183,9 +183,17 @@ export function acquiredInputError(
     return "ownership_mismatch";
   }
   const observation = input.observation;
+  // A provider read may be adverse-only (terminal or contradictory) for the exact
+  // requested transaction. Retain that custody instead of misclassifying it as a
+  // transaction-identity mismatch; only the matching explicit adverse reference qualifies.
   if (
     (entity.type === "transaction" &&
-      (observation.kind !== "transaction" || observation.transactionRef !== entity.id)) ||
+      !(
+        (observation.kind === "transaction" && observation.transactionRef === entity.id) ||
+        (observation.kind === "unsupported" &&
+          observation.transactionRef === entity.id &&
+          input.adverseTransactionRef === entity.id)
+      )) ||
     (entity.type === "subscription" &&
       (observation.kind !== "subscription" || observation.subscriptionRef !== entity.id))
   ) {

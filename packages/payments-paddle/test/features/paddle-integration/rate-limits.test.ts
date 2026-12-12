@@ -99,6 +99,33 @@ void test("official SDK rate hints are absolute and never turn unknown mutations
         }
       },
     );
+    await t.test(
+      "one mutation sends one request for structured and non-JSON HTTP 429",
+      async () => {
+        let calls = 0;
+        let unexpected = false;
+        api
+          .intercept({ path: /^\/transactions\??$/u, method: "POST" })
+          .reply(() => {
+            calls += 1;
+            return {
+              statusCode: 429,
+              data: unexpected
+                ? "<html>gateway response</html>"
+                : JSON.stringify(error("too_many_requests")),
+              responseOptions: { headers: { "retry-after": "60" } },
+            };
+          })
+          .persist();
+        assert.equal((await create()).kind, "rejected");
+        assert.equal(calls, 1);
+        unexpected = true;
+        const unknown = await create();
+        assert.equal(unknown.kind, "outcome_unknown");
+        assert.equal("retryAt" in unknown, false);
+        assert.equal(calls, 2);
+      },
+    );
     agent.assertNoPendingInterceptors();
   } finally {
     await agent.close();
