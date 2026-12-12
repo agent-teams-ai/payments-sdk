@@ -91,11 +91,21 @@ export type SubscriptionItem = Readonly<{
   billingCycle: Field<BillingCycle | null>;
   trial: Field<boolean>;
 }>;
+/** Provider split of one line's `amount`, in the line currency. `subtotal` is before discount
+ * and tax; for a tax-inclusive price it already excludes the included tax, so a consumer that
+ * compares a line with its own price can tell tax apart from the purchased amount. */
+export type LineBreakdown = Readonly<{
+  subtotal: Money;
+  discount: Money;
+  tax: Money;
+}>;
 export type ProviderLine = Readonly<{
   providerLineRef: string;
   providerPriceRef: string;
   quantity: number;
   amount: Money;
+  /** Absent when the provider reports no split; `amount` stays the paid line total. */
+  breakdown?: LineBreakdown;
   billingCycle: Field<BillingCycle | null>;
   trial: Field<boolean>;
   proration: Field<boolean>;
@@ -335,6 +345,7 @@ export type CompletionFact = Readonly<{
     providerLineRef: string;
     benefitSlotId: string;
     amount: Money;
+    breakdown?: LineBreakdown;
     quantity: 1;
     period?: Period;
   }>[];

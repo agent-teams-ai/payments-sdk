@@ -71,6 +71,7 @@ export type {
   TransactionStatusMeaning,
   CollectionMethod,
   SubscriptionItem,
+  LineBreakdown,
   ProviderLine,
   TransactionObservation,
   SubscriptionObservation,

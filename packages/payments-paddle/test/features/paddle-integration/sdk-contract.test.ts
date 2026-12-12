@@ -246,6 +246,62 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
     );
 
     await t.test(
+      "line totals keep Paddle's tax split for raw notifications and mapped reads",
+      async () => {
+        // A 6.00 price with 20% tax: on top the buyer pays 7.20; inclusive the 6.00 holds 1.00 tax.
+        for (const split of [
+          { subtotal: "600", discount: "0", tax: "120", total: "720" },
+          { subtotal: "500", discount: "0", tax: "100", total: "600" },
+        ]) {
+          const data = transactionFixture({ total: split.total }),
+            details = data["details"] as Record<string, unknown>,
+            [line] = details["line_items"] as Record<string, unknown>[];
+          assert.ok(line);
+          details["totals"] = { ...(details["totals"] as Record<string, unknown>), ...split };
+          line["totals"] = { ...split };
+          line["unit_totals"] = { ...split };
+          const body = JSON.stringify(eventFixture("transaction.completed", data));
+          const raw = succeeded(await provider.verifyWebhook(body, sign(body)));
+          pool
+            .intercept({
+              path: (path) =>
+                new URL(path, "https://sandbox-api.paddle.com").pathname ===
+                `/transactions/${paddleIds.transaction}`,
+              method: "GET",
+            })
+            .reply(200, responseFixture(data));
+          const mapped = succeeded(await provider.readTransactionInput(paddleIds.transaction));
+          for (const input of [raw, mapped]) {
+            assert.equal(input.observation.kind, "transaction");
+            const [observed] = value(input.observation.lines);
+            assert.ok(observed);
+            assert.deepEqual(observed.amount, { currency: "USD", minorUnits: split.total });
+            assert.deepEqual(observed.breakdown, {
+              subtotal: { currency: "USD", minorUnits: split.subtotal },
+              discount: { currency: "USD", minorUnits: "0" },
+              tax: { currency: "USD", minorUnits: split.tax },
+            });
+          }
+        }
+        // A split Paddle did not send is left out; the paid total still decodes.
+        const data = transactionFixture(),
+          [line] = (data["details"] as Record<string, unknown>)["line_items"] as Record<
+            string,
+            unknown
+          >[];
+        assert.ok(line);
+        line["totals"] = { total: "1000" };
+        const body = JSON.stringify(eventFixture("transaction.completed", data));
+        const raw = succeeded(await provider.verifyWebhook(body, sign(body)));
+        assert.equal(raw.observation.kind, "transaction");
+        const [observed] = value(raw.observation.lines);
+        assert.ok(observed);
+        assert.equal(observed.amount.minorUnits, "1000");
+        assert.equal(observed.breakdown, undefined);
+      },
+    );
+
+    await t.test(
       "subscription profile preserves required child presence and distinct raw/API source identities",
       async () => {
         const configurations = [
@@ -379,7 +435,7 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
         };
         const projection = provider.normalizeVerifiedWebhook(priorDecoder);
         assert.equal(priorDecoder.source.decoderVersion, "paddle-supported-profile/2");
-        assert.equal(projection.source.decoderVersion, "paddle-supported-profile/3");
+        assert.equal(projection.source.decoderVersion, "paddle-supported-profile/4");
         assert.equal(projection.source.sdkVersion, "3.10.0");
         assert.equal(projection.inputId, priorDecoder.inputId);
         assert.deepEqual(projection.retainedRepresentation, priorDecoder.retainedRepresentation);

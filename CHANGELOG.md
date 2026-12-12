@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Paddle lines carry Paddle's tax split (decoder profile 4). `ProviderLine` and completion
+  lines gain an optional `breakdown` with `subtotal`, `discount` and `tax` in the line
+  currency, next to `amount`, which stays the paid line total. Paddle's subtotal is before
+  discount and tax and already excludes the tax of a tax-inclusive price, so a consumer can
+  check a line against its own price whether tax was added on top or included. Core holds a
+  line whose split is negative or in another currency and otherwise passes it through; it
+  never compares the split with a price. `LineBreakdown` is exported from
+  `@agent-teams/payments-core`.
+- Additive: completions and replays without a split stay valid. A transaction whose
+  completion was already retained keeps that completion, so its later evidence revisions
+  still carry no split.
+
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
 This release is breaking for code that switches over `EvidenceFlag` and for Get Modular

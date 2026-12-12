@@ -68,6 +68,18 @@ export function validateOffer(offer: OfferSnapshot, scope: PaymentScope): void {
   }
 }
 
+/** A reported split must use the offer currency and stay non-negative. Core does not know the
+ * price, so whether the split matches it stays with the consumer that owns the catalog. */
+function validBreakdown(line: ProviderLine, offer: OfferSnapshot): boolean {
+  if (line.breakdown === undefined) {
+    return true;
+  }
+  return [line.breakdown.subtotal, line.breakdown.discount, line.breakdown.tax].every((part) => {
+    money(part.currency, part.minorUnits);
+    return part.currency === offer.currency && BigInt(part.minorUnits) >= 0n;
+  });
+}
+
 function validLine(line: ProviderLine, offer: OfferSnapshot): boolean {
   const expected = offer.lines[0];
   if (
@@ -85,7 +97,7 @@ function validLine(line: ProviderLine, offer: OfferSnapshot): boolean {
   }
   money(line.amount.currency, line.amount.minorUnits);
   assertIdentifier(line.providerLineRef);
-  if (BigInt(line.amount.minorUnits) < 0n) {
+  if (BigInt(line.amount.minorUnits) < 0n || !validBreakdown(line, offer)) {
     return false;
   }
   if (offer.profile === "one_time") {
@@ -306,6 +318,7 @@ function completionLines(
       providerLineRef: line.providerLineRef,
       benefitSlotId,
       amount: line.amount,
+      ...(line.breakdown === undefined ? {} : { breakdown: line.breakdown }),
       quantity: 1,
       ...(period === null ? {} : { period }),
     };
