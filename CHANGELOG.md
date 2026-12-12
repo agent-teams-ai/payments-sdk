@@ -10,9 +10,15 @@
   line whose split is negative or in another currency and otherwise passes it through; it
   never compares the split with a price. `LineBreakdown` is exported from
   `@agent-teams/payments-core`.
-- Additive: completions and replays without a split stay valid. A transaction whose
-  completion was already retained keeps that completion, so its later evidence revisions
-  still carry no split.
+- Completions and replays without a split stay valid. A transaction whose completion was
+  already retained keeps that completion, so its later evidence revisions still carry no
+  split, and a later read that reports one is not a conflict.
+- Breaking for Get Modular bindings, so the next release is a minor one: `Configuration`
+  advances to revision 4, `Read` and `Processing` to revision 5 and `Delivery` to
+  revision 3, because their ports carry `ProviderLine` or `CompletionFact`. Rebuild
+  bindings against the new revisions; a Host that hands in its own `PaymentProvider` or
+  `PaymentStore` recompiles it. `Checkout`, `Management` and the observation contracts are
+  unchanged.
 
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
