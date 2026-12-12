@@ -70,6 +70,8 @@ export type SubscriptionBindingRead = Readonly<{
   bindingId: string;
   buyerId: string;
   originatingIntentId: string;
+  /** The offer the current period is paid for. A renewal-time plan change stays in `planChanges`
+   * and moves it only once a period starting at or after that change's period end is observed. */
   offer: OfferSnapshot;
   providerSubscriptionRefs: readonly string[];
   selectedSubscriptionRef?: string;

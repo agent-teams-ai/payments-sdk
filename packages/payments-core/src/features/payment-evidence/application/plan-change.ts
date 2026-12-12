@@ -2,7 +2,7 @@ import type { OfferSnapshot, PaymentOperation } from "../domain/model.js";
 import type { OperationResult, PlanChangeOutcome } from "./models/payment-models.js";
 import type { ChangePlan } from "./payments-api.js";
 import { validateOffer } from "../domain/reducer.js";
-import { offerPrices } from "../domain/plan-change.js";
+import { heldOffer, offerPrices } from "../domain/plan-change.js";
 import { assertIdentifier, digest } from "../domain/values.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { unavailable } from "./runtime-context.js";
@@ -84,7 +84,9 @@ export async function changePlan(
   if (!subscription || !(typeof ref === "string" && ref.length > 0)) {
     return { kind: "rejected", code: "ownership_mismatch" };
   }
-  const source = subscription.binding.offer,
+  // The change starts from the price the provider holds, which a pending renewal-time change
+  // may already have replaced; the paid offer is checked again right before dispatch.
+  const source = heldOffer(subscription.binding),
     target = await catalog.resolveOffer(scope, command.offerId);
   const refusal = targetRefusal(ctx, source, target);
   if (refusal || !target) {

@@ -28,7 +28,10 @@
   change made in the Paddle dashboard, is held. The fact names the target offer, the
   charge line with its tax split and `planChange` with the source offer, the rate and the
   optional credit. A renewal bills the plan of the last confirmed change whose period
-  ended by its start, so a late copy of an earlier renewal keeps its own plan.
+  ended by its start, so a late copy of an earlier renewal keeps its own plan. The binding
+  `offer` stays the plan the current period is paid for: an immediate change moves it once
+  the provider shows the new price, a renewal-time change only once the next period is
+  observed, so an upgrade scheduled for the renewal grants nothing before it is paid.
 - Paddle: `changePlan` sends one target item with `prorated_immediately` and
   `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
   Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.

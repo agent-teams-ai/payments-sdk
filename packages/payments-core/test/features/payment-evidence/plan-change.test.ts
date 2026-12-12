@@ -237,6 +237,7 @@ function setup() {
   return {
     payments,
     store,
+    offers,
     remote,
     commands,
     apply,
@@ -412,7 +413,9 @@ void test("a renewal-time downgrade keeps the paid plan until the period ends", 
     value: { billing: "next_renewal", providerPriceRef: "price-basic" },
   });
   await observe(context, context.subscription("downgraded"));
-  assert.equal((await context.binding())?.offer.offerId, "basic");
+  const downgraded = await context.binding();
+  assert.equal(downgraded?.planChanges?.[0]?.confirmedVersion, context.remote.version);
+  assert.equal(downgraded.offer.offerId, "pro", "the paid plan stays until the period ends");
 
   // The current period was paid for pro, so prorating from basic would bill the wrong difference.
   assert.deepEqual(await context.change("upgrade-back", "pro", "prorated_now"), {
@@ -438,6 +441,64 @@ void test("a renewal-time downgrade keeps the paid plan until the period ends", 
   const february = (await context.purchased("renewal-feb"))?.completion;
   assert.equal(february?.offer.offerId, "basic");
   assert.deepEqual(february.total, money("USD", "1000"));
+  await observe(context, {
+    ...context.subscription("february"),
+    version: "2026-02-01T00:00:02Z",
+    currentPeriod: yes(nextPeriod),
+  });
+  assert.equal((await context.binding())?.offer.offerId, "basic");
+});
+
+void test("an upgrade scheduled for the renewal grants nothing before the renewal pays it", async () => {
+  const context = await subscribed("basic");
+  assert.equal((await context.change("later", "pro", "next_renewal")).kind, "succeeded");
+  await observe(context, context.subscription("scheduled-upgrade"));
+  const scheduled = await context.binding();
+  assert.equal(scheduled?.planChanges?.[0]?.confirmedVersion, context.remote.version);
+  assert.equal(scheduled.offer.offerId, "basic", "nothing was paid for pro in this period");
+  const observed = (await context.payments.readObservedSubscription("buyer", context.bindingId))
+    ?.observations[0];
+  assert.ok(observed);
+  assert.ok(!observed.flags.includes("catalog_mismatch"));
+
+  // No immediate charge was requested, so a subscription_update charge cannot complete it.
+  await observe(context, upgrade("unrequested", "unrequested"));
+  const unrequested = await context.purchased("unrequested");
+  assert.ok(unrequested);
+  assert.equal(unrequested.completion, undefined);
+  assert.ok(unrequested.flags.includes("unsupported"));
+  // Prorating now from a plan the period did not pay for would bill the wrong difference.
+  context.offers["ultra"] = {
+    ...offer("pro"),
+    offerId: "ultra",
+    lines: [{ providerPriceRef: "price-ultra", benefitSlotId: "benefit-ultra", quantity: 1 }],
+  };
+  assert.deepEqual(
+    await context.payments.changePlan({
+      buyerId: "buyer",
+      bindingId: context.bindingId,
+      requestKey: "ultra-now",
+      offerId: "ultra",
+      billing: "prorated_now",
+    }),
+    { kind: "rejected", code: "conflict" },
+  );
+  assert.equal(context.commands.length, 1);
+
+  // The renewal bills pro in full, and only then is pro the paid plan.
+  await observe(
+    context,
+    transaction("renewal-feb", "renewal-feb", [line("line-feb", "pro", nextPeriod)], {
+      version: "2026-02-01T00:00:01Z",
+    }),
+  );
+  assert.equal((await context.purchased("renewal-feb"))?.completion?.offer.offerId, "pro");
+  await observe(context, {
+    ...context.subscription("february"),
+    version: "2026-02-01T00:00:02Z",
+    currentPeriod: yes(nextPeriod),
+  });
+  assert.equal((await context.binding())?.offer.offerId, "pro");
 });
 
 void test("refused preconditions never reach the provider and stay refused", async () => {

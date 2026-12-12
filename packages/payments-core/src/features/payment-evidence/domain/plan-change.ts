@@ -29,28 +29,63 @@ function sameOffer(a: OfferSnapshot, b: OfferSnapshot): boolean {
   return canonicalJson(a) === canonicalJson(b);
 }
 
-/** Moves the binding to the target offer of its latest dispatched change once a certified current
- * observation shows the target price. Only the latest change can confirm: a new change is
- * dispatched only after a fresh read showed the previous one either applied or not at all. */
+/** The offer whose price the provider holds now: the target of the latest confirmed change. It
+ * can differ from `binding.offer`, the offer the current period is paid for, while a renewal-time
+ * change waits for the next period. */
+export function heldOffer(binding: SubscriptionBinding): OfferSnapshot {
+  return (
+    (binding.planChanges ?? []).findLast((change) => change.confirmedVersion !== undefined)
+      ?.targetOffer ?? binding.offer
+  );
+}
+
+/** The offer paid for at `at`: an immediate change applies at once, a renewal-time change only
+ * from the end of the period it was requested in. Without `at` no renewal-time change applies. */
+function paidOffer(binding: SubscriptionBinding, at: string | undefined): OfferSnapshot {
+  const changes = binding.planChanges ?? [];
+  let offer = changes[0]?.sourceOffer ?? binding.offer;
+  for (const change of changes) {
+    if (
+      change.confirmedVersion !== undefined &&
+      (change.billing === "prorated_now" ||
+        (at !== undefined && compareTime(change.period.endsAt, at) <= 0))
+    ) {
+      offer = change.targetOffer;
+    }
+  }
+  return offer;
+}
+
+/** Confirms the latest dispatched change once a certified current observation shows its target
+ * price. Only the latest change can confirm: a new change is dispatched only after a fresh read
+ * showed the previous one either applied or not at all. The paid `binding.offer` follows an
+ * immediate change at once, but a renewal-time change only once an observed period starts at or
+ * after the end of the period it was requested in, so it never names a plan before it is paid. */
 export function confirmPlanChange(
   binding: SubscriptionBinding,
   observation: SubscriptionObservation,
 ): void {
   const changes = binding.planChanges ?? [];
   const last = changes.at(-1);
-  if (
-    last === undefined ||
-    last.confirmedVersion !== undefined ||
-    last.providerSubscriptionRef !== observation.subscriptionRef ||
-    !known(observation.items) ||
-    canonicalJson(observation.items.value.map((item) => item.providerPriceRef).toSorted()) !==
-      offerPrices(last.targetOffer) ||
-    !sameOffer(last.sourceOffer, binding.offer)
-  ) {
+  if (last === undefined) {
     return;
   }
-  changes[changes.length - 1] = { ...last, confirmedVersion: observation.version };
-  binding.offer = structuredClone(last.targetOffer);
+  const confirms =
+    last.confirmedVersion === undefined &&
+    last.providerSubscriptionRef === observation.subscriptionRef &&
+    known(observation.items) &&
+    canonicalJson(observation.items.value.map((item) => item.providerPriceRef).toSorted()) ===
+      offerPrices(last.targetOffer) &&
+    sameOffer(last.sourceOffer, heldOffer(binding));
+  if (confirms) {
+    changes[changes.length - 1] = { ...last, confirmedVersion: observation.version };
+  }
+  const period = known(observation.currentPeriod) ? observation.currentPeriod.value : null;
+  if (period !== null) {
+    binding.offer = structuredClone(paidOffer(binding, period.startsAt));
+  } else if (confirms && last.billing === "prorated_now") {
+    binding.offer = structuredClone(last.targetOffer);
+  }
 }
 
 /** A renewal bills the target of the last confirmed change whose period ended by its start. An
@@ -84,22 +119,6 @@ export function billedOffer(
   const line = known(observation.lines) ? observation.lines.value[0] : undefined;
   const period = line !== undefined && known(line.period) ? line.period.value : null;
   return binding && period ? renewalOffer(binding, intent.offer, period.startsAt) : intent.offer;
-}
-
-/** The offer paid for at `now`: an immediate change applies at once, a renewal change only from
- * the end of the period it was requested in. */
-function paidOffer(binding: SubscriptionBinding, now: string): OfferSnapshot {
-  const changes = binding.planChanges ?? [];
-  let offer = changes[0]?.sourceOffer ?? binding.offer;
-  for (const change of changes) {
-    if (
-      change.confirmedVersion !== undefined &&
-      (change.billing === "prorated_now" || compareTime(change.period.endsAt, now) <= 0)
-    ) {
-      offer = change.targetOffer;
-    }
-  }
-  return offer;
 }
 
 function renewalLocked(now: string, endsAt: string): boolean {
@@ -166,7 +185,8 @@ export function planChangeDispatch(
   ) {
     return { kind: "refused", code: "unclassified_external_state" };
   }
-  if (!sameOffer(binding.offer, terms.sourceOffer)) {
+  const held = heldOffer(binding);
+  if (!sameOffer(held, terms.sourceOffer)) {
     return { kind: "refused", code: "conflict" };
   }
   const period = changeablePeriod(current, terms.sourceOffer);
@@ -178,7 +198,7 @@ export function planChangeDispatch(
   }
   // A scheduled renewal change means the provider already holds a price the buyer has not paid
   // for this period; prorating from it would bill the wrong difference.
-  if (terms.billing === "prorated_now" && !sameOffer(paidOffer(binding, now), binding.offer)) {
+  if (terms.billing === "prorated_now" && !sameOffer(paidOffer(binding, now), held)) {
     return { kind: "refused", code: "conflict" };
   }
   const recorded = structuredClone(binding);
