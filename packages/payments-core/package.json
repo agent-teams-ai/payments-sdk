@@ -4,6 +4,11 @@
   "type": "module",
   "description": "Provider-neutral payment evidence and durable operation core",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/payments-sdk.git",
+    "directory": "packages/payments-core"
+  },
   "engines": {
     "node": ">=24.22.1 <25 || >=26.12.1 <27"
   },
