@@ -56,7 +56,7 @@ void test("published composition prepares without effects and matches an indepen
     [PaymentsConfiguration, Checkout, Read, Management, Processing, Delivery].map(
       (contract) => contract.revision,
     ),
-    [2, 2, 3, 2, 3, 1],
+    [2, 2, 4, 2, 4, 2],
   );
   const declarations = [paymentsDeclaration, paymentsConfigurationDeclaration];
   checkNamespaces({ namespace: "agent-teams/payments", declarations });
