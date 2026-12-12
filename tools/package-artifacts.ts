@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { releaseRepository } from "./release-policy.ts";
 
 export const packageNames = ["core", "paddle", "postgres", "get-modular"] as const;
 // The sandbox candidate is built and tested but is not a release asset.
@@ -15,6 +16,7 @@ export type PackedManifest = Readonly<{
   version: string;
   license: string;
   private?: boolean;
+  repository?: Readonly<{ type?: unknown; url?: unknown; directory?: unknown }>;
   exports?: unknown;
   dependencies?: Readonly<Record<string, string>>;
   peerDependencies?: Readonly<Record<string, string>>;
@@ -47,6 +49,16 @@ export async function auditPackageArchive(
   assert.equal(manifest.name, expectedName, "Archive package name mismatch");
   assert.equal(manifest.license, "Apache-2.0");
   assert.notEqual(manifest.private, true, "Private package cannot be released");
+  // npm provenance and the shared trusted publisher both bind the archive to this repository.
+  assert.deepEqual(
+    manifest.repository,
+    {
+      type: "git",
+      url: `git+https://github.com/${releaseRepository}.git`,
+      directory: `packages/${expectedName.replace("@agent-teams/", "")}`,
+    },
+    `${expectedName}: archive must name its source repository and package directory`,
+  );
   assert.ok(Boolean(manifest.exports), `${expectedName}: missing exports map`);
   if (expectedVersion !== undefined) {
     assert.equal(manifest.version, expectedVersion, "Archive version differs from release tag");

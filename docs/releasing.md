@@ -1,4 +1,4 @@
-# Release candidates and future registry publication
+# Release candidates and npm publication
 
 The repository's [Release candidate workflow](../.github/workflows/release.yaml) produces four audited versioned package tarballs, `SHA256SUMS`, a source/CI manifest and a GitHub **prerelease**. It never invokes `npm publish`. Package version `0.6.0` in source does not imply an existing npm release, live Paddle qualification or production readiness.
 
@@ -152,10 +152,47 @@ installation step.
 
 The [getting-started guide](getting-started.md) and [adapter guides](../README.md#start-here) explain runtime configuration. Preserve installed versions and the source/CI manifest in deployment evidence. Complete the separate [deployment gates](qualification.md#deployment-and-credential-gates) before real financial/product effects.
 
-## Future trusted npm publication
+## npm publication
 
-Registry publication is a separate future setup, not a hidden branch of this workflow. Before enabling it, establish scope/package ownership for all four `@agent-teams` names, public package access, first-publication authority and a coherent version policy. Configure npm trusted publishing for the exact GitHub organization/repository/workflow and intended runner, with OIDC `id-token:write` limited to the publication job and registry-supported provenance. If first publication needs a bootstrap credential, constrain it to that purpose and remove it after trusted publishing is configured.
+The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the four archives of an existing GitHub prerelease to npm. It calls the organization's shared trusted publisher, `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit. That workflow owns archive admission, registry writes, provenance and dist-tags; its contract is [npm publication through GitHub OIDC](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md). This repository stores no npm token. Until the first release run succeeds, npm holds at most the empty name placeholders from the one-time setup, and GitHub prerelease tarballs stay the delivery channel above.
 
-Qualify the exact npm CLI/runtime, registry authentication, package access, provenance output and publication order: core before dependent packages, and the integration's qualified upstream peers available. Preserve the already tested tarball bytes; do not run a second unreviewed build or expose write credentials to PR jobs. Verify the resulting registry manifests, dist integrity, exports, runtime dependency closure and strict fresh NodeNext/Bundler consumers by reading back the actual published artifacts. Document dist-tag strategy and partial-publication recovery without overwriting a published version.
+### Publish a release
 
-Only then add a narrowly scoped publication job and update installation claims with verified registry evidence. Until that setup and run occur, GitHub prerelease tarballs are the delivery channel described here.
+1. Merge the versioned source, wait for its main-push Checks run, then run Release candidate for that exact commit. This creates the tag and the GitHub prerelease.
+2. While that commit is still the head of `main`, dispatch:
+
+   ```sh
+   gh workflow run publish-npm.yaml --ref main -f tag=v<version>
+   ```
+
+   The shared publisher re-reads `main` before every registry write, including the final `latest` move, and stops once `main` has moved. Hold merges to `main` until the run has finished promotion. It admits stable `major.minor.patch` versions only.
+
+The run has four jobs, each needing the previous one to succeed:
+
+- **prepare** repeats the Release candidate admission for the current `main` commit: existing tag, successful Required checks and the unexpired `release-dry-run` artifact. It re-audits the archives, requires the published (not draft) GitHub prerelease to carry the same manifest and byte-identical archives, and writes `release.json` with Core first. It has no write permission.
+- **publish** uploads each absent version once, with provenance, under the `candidate-run-<run id>` dist-tag and reads the bytes back from the registry.
+- **consumer** installs those registry bytes on both supported Node versions in the same strict npm consumers that Checks runs on the packed archives, including the PostgreSQL financial oracle.
+- **promote** moves `latest` to the version only after both consumers pass.
+
+A failed or interrupted run keeps its evidence artifacts, including each consumer's reports. Artifact names include the run attempt, so recover with **Re-run all jobs**, not **Re-run failed jobs**, while the release commit is still the head of `main` and its `release-dry-run` artifact has not expired. A rerun attempt reconciles versions that already exist with identical bytes but never uploads an absent version; follow the recovery section of the shared contract for that case. If `main` moved after publish, the versions stay under their `candidate-run-<run id>` tag: an npm owner reconciles them by hand from the run's evidence. Never repack or bump a version to hide an uncertain write.
+
+### One-time setup
+
+npm can only attach a trusted publisher to a package that already exists. An owner of the `@agent-teams` npm organization, with two-factor authentication, does this once per package:
+
+1. Reserve each name with an empty `0.0.0` placeholder under the `bootstrap` dist-tag, which other `@agent-teams` packages also carry:
+
+   ```sh
+   for name in core paddle postgres get-modular; do
+     dir="$(mktemp -d)"
+     printf '{"name":"@agent-teams/payments-%s","version":"0.0.0","description":"Name reservation for trusted publishing from agent-teams-ai/payments-sdk. Install a released version.","license":"Apache-2.0","repository":{"type":"git","url":"git+https://github.com/agent-teams-ai/payments-sdk.git","directory":"packages/payments-%s"}}\n' "$name" "$name" > "$dir/package.json"
+     (cd "$dir" && npm publish --access public --tag bootstrap)
+   done
+   ```
+
+   Until the first promotion, `latest` may point at the placeholder.
+
+2. Create the repository's `npm` environment and restrict its deployments to the `main` branch before the first run.
+3. In each package's npm settings, add a GitHub Actions trusted publisher: organization `agent-teams-ai`, repository `payments-sdk`, workflow `publish-npm.yaml`, environment `npm`. Explicitly allow both direct `npm publish` and `npm dist-tag`; promotion needs the second, and neither should be assumed on by default. A new configuration expires unless it completes a publish within two days, so run the first publication soon after.
+
+After the first publication, update the installation guidance above with the verified registry evidence.

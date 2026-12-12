@@ -3,6 +3,11 @@
   "version": "0.6.0",
   "description": "Official Paddle SDK adapter for provider-neutral payment evidence",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/payments-sdk.git",
+    "directory": "packages/payments-paddle"
+  },
   "type": "module",
   "files": [
     "dist"

@@ -27,6 +27,38 @@ export function assertReleaseCommit(commit: string): void {
   assert.match(commit, /^[0-9a-f]{40}$/u, "Use the full lowercase 40-character main commit SHA");
 }
 
+/** One package in the shared trusted publisher's `release.json` (schema 1). */
+export type NpmReleasePackage = Readonly<{
+  name: string;
+  version: string;
+  file: string;
+  sha256: string;
+  integrity: string;
+}>;
+export type NpmRelease = Readonly<{
+  schemaVersion: 1;
+  repository: string;
+  source: string;
+  packages: readonly NpmReleasePackage[];
+}>;
+
+/** The shared publisher admits stable `major.minor.patch` only, so a prerelease tag never reaches npm. */
+export function npmReleaseVersion(tag: string): string {
+  const version = releaseVersion(tag);
+  assert.match(version, /^\d+\.\d+\.\d+$/u, "npm publication admits stable versions only");
+  return version;
+}
+
+/** Promotion follows only a complete same-run registry receipt over exactly the prepared set. */
+export function assertRegistryReceipt(release: NpmRelease, receipt: unknown, runId: string): void {
+  assert.match(runId, /^[1-9]\d*$/u, "Invalid publication run");
+  assert.deepEqual(
+    receipt,
+    { ...release, complete: true, runId, candidateTag: `candidate-run-${runId}` },
+    "Registry receipt does not certify the prepared set from this run",
+  );
+}
+
 /** Runs come only from checks.yaml; require its latest exact-SHA main push and final aggregate job. */
 export function qualifiedChecksRun(
   commit: string,

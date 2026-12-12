@@ -6,12 +6,14 @@ import { test } from "node:test";
 import { parse } from "yaml";
 import { auditPackageArchive, command, repository } from "../package-artifacts.ts";
 import {
+  assertRegistryReceipt,
   assertReleaseCommit,
+  npmReleaseVersion,
   qualifiedChecksRun,
   releaseRepository,
   releaseVersion,
 } from "../release-policy.ts";
-import type { ChecksJob, ChecksRun } from "../release-policy.ts";
+import type { ChecksJob, ChecksRun, NpmRelease } from "../release-policy.ts";
 
 const commit = "a".repeat(40);
 const run: ChecksRun = {
@@ -58,6 +60,94 @@ void test("release workflow validates as YAML and confines writing to the depend
       assert.ok(!(step.run?.includes("npm publish") === true));
     }
   }
+});
+
+void test("npm publication keeps OIDC in the pinned shared publisher and promotes only after registry consumers", async () => {
+  type Job = {
+    needs?: string | readonly string[];
+    permissions?: Record<string, string>;
+    uses?: string;
+    with?: Record<string, string>;
+    steps?: readonly { uses?: string; run?: string }[];
+  };
+  const text = await readFile(join(repository, ".github/workflows/publish-npm.yaml"), "utf8");
+  const workflow = parse(text) as {
+    on: Record<string, unknown>;
+    permissions: Record<string, string>;
+    concurrency: Record<string, unknown>;
+    jobs: Record<string, Job>;
+  };
+  assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.equal(workflow.concurrency["cancel-in-progress"], false);
+  assert.deepEqual(Object.keys(workflow.jobs), ["prepare", "publish", "consumer", "promote"]);
+  const { prepare, publish, consumer, promote } = workflow.jobs;
+  assert.deepEqual(
+    [publish?.needs, consumer?.needs, promote?.needs],
+    ["prepare", ["prepare", "publish"], ["prepare", "consumer"]],
+  );
+  for (const [job, phase] of [
+    [publish, "publish"],
+    [promote, "promote"],
+  ] as const) {
+    assert.ok(job, `Missing ${phase} job`);
+    assert.match(
+      job.uses ?? "",
+      /^agent-teams-ai\/\.github\/\.github\/workflows\/npm-publish\.yml@[a-f0-9]{40}$/u,
+    );
+    assert.deepEqual(job.with, {
+      phase,
+      "artifact-name": "npm-release-${{ github.run_id }}-${{ github.run_attempt }}",
+      environment: "npm",
+    });
+    assert.equal(job.permissions?.["id-token"], "write");
+  }
+  for (const job of [prepare, consumer]) {
+    assert.ok(job, "Missing a preparation or consumer job");
+    assert.equal(job.permissions?.["id-token"], undefined, "Only the shared publisher gets OIDC");
+    for (const step of job.steps ?? []) {
+      if (step.uses !== undefined) {
+        assert.match(step.uses, /^[a-z0-9-]+\/[a-z0-9-]+@[a-f0-9]{40}$/u);
+      }
+      assert.ok(!(step.run?.includes("npm publish") === true));
+    }
+  }
+  assert.equal(publish?.uses, promote?.uses, "Both phases must call the same immutable publisher");
+  for (const bypass of ["always()", "continue-on-error", "secrets."]) {
+    assert.ok(!text.includes(bypass), `Publication must not use ${bypass}`);
+  }
+});
+
+void test("promotion needs a complete receipt from this run over exactly the prepared set", () => {
+  const release: NpmRelease = {
+    schemaVersion: 1,
+    repository: releaseRepository,
+    source: commit,
+    packages: [
+      {
+        name: "@agent-teams/payments-core",
+        version: "0.6.0",
+        file: "agent-teams-payments-core-0.6.0.tgz",
+        sha256: "b".repeat(64),
+        integrity: `sha512-${"c".repeat(86)}==`,
+      },
+    ],
+  };
+  const receipt = { ...release, complete: true, runId: "42", candidateTag: "candidate-run-42" };
+  assertRegistryReceipt(release, receipt, "42");
+  for (const change of [
+    { complete: false },
+    { runId: "41" },
+    { candidateTag: "latest" },
+    { source: "d".repeat(40) },
+    { packages: [] },
+  ]) {
+    assert.throws(() => {
+      assertRegistryReceipt(release, { ...receipt, ...change }, "42");
+    });
+  }
+  assert.equal(npmReleaseVersion("v0.6.0"), "0.6.0");
+  assert.throws(() => npmReleaseVersion("v0.6.0-rc.1"), /stable/u);
 });
 
 void test("release admits a full exact main commit and successful required Checks, never a nearby run", () => {
@@ -117,6 +207,11 @@ void test("archive admission validates identity/version and rejects unresolved o
       name: "@agent-teams/payments-core",
       version: "0.1.0",
       license: "Apache-2.0",
+      repository: {
+        type: "git",
+        url: "git+https://github.com/agent-teams-ai/payments-sdk.git",
+        directory: "packages/payments-core",
+      },
       exports: { ".": "./dist/index.js" },
     };
     const tarball = join(root, "fixture.tgz");
@@ -143,6 +238,19 @@ void test("archive admission validates identity/version and rejects unresolved o
     ]) {
       await archive({ ...manifest, dependencies });
       await assert.rejects(() => auditPackageArchive(tarball, manifest.name, "0.1.0"));
+    }
+    // Provenance binds the archive to its source; another repository or directory is refused.
+    for (const source of [
+      undefined,
+      "agent-teams-ai/payments-sdk",
+      { ...manifest.repository, url: "git+https://github.com/some-fork/payments-sdk.git" },
+      { ...manifest.repository, directory: "packages/payments-paddle" },
+    ]) {
+      await archive({ ...manifest, repository: source });
+      await assert.rejects(
+        () => auditPackageArchive(tarball, manifest.name, "0.1.0"),
+        /source repository/u,
+      );
     }
     await archive(manifest);
     await mkdir(join(directory, "src"));

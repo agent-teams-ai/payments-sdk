@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parse } from "yaml";
 import { command, packPackages, pnpm, repository } from "./package-artifacts.ts";
-import { qualifyNpmConsumer, qualifyNpmQueueConsumer, type ConsumerPackage } from "./packed-npm.ts";
+import {
+  consumerPackage,
+  qualifyNpmConsumer,
+  qualifyNpmQueueConsumer,
+  type ConsumerPackage,
+} from "./packed-npm.ts";
 
 assert.ok(
   process.argv[2] === undefined || process.argv[2] === "npm",
@@ -14,26 +19,7 @@ assert.ok(
 const tarballs = await packPackages();
 const packages: ConsumerPackage[] = [];
 for (const [name, tarball] of tarballs) {
-  const manifest = JSON.parse(await command("tar", ["-xOf", tarball, "package/package.json"])) as {
-    version: string;
-    exports: Record<string, unknown>;
-  };
-  const entrypoints = Object.keys(manifest.exports).map((path) => {
-    assert.ok(
-      path === "." || /^\.\/[a-z-]+$/u.test(path),
-      `Unsupported public export ${name}${path}`,
-    );
-    return path === "." ? name : `${name}${path.slice(1)}`;
-  });
-  packages.push({
-    name,
-    version: manifest.version,
-    tarball,
-    entrypoints,
-    sha256: createHash("sha256")
-      .update(await readFile(tarball))
-      .digest("hex"),
-  });
+  packages.push(await consumerPackage(name, tarball));
 }
 const root = await mkdtemp(join(tmpdir(), "payments-packed-"));
 const compiler = join(repository, "node_modules/typescript/bin/tsc");
