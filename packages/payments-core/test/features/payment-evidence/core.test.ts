@@ -681,6 +681,13 @@ void test("unfunded terminal evidence is published only while no funds were seen
   assert.ok(!completed.flags.includes("unfunded_terminal"));
 });
 
+async function released(context: ReturnType<typeof setup>, intentId: string): Promise<boolean> {
+  const read = (await context.payments.readPurchase("buyer", intentId))?.transactions[0];
+  assert.ok(read);
+  assert.equal(read.completion, undefined);
+  return read.flags.includes("unfunded_terminal");
+}
+
 // The release permission follows provider order. A read already reduced before a stale or undated
 // unfunded notice keeps it off, a newer notice still grants it, and a read admitted earlier but
 // processed after the notice withdraws it.
@@ -698,12 +705,6 @@ void test("unfunded release follows provider order and processing order", async 
     ),
     adverseUnfunded: true,
   });
-  const released = async (context: ReturnType<typeof setup>, intentId: string) => {
-    const read = (await context.payments.readPurchase("buyer", intentId))?.transactions[0];
-    assert.ok(read);
-    assert.equal(read.completion, undefined);
-    return read.flags.includes("unfunded_terminal");
-  };
   for (const [occurredAt, expected] of [
     ["2025-12-31T00:00:00Z", false],
     [undefined, false],
