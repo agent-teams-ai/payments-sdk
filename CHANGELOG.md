@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased - NOWPayments production factory (source candidate)
+
+Nothing changes for the four release packages. The private NOWPayments candidate only adds
+to its public API, and sandbox and synthetic receipt identities stay the same. Behavior
+changes in the candidate only make it stricter: an expiry naming a `payin_hash` stays held
+and a `transport` that is not a function is refused. Error messages that said "sandbox" now
+name NOWPayments instead (for example `NOWPayments API key required`, `NOWPayments requires
+its owned HTTPS webhook endpoint` and the IPN verification errors); none of them ever
+contained a secret. `readSandboxPayment` now checks the API base before the payment id.
+
+- NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
+  It is a separate contract from the sandbox factory: it requires the production
+  NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any
+  `transport`, and has no URL option. Both merchant factories take their API base from one
+  typed environment table (`https://api-sandbox.nowpayments.io/v1` and
+  `https://api.nowpayments.io/v1`), so no configuration value can point one factory at the
+  other origin. The SDK cannot tell which account a key belongs to, so consumers keep
+  separate secrets per environment. Payments are still created at a fixed rate with
+  `is_fee_paid_by_user` defaulting to `true`, and the collection rules (`actually_paid`
+  against `pay_amount`, `underpaymentToleranceBps`, surplus not credited, only an expired
+  payment with `actually_paid` 0 and no `payin_hash` marked unfunded) are the same in both
+  environments, without simulation in production.
+- NOWPayments: an expired payment whose read names a `payin_hash` is no longer marked
+  unfunded, because the provider saw an incoming transaction. It stays held for review.
+- NOWPayments: production receipts use decoder version `nowpayments-direct-v1`; sandbox and
+  synthetic receipts keep `nowpayments-direct-synthetic-v1`.
+- NOWPayments: unchanged from 0.6.0 and now documented, a `failed` payment stays held for an
+  operator even with `actually_paid` 0. The provider documents `failed` only as an error of
+  some kind and does not say whether funds arrived, so it is not proof of an unpaid payment.
+  The `payin_hash` guard above only applies to authenticated reads, because the IPN does
+  not carry `payin_hash`.
+- The packed-consumer check runs the production suite against the installed archive too.
+
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
 This release is breaking for code that switches over `EvidenceFlag` and for Get Modular

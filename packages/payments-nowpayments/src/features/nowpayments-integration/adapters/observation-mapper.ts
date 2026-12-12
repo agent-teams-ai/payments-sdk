@@ -8,9 +8,9 @@ import type {
   TransactionObservation,
   VerifiedInput,
 } from "@agent-teams/payments-core";
+import { environmentProfile } from "./environment.js";
 import { NumberToken, parseExactObject } from "./receipt.js";
 
-export const NOWPAYMENTS_SYNTHETIC_PROFILE = "nowpayments-direct-synthetic-v1";
 const unknown = { presence: "unknown" } as const;
 const observed = <T>(value: T): Field<T> => ({ presence: "known", value });
 export const directAsset = "usdttrc20";
@@ -267,10 +267,18 @@ function adverseDirectPaymentRef(
   return terminalOrUnqualified || contradictory ? transactionRef : undefined;
 }
 
-/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received.
- * A missing or non-zero `actually_paid` is not proof that nothing arrived. */
+/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received and no
+ * incoming transaction named (`payin_hash` absent or null). A missing or non-zero `actually_paid`,
+ * or any `payin_hash`, is not proof that nothing arrived. A `failed` payment is never unpaid here:
+ * the provider documents it only as an error of some kind, not as final, and it does not say
+ * whether funds arrived, so it stays held for an operator. */
 function unpaidExpiry(payload: Record<string, unknown>): boolean {
-  return payload["payment_status"] === "expired" && decimal(payload["actually_paid"]) === "0";
+  const payin = payload["payin_hash"];
+  return (
+    payload["payment_status"] === "expired" &&
+    decimal(payload["actually_paid"]) === "0" &&
+    (payin === undefined || payin === null)
+  );
 }
 
 /** A valid signed notification only wakes authenticated acquisition.
@@ -338,19 +346,14 @@ export function directReceipt(
   const representationDigest = digest(retainedRepresentation);
   // The collection policy is part of the receipt identity: the same provider bytes read under
   // another policy are a different evaluation and must not deduplicate into the earlier one.
-  const receiptId = digest([
-    scope,
-    authority.kind,
-    representationDigest,
-    NOWPAYMENTS_SYNTHETIC_PROFILE,
-    policy,
-  ]);
+  const { decoderVersion } = environmentProfile(scope.environment);
+  const receiptId = digest([scope, authority.kind, representationDigest, decoderVersion, policy]);
   const occurredAt = providerTime(payload["updated_at"]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
     representationDigest,
-    decoderVersion: NOWPAYMENTS_SYNTHETIC_PROFILE,
+    decoderVersion,
     apiProfile: collectionProfile(payload, policy),
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
