@@ -681,6 +681,55 @@ void test("unfunded terminal evidence is published only while no funds were seen
   assert.ok(!completed.flags.includes("unfunded_terminal"));
 });
 
+// The release permission follows provider order. A read already reduced before a stale or undated
+// unfunded notice keeps it off, a newer notice still grants it, and a read admitted earlier but
+// processed after the notice withdraws it.
+void test("unfunded release follows provider order and processing order", async () => {
+  const pending = { status: "pending", statusMeaning: { kind: "not_completed" } } as const;
+  const unfunded = (ref: string, id: string, occurredAt?: string): VerifiedInput => ({
+    ...input(
+      {
+        kind: "unsupported",
+        reason: "adverse_provider_evidence",
+        transactionRef: ref,
+        source: { ...source(id), ...(occurredAt === undefined ? {} : { occurredAt }) },
+      },
+      ref,
+    ),
+    adverseUnfunded: true,
+  });
+  const released = async (context: ReturnType<typeof setup>, intentId: string) => {
+    const read = (await context.payments.readPurchase("buyer", intentId))?.transactions[0];
+    assert.ok(read);
+    assert.equal(read.completion, undefined);
+    return read.flags.includes("unfunded_terminal");
+  };
+  for (const [occurredAt, expected] of [
+    ["2025-12-31T00:00:00Z", false],
+    [undefined, false],
+    ["2026-01-02T00:00:00Z", true],
+  ] as const) {
+    const context = setup(),
+      checkout = await purchase(context);
+    await observe(context, transaction(checkout.transactionRef, "read-first", "one_time", pending));
+    await context.payments.ingestVerifiedInput(
+      unfunded(checkout.transactionRef, "expiry", occurredAt),
+    );
+    await context.payments.processInbox("expiry");
+    assert.equal(await released(context, checkout.intentId), expected, String(occurredAt));
+  }
+
+  const context = setup(),
+    checkout = await purchase(context);
+  const early = transaction(checkout.transactionRef, "read-early", "one_time", pending);
+  assert.equal((await context.payments.ingestVerifiedInput(input(early))).kind, "succeeded");
+  await context.payments.ingestVerifiedInput(unfunded(checkout.transactionRef, "expiry"));
+  await context.payments.processInbox("expiry");
+  assert.equal(await released(context, checkout.intentId), true);
+  assert.equal(await context.payments.processInbox("read-early"), "processed");
+  assert.equal(await released(context, checkout.intentId), false);
+});
+
 // unfunded_terminal only permits releasing an order. Any later input that names the transaction,
 // even one that is quarantined or is not a transaction read, withdraws it at admission, and the
 // withdrawal never completes the payment or clears the adverse hold.

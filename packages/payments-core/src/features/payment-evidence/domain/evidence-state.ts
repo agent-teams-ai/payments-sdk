@@ -5,6 +5,7 @@ import type {
   SubscriptionAggregate,
   PaymentState,
 } from "./model.js";
+import { compareTime } from "./values.js";
 
 type FlaggedEvidence = ProfileEvidenceHolds & { flags: EvidenceFlag[] };
 
@@ -39,15 +40,39 @@ export function setCurrentProfileFlags(target: FlaggedEvidence, flags: EvidenceF
   target.flags = [...new Set([...target.retainedFlags, ...target.currentProfileFlags])];
 }
 
+/** newestKnownFact reports whether an adverse fact is at least as new as every provider read
+ * already reduced for the transaction. A fact without a valid provider time is not newer than an
+ * existing read, so a stale unfunded notice cannot hide funds an earlier-processed read showed. */
+function newestKnownFact(
+  aggregate: TransactionAggregate,
+  occurredAt: string | undefined,
+): boolean {
+  if (aggregate.current === undefined) {
+    return true;
+  }
+  if (occurredAt === undefined) {
+    return false;
+  }
+  try {
+    return compareTime(occurredAt, aggregate.current.version) >= 0;
+  } catch {
+    return false;
+  }
+}
+
 /** retainAdverseFunding keeps `unfunded_terminal` only while every adverse fact retained for a
- * transaction says the provider collected nothing. The first funded or unqualified adverse fact
- * clears it for good. */
+ * transaction says the provider collected nothing and no newer provider read was reduced before
+ * it. The first funded, unqualified or stale adverse fact clears it for good. */
 export function retainAdverseFunding(
   aggregate: TransactionAggregate,
-  input: Readonly<{ adverseUnfunded?: true }>,
+  input: Readonly<{ adverseUnfunded?: true; source: Readonly<{ occurredAt?: string }> }>,
 ): void {
   const first = aggregate.pendingAdverse.length === 0;
-  if (input.adverseUnfunded === true && (first || aggregate.flags.includes("unfunded_terminal"))) {
+  if (
+    input.adverseUnfunded === true &&
+    newestKnownFact(aggregate, input.source.occurredAt) &&
+    (first || aggregate.flags.includes("unfunded_terminal"))
+  ) {
     flag(aggregate, "unfunded_terminal");
   } else {
     removeFlag(aggregate, "unfunded_terminal");

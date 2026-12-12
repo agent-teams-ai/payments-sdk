@@ -27,8 +27,10 @@
   collected nothing; the flag is published only while every retained adverse fact is
   unfunded and no completion or adjustment exists, so a consumer can release an order
   that can no longer be paid. Any later input that names the transaction withdraws the
-  flag for good when it is admitted, even if it is quarantined later, because a late
-  deposit can first appear as an ordinary in-flight read or notification.
+  flag for good when it is admitted or processed, even if it is quarantined, because a
+  late deposit can first appear as an ordinary in-flight read or notification. An unfunded
+  fact older than, or undated against, a provider read already reduced for the
+  transaction never sets the flag.
   Code that switches over `EvidenceFlag` exhaustively must handle the new value.
 - NOWPayments refuses a signed IPN whose number lexeme denotes a different value than
   the number form its signature covers.

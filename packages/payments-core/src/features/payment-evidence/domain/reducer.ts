@@ -150,8 +150,8 @@ function retainReplayCustody(state: PaymentState, input: VerifiedInput): void {
   }
 }
 
-/** withdrawUnfundedOnActivity runs when an input is admitted, before it can be processed,
- * quarantined or fail reduction. Any input that names a transaction and is not itself an unfunded
+/** withdrawUnfundedOnActivity runs when an input is admitted and again when it is processed,
+ * before it can be quarantined or fail reduction. Any input that names a transaction and is not itself an unfunded
  * terminal fact may show funds arriving, for example a late deposit seen in flight. Withdrawing
  * `unfunded_terminal` only removes the consumer's permission to release the order; it never grants,
  * completes or clears `pending_adverse`. */
@@ -406,6 +406,9 @@ export function processInput(
     return "duplicate";
   }
   record.attempts += 1;
+  // An input admitted before an unfunded fact may be processed after it. Withdraw again here,
+  // before the conflict, notification, held and failure paths can return.
+  withdrawUnfundedOnActivity(state, record.input);
   if (record.conflict) {
     record.state = "quarantined";
     record.issue = "conflicting_input";

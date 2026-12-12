@@ -193,6 +193,15 @@ function wireVersion(value: unknown): string | undefined {
   }
 }
 
+/** providerTime reads `updated_at` as the API's ISO time or the IPN's epoch milliseconds, so an
+ * adverse notice carries the provider time Core needs to order it against earlier reads. */
+function providerTime(value: unknown): string | undefined {
+  if (value instanceof NumberToken && /^[1-9][0-9]{12}$/u.test(value.source)) {
+    return new Date(Number(value.source)).toISOString();
+  }
+  return wireVersion(value);
+}
+
 export function mapDirectPayment(
   payload: Record<string, unknown>,
   source: EvidenceSource,
@@ -336,7 +345,7 @@ export function directReceipt(
     NOWPAYMENTS_SYNTHETIC_PROFILE,
     policy,
   ]);
-  const occurredAt = wireVersion(payload["updated_at"]);
+  const occurredAt = providerTime(payload["updated_at"]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
