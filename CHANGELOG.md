@@ -1,15 +1,32 @@
 # Changelog
 
-## Unreleased - NOWPayments production factory (source candidate)
+## Unreleased - Paddle line tax split and NOWPayments production factory
 
-Nothing changes for the four release packages. The private NOWPayments candidate only adds
-to its public API, and sandbox and synthetic receipt identities stay the same. Behavior
-changes in the candidate only make it stricter: an expiry naming a `payin_hash` stays held
-and a `transport` that is not a function is refused. Error messages that said "sandbox" now
-name NOWPayments instead (for example `NOWPayments API key required`, `NOWPayments requires
-its owned HTTPS webhook endpoint` and the IPN verification errors); none of them ever
-contained a secret. `readSandboxPayment` now checks the API base before the payment id.
+The Paddle line tax split is breaking for Get Modular bindings, so the next release is a
+minor one. The private NOWPayments candidate only adds to its public API, and sandbox and
+synthetic receipt identities stay the same. Behavior changes in the candidate only make it
+stricter: an expiry naming a `payin_hash` stays held and a `transport` that is not a
+function is refused. Error messages that said "sandbox" now name NOWPayments instead (for
+example `NOWPayments API key required`, `NOWPayments requires its owned HTTPS webhook
+endpoint` and the IPN verification errors); none of them ever contained a secret.
+`readSandboxPayment` now checks the API base before the payment id.
 
+- Paddle lines carry Paddle's tax split (decoder profile 4). `ProviderLine` and completion
+  lines gain an optional `breakdown` with `subtotal`, `discount` and `tax` in the line
+  currency, next to `amount`, which stays the paid line total. Paddle's subtotal is before
+  discount and tax and already excludes the tax of a tax-inclusive price, so a consumer can
+  check a line against its own price whether tax was added on top or included. Core holds a
+  line whose split is negative or in another currency and otherwise passes it through; it
+  never compares the split with a price. `LineBreakdown` is exported from
+  `@agent-teams/payments-core`.
+- Completions and replays without a split stay valid. A transaction whose completion was
+  already retained keeps that completion, so its later evidence revisions still carry no
+  split, and a later read that reports one is not a conflict.
+- Get Modular: `Configuration` advances to revision 4, `Read` and `Processing` to revision
+  5 and `Delivery` to revision 3, because their ports carry `ProviderLine` or
+  `CompletionFact`. Rebuild bindings against the new revisions; a Host that hands in its
+  own `PaymentProvider` or `PaymentStore` recompiles it. `Checkout`, `Management` and the
+  observation contracts are unchanged.
 - NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
   It is a separate contract from the sandbox factory: it requires the production
   NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any

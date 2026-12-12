@@ -11,6 +11,7 @@ import type {
   CollectionMethod,
   EvidenceSource,
   Field,
+  LineBreakdown,
   Money,
   Observation,
   PaymentScope,
@@ -210,11 +211,21 @@ function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLi
               lineProration.provenance === "schema_assumed_null",
           )
         : unknown();
+    // Paddle's line subtotal is before discount and tax, and for a tax-inclusive price it already
+    // excludes the included tax (a 10.00 inclusive price at 10% is 9.09 + 0.91). Raw and mapped
+    // totals share these keys. An unreadable split is left out instead of holding the line.
+    const totals = record(line["totals"]),
+      split = field<LineBreakdown>(() => ({
+        subtotal: exactMoney(totals["subtotal"], code),
+        discount: exactMoney(totals["discount"], code),
+        tax: exactMoney(totals["tax"], code),
+      }));
     return {
       providerLineRef,
       providerPriceRef,
       quantity,
-      amount: exactMoney(record(line["totals"])["total"], code),
+      amount: exactMoney(totals["total"], code),
+      ...(split.presence === "known" ? { breakdown: split.value } : {}),
       billingCycle: cycleField,
       trial: nonTrial(get(price, mode, "trial_period", "trialPeriod"), mode),
       proration: combinedProration,

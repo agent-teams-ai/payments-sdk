@@ -444,6 +444,78 @@ void test("normal API-only one-time completion can prove profile with unknown op
   assert.equal(result.transactions[0].completion.lines[0]?.benefitSlotId, "benefit");
 });
 
+void test("a reported line tax split reaches the completion, and a split in another currency holds it", async () => {
+  const taxOnTop = {
+    subtotal: money("USD", "1000"),
+    discount: money("USD", "0"),
+    tax: money("USD", "200"),
+  };
+  for (const [breakdown, completes] of [
+    [taxOnTop, true],
+    [{ ...taxOnTop, tax: money("EUR", "200") }, false],
+  ] as const) {
+    const context = setup(),
+      checkout = await purchase(context),
+      observation = transaction(checkout.transactionRef, `split-${completes}`, "one_time", {
+        total: yes(money("USD", "1200")),
+      });
+    if (observation.lines.presence !== "known") {
+      throw new Error("Fixture");
+    }
+    await observe(context, {
+      ...observation,
+      lines: yes(
+        observation.lines.value.map((line) => ({
+          ...line,
+          amount: money("USD", "1200"),
+          breakdown,
+        })),
+      ),
+    });
+    const aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
+      ?.transactions[0];
+    assert.ok(aggregate);
+    assert.deepEqual(aggregate.completion?.lines[0]?.breakdown, completes ? taxOnTop : undefined);
+    assert.equal(aggregate.flags.includes("catalog_mismatch"), !completes);
+  }
+});
+
+void test("a completion retained without a split survives a later read that reports one", async () => {
+  const context = setup(),
+    checkout = await purchase(context),
+    withSplit = (receiptId: string, subtotal: string, tax: string) => {
+      const observation = transaction(checkout.transactionRef, receiptId);
+      if (observation.lines.presence !== "known") {
+        throw new Error("Fixture");
+      }
+      const breakdown = {
+        subtotal: money("USD", subtotal),
+        discount: money("USD", "0"),
+        tax: money("USD", tax),
+      };
+      return {
+        ...observation,
+        lines: yes(observation.lines.value.map((line) => ({ ...line, breakdown }))),
+      };
+    },
+    read = async () =>
+      (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0];
+  await observe(context, transaction(checkout.transactionRef, "before-upgrade"));
+  const retained = (await read())?.completion;
+  assert.ok(retained);
+  assert.equal(retained.lines[0]?.breakdown, undefined);
+  await observe(context, withSplit("after-upgrade", "833", "167"));
+  let aggregate = await read();
+  assert.ok(aggregate);
+  assert.ok(!aggregate.flags.includes("conflict"));
+  assert.deepEqual(aggregate.completion, retained);
+  await observe(context, withSplit("other-split", "900", "100"));
+  aggregate = await read();
+  assert.ok(aggregate);
+  assert.ok(aggregate.flags.includes("conflict"));
+  assert.deepEqual(aggregate.completion, retained);
+});
+
 void test("zero-value commercial policy, management completion and trials remain distinct", async () => {
   for (const allowed of [false, true]) {
     const context = setup("one_time", allowed),
