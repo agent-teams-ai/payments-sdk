@@ -18,10 +18,12 @@ export {
 export { maxSandboxBodyBytes } from "../adapters/receipt.js";
 export { verifySandboxIpn } from "../adapters/webhook.js";
 export {
+  createNowPaymentsProductionProvider,
   createNowPaymentsProvider,
   createNowPaymentsSandboxProvider,
 } from "../adapters/provider.js";
 export type {
+  NowPaymentsProductionOptions,
   NowPaymentsProvider,
   NowPaymentsSandboxOptions,
   NowPaymentsSyntheticOptions,

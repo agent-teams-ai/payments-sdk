@@ -21,9 +21,10 @@ to the reconstructed source, not inherited from the preserved distributions.
 The frozen plan lists plan change and proration as outside the v1 public commands. The
 owner later accepted mid-period plan changes for GetTok's Upgrade and Downgrade buttons:
 one monthly item, `prorated_now` for an upgrade and `next_renewal` for a downgrade,
-delivered in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) together
-with the line tax split of [PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41).
-The [0.7 migration guide](migrations/0.7.md) describes the contract. Quantity, multi-item
+delivered in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) on top of
+the line tax split that 0.7 released from
+[PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41). The
+[0.8 migration guide](migrations/0.8.md) describes the contract. Quantity, multi-item
 and trial changes stay outside the supported profile.
 
 ## Plan traceability
@@ -88,10 +89,13 @@ Automated tests use the actual SDK with network-disabled synthetic HTTP response
 and real PostgreSQL; logical independent-owner restore tests do not prove a
 physical restore. See [deployment gates](qualification.md#deployment-and-credential-gates).
 
-GitHub prerelease archives are the configured delivery channel. A manifest version
-and a successful dry run do not establish npm publication. The npm route through
-the shared trusted publisher and its one-time owner setup are in
-[npm publication](releasing.md#npm-publication); nothing counts as published until
-that run's registry evidence exists.
+npm is the default install route and GitHub prerelease archives are the verified
+candidate channel. The shared trusted publisher published `0.6.0` on 2026-12-12
+with provenance and moved `latest` to it; see
+[npm publication](releasing.md#npm-publication). A manifest version and a
+successful dry run still do not establish npm publication: a later version counts
+as published only once its own run's registry evidence exists.
 
-The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures in SDK 0.6.0. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.
+The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures since SDK 0.6.0. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.
+
+SDK 0.7.0 adds `createNowPaymentsProductionProvider` to the candidate, a separate production contract pinned to the production origin from a typed environment table. It refuses sandbox scope and every sandbox-only setting, and the sandbox factory still refuses production scope. Local fixtures cover the origin separation, production IPN verification and the `actually_paid` rule; a `failed` payment stays held for an operator in both environments. Production stays NOT QUALIFIED: no real production payment has been made, and the consumer must keep it closed until one small real payment confirms the rule and the owner enables it.

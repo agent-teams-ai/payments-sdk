@@ -15,11 +15,13 @@ export type PurchaseProjectionRenderer = Readonly<{
 export type PurchaseProjectionDisplay = Readonly<{ current: () => PurchaseProjectionState }>;
 
 const identity = "agent-teams/payments/observation";
-// Contracts whose values carry transaction flags advanced to revision 2 with the 0.6 flag union
-// and to revision 3 with the `plan_change` completion classification.
+// Contracts whose values carry transaction flags advanced to revision 2 with the 0.6 flag union.
+// The reader returns the full `PurchaseRead`, whose provider lines and completion lines gained
+// the optional tax split in 0.7, so it is revision 3. The completion summary of the projection
+// and the full read carry the classification, so all four advanced once more with `plan_change`.
 export const PurchaseReader = defineContract<PurchaseReadPort>()({
   id: `${identity}/reader`,
-  revision: 3,
+  revision: 4,
 });
 export const ProjectionConfiguration = defineContract<PurchaseProjectionOptions>()({
   id: `${identity}/configuration`,

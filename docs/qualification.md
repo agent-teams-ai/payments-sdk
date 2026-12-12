@@ -24,12 +24,15 @@ generated RPC client or cross-language native binding requirement.
   applicable to the current embedded TypeScript API. Do not introduce a
   generic generator, service process or Foundation runtime import.
 - **Compatibility:** the four releasable packages (`payments-core`,
-  `payments-paddle`, `payments-postgres`, `payments-get-modular`) are
-  unpublished source candidates at the version in their manifests and ship only
-  as GitHub release-candidate tarballs. `payments-nowpayments` is a private
-  workspace package that the release tooling refuses to release. Existing
-  package boundaries and version history must remain intact; packed-consumer
-  evidence does not imply an npm release or production deployment.
+  `payments-paddle`, `payments-postgres`, `payments-get-modular`) are 0.x
+  packages that advance together; a breaking change is a minor release with a
+  changelog entry and a migration guide. They are published to npm through the
+  shared trusted publisher starting from `0.6.0`. The version in their manifests
+  is a source candidate until its own Release candidate and Publish npm runs
+  succeed. `payments-nowpayments` is a private workspace package that the
+  release tooling refuses to release. Existing package boundaries and version
+  history must remain intact; packed-consumer evidence does not imply an npm
+  release or production deployment.
 - **Tooling gap:** the current workspace still pins the legacy development
   graph Foundation `3.0.0`, FMS `0.3.0`, Stack `0.1.1`. This is not the
   current reviewed v5 graph and is not silently upgraded by this documentation

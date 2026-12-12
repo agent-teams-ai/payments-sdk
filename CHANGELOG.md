@@ -2,17 +2,11 @@
 
 ## Unreleased
 
-- Paddle lines carry Paddle's tax split (decoder profile 4). `ProviderLine` and completion
-  lines gain an optional `breakdown` with `subtotal`, `discount` and `tax` in the line
-  currency, next to `amount`, which stays the paid line total. Paddle's subtotal is before
-  discount and tax and already excludes the tax of a tax-inclusive price, so a consumer can
-  check a line against its own price whether tax was added on top or included. Core holds a
-  line whose split is negative or in another currency and otherwise passes it through; it
-  never compares the split with a price. `LineBreakdown` is exported from
-  `@agent-teams/payments-core`.
-- Completions and replays without a split stay valid. A transaction whose completion was
-  already retained keeps that completion, so its later evidence revisions still carry no
-  split, and a later read that reports one is not a conflict.
+Mid-period plan changes are breaking for code that switches over SDK unions and for Get
+Modular bindings, so the next release is a minor one. The
+[0.8 migration guide](docs/migrations/0.8.md) lists every step. There is no database
+schema change.
+
 - Add `changePlan` to move a monthly binding to another monthly catalog price mid-period.
   `prorated_now` bills the prorated difference at once and is meant for upgrades;
   `next_renewal` switches without billing, so the next renewal bills the new price, and is
@@ -34,14 +28,14 @@
   optional credit. A renewal bills the plan of the last confirmed change whose period
   ended by its start, so a late copy of an earlier renewal keeps its own plan, or the
   target of the latest change when it bills exactly that price before the subscription
-  update confirming the change arrives. The binding
-  `offer` stays the plan the current period is paid for: an immediate change moves it once
-  the provider shows the new price, a renewal-time change only once the next period is
-  observed, so an upgrade scheduled for the renewal grants nothing before it is paid.
-  The binding's `planChanges`, also published in `subscription_complete` evidence, stays
-  bounded: a change the provider never applied is dropped when the next one is sent, and
-  from twelve changes on each new change sheds the oldest ones of ended periods when that
-  leaves the held, paid and renewing plan unchanged.
+  update confirming the change arrives. The binding `offer` stays the plan the current
+  period is paid for: an immediate change moves it once the provider shows the new price,
+  a renewal-time change only once the next period is observed, so an upgrade scheduled
+  for the renewal grants nothing before it is paid. The binding's `planChanges`, also
+  published in `subscription_complete` evidence, stays bounded: a change the provider
+  never applied is dropped when the next one is sent, and from twelve changes on each new
+  change sheds the oldest ones of ended periods when that leaves the held, paid and
+  renewing plan unchanged.
 - Paddle: `changePlan` sends one target item with `prorated_immediately` and
   `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
   Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.
@@ -51,14 +45,73 @@
   optional plan-change fields. `ChangePlan`, `PlanChangeOutcome`, `PlanChangeBilling`,
   `PlanChangeTerms`, `BindingPlanChange`, `PlanChangeCompletion` and `ProrationTerms` are
   exported.
-- Breaking for Get Modular bindings, so the next release is a minor one: `Configuration`
-  advances to revision 4, `Read` and `Processing` to revision 5 and `Delivery` to
-  revision 3, because their ports carry `ProviderLine` or `CompletionFact`. `Checkout`
-  and `Management` advance to revision 3 because their results carry `ErrorCode`, and
-  `Management` gains `changePlan`. The observation `reader`, `view`, `renderer` and
-  `display` contracts advance to revision 3 for the new classification. Rebuild bindings
-  against the new revisions; a Host that hands in its own `PaymentProvider` or
-  `PaymentStore` recompiles it. See the [0.7 migration guide](docs/migrations/0.7.md).
+- Get Modular: `Configuration` advances to revision 5, `Read` and `Processing` to revision
+  6 and `Delivery` to revision 4, because their ports carry plan-change records or
+  `CompletionFact`. `Checkout` and `Management` advance to revision 3 because their
+  results carry `ErrorCode`, and `Management` gains `changePlan`. The observation `reader`
+  advances to revision 4 and `view`, `renderer` and `display` to revision 3, because the
+  full read and the projection's completion summary carry the classification. Rebuild
+  bindings against the new revisions; a Host that hands in its own `PaymentProvider` or
+  `PaymentStore` recompiles it.
+
+## 0.7.0 - Paddle line tax split and NOWPayments production factory
+
+The Paddle line tax split is breaking for Get Modular bindings, so this is a minor
+release. The [0.7 migration guide](docs/migrations/0.7.md) lists every step. There is no
+database schema change, and completions retained by 0.6 stay as they are.
+
+The private NOWPayments candidate only adds to its public API, and sandbox and
+synthetic receipt identities stay the same. Behavior changes in the candidate only make it
+stricter: an expiry naming a `payin_hash` stays held and a `transport` that is not a
+function is refused. Error messages that said "sandbox" now name NOWPayments instead (for
+example `NOWPayments API key required`, `NOWPayments requires its owned HTTPS webhook
+endpoint` and the IPN verification errors); none of them ever contained a secret.
+`readSandboxPayment` now checks the API base before the payment id.
+
+- Paddle lines carry Paddle's tax split (decoder profile 4). `ProviderLine` and completion
+  lines gain an optional `breakdown` with `subtotal`, `discount` and `tax` in the line
+  currency, next to `amount`, which stays the paid line total. Paddle's subtotal is before
+  discount and tax and already excludes the tax of a tax-inclusive price, so a consumer can
+  check a line against its own price whether tax was added on top or included. Core holds a
+  line whose split is negative or in another currency and otherwise passes it through; it
+  never compares the split with a price. `LineBreakdown` is exported from
+  `@agent-teams/payments-core`.
+- Completions and replays without a split stay valid. A transaction whose completion was
+  already retained keeps that completion, so its later evidence revisions still carry no
+  split, and a later read that reports one is not a conflict.
+- Get Modular: `Configuration` advances to revision 4, `Read` and `Processing` to revision
+  5 and `Delivery` to revision 3, because their ports carry `ProviderLine` or
+  `CompletionFact`. The observation `reader` advances to revision 3, because it returns
+  the full `PurchaseRead` with those lines. Rebuild bindings against the new revisions; a
+  Host that hands in its own `PaymentProvider` or `PaymentStore` recompiles it.
+  `Checkout`, `Management` and the other observation contracts are unchanged.
+- NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
+  It is a separate contract from the sandbox factory: it requires the production
+  NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any
+  `transport`, and has no URL option. Both merchant factories take their API base from one
+  typed environment table (`https://api-sandbox.nowpayments.io/v1` and
+  `https://api.nowpayments.io/v1`), so no configuration value can point one factory at the
+  other origin. The SDK cannot tell which account a key belongs to, so consumers keep
+  separate secrets per environment. Payments are still created at a fixed rate with
+  `is_fee_paid_by_user` defaulting to `true`, and the collection rules (`actually_paid`
+  against `pay_amount`, `underpaymentToleranceBps`, surplus not credited, only an expired
+  payment with `actually_paid` 0 and no `payin_hash` marked unfunded) are the same in both
+  environments, without simulation in production.
+- NOWPayments: an expired payment whose read names a `payin_hash` is no longer marked
+  unfunded, because the provider saw an incoming transaction. It stays held for review.
+- NOWPayments: production receipts use decoder version `nowpayments-direct-v1`; sandbox and
+  synthetic receipts keep `nowpayments-direct-synthetic-v1`.
+- NOWPayments: unchanged from 0.6.0 and now documented, a `failed` payment stays held for an
+  operator even with `actually_paid` 0. The provider documents `failed` only as an error of
+  some kind and does not say whether funds arrived, so it is not proof of an unpaid payment.
+  The `payin_hash` guard above only applies to authenticated reads, because the IPN does
+  not carry `payin_hash`.
+- The packed-consumer check runs the production suite against the installed archive too.
+- All four public packages and the private NOWPayments candidate advance to `0.7.0`; the
+  candidate stays private and is not published.
+- The installation guidance starts from npm, where `0.6.0` was the first version published
+  through the shared trusted publisher. Verified GitHub prerelease tarballs stay available
+  for a candidate before its npm run.
 
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
