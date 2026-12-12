@@ -1096,3 +1096,41 @@ void test("opt-in sandbox simulation never relaxes partial or mismatched amounts
     assert.equal(purchase.transactions[0]?.completion, undefined);
   }
 });
+
+void test("receipt identity includes the collection policy, so a changed policy never deduplicates", () => {
+  const body = Buffer.from(sandboxIpn("intent-policy", "finished", 0));
+  const signature = signedRecursive(body.toString());
+  const receipts = [undefined, true].map((simulatedSandboxCollection) => {
+    const provider = createNowPaymentsSandboxProvider({
+      scope: paymentScope,
+      apiKey: "merchant-sandbox-api-key",
+      ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+      feePaidByUser: false,
+      ...(simulatedSandboxCollection === undefined ? {} : { simulatedSandboxCollection }),
+      transport: unexpected,
+      webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+    });
+    const verified = provider.verifyWebhook(body, signature);
+    assert.equal(verified.kind, "succeeded");
+    return verified.value;
+  });
+  const [exact, simulated] = receipts;
+  assert.ok(exact && simulated);
+  assert.equal(exact.source.representationDigest, simulated.source.representationDigest);
+  assert.notEqual(exact.inputId, simulated.inputId);
+  assert.notEqual(exact.source.receiptId, simulated.source.receiptId);
+  assert.equal(exact.adverseTransactionRef, "6180314270");
+  assert.equal(simulated.adverseTransactionRef, undefined);
+  // The identity is stable for the same bytes under the same policy.
+  const again = createNowPaymentsSandboxProvider({
+    scope: paymentScope,
+    apiKey: "merchant-sandbox-api-key",
+    ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
+    feePaidByUser: false,
+    simulatedSandboxCollection: true,
+    transport: unexpected,
+    webhook: { endpointId: "sandbox-endpoint", secret: ipnSecret },
+  }).verifyWebhook(body, signature);
+  assert.equal(again.kind, "succeeded");
+  assert.equal(again.value.inputId, simulated.inputId);
+});

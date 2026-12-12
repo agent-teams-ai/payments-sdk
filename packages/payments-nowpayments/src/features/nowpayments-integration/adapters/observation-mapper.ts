@@ -248,11 +248,14 @@ export function directReceipt(
     body: Buffer.from(bytes).toString("base64"),
   } as const;
   const representationDigest = digest(retainedRepresentation);
+  // The collection policy is part of the receipt identity: the same provider bytes read under
+  // another policy are a different evaluation and must not deduplicate into the earlier one.
   const receiptId = digest([
     scope,
     authority.kind,
     representationDigest,
     NOWPAYMENTS_SYNTHETIC_PROFILE,
+    policy,
   ]);
   const occurredAt = wireVersion(payload["updated_at"]);
   const source: EvidenceSource = {
