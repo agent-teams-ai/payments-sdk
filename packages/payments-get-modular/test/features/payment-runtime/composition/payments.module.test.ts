@@ -56,7 +56,7 @@ void test("published composition prepares without effects and matches an indepen
     [PaymentsConfiguration, Checkout, Read, Management, Processing, Delivery].map(
       (contract) => contract.revision,
     ),
-    [4, 2, 5, 2, 5, 3],
+    [4, 3, 5, 3, 5, 3],
   );
   const declarations = [paymentsDeclaration, paymentsConfigurationDeclaration];
   checkNamespaces({ namespace: "agent-teams/payments", declarations });
@@ -92,6 +92,7 @@ void test("real isolation exposes segregated immutable capability facets and dis
   assert.deepEqual(Object.keys(built.capabilities[Management.id]), [
     "requestCancellation",
     "openPaymentUpdate",
+    "changePlan",
     "createManagementLink",
   ]);
   assert.deepEqual(Object.keys(built.capabilities[Delivery.id]), [
