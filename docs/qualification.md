@@ -2,6 +2,46 @@
 
 This page describes reproducible evidence and its limits. A test file is not a recorded passing run. Use the exact commit's successful **Checks → Required checks** run and its logs/artifacts as the release evidence. Counts and dates are intentionally not copied here: the workflow result is authoritative, and a later commit needs its own qualification.
 
+## Universal SDK embedded profile
+
+Payments SDK is an **E — embedded library** profile: consumers import the
+provider-neutral TypeScript API and choose only the needed provider, storage
+and optional composition adapters. It is not a hosted service SDK and has no
+generated RPC client or cross-language native binding requirement.
+
+- **Owner:** Payments owns checkout/payment semantics, immutable evidence,
+  idempotency, durable delivery, provider mapping, storage contracts and
+  optional adapter composition. The application owns identity, commercial
+  access, credit/quota policy and usage.
+- **Common mechanisms already in use:** Engineering Foundation is a
+  development-only dependency; the repository uses its quality, source,
+  architecture and package checks. The executable E-profile evidence is
+  `test:packed` and `test:packed:npm`, which install the actual archives of
+  the four releasable packages, plus the separate NOWPayments candidate
+  archive, into independent consumers; `release:dry-run` verifies the package
+  release plan without publishing.
+- **Generation decision:** no Protobuf/Buf generation or native binding is
+  applicable to the current embedded TypeScript API. Do not introduce a
+  generic generator, service process or Foundation runtime import.
+- **Compatibility:** the four releasable packages (`payments-core`,
+  `payments-paddle`, `payments-postgres`, `payments-get-modular`) are
+  unpublished source candidates at the version in their manifests and ship only
+  as GitHub release-candidate tarballs. `payments-nowpayments` is a private
+  workspace package that the release tooling refuses to release. Existing
+  package boundaries and version history must remain intact; packed-consumer
+  evidence does not imply an npm release or production deployment.
+- **Tooling gap:** the current workspace still pins the legacy development
+  graph Foundation `3.0.0`, FMS `0.3.0`, Stack `0.1.1`. This is not the
+  current reviewed v5 graph and is not silently upgraded by this documentation
+  adoption. A Foundation/FMS/Stack upgrade requires its own compatibility
+  plan, exact lock refresh, central admission and full two-Node-floor E2E.
+
+Existing command mapping: `test:packed` and `test:packed:npm` are the
+installed-artifact profile checks; `check` is the complete selected SDK
+qualification route. No redundant `sdk:generate` command is applicable.
+
+## Evidence records
+
 The [SDK 0.3 driver/queue and subscription record](reviews/sdk-0.3-portability/README.md)
 binds earlier complete checks on the then-admitted Node **24.21.0 / 26.11.1**
 floors, production-only package isolation, connected monthly/top-up scenarios,

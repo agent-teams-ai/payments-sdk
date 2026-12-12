@@ -15,6 +15,91 @@ const unknown = { presence: "unknown" } as const;
 const observed = <T>(value: T): Field<T> => ({ presence: "known", value });
 export const directAsset = "usdttrc20";
 
+/** How a provider read proves collection of a fixed USD quote.
+ * The paid USD value comes from the fixed-rate quote: the payment was created for `price_amount`
+ * USD at a frozen rate of `pay_amount` crypto, so receiving that crypto amount pays that price.
+ * `actually_paid_at_fiat` is never proof. The real authenticated GET omits it, and both the
+ * provider's documented IPN example and every observed sandbox IPN report it as 0 for a
+ * `finished` payment (observed 2026-12-11).
+ *
+ * `underpaymentToleranceBps` accepts a short crypto amount down to that many basis points below
+ * the quote, for example a wallet that subtracts its withdrawal fee. Anything shorter is held.
+ * `simulatedSandboxCollection` exists because the NOWPayments sandbox finishes a simulated
+ * payment with `actually_paid` 0. Only the sandbox factory can select it, and it never applies
+ * to a non-zero or partial amount.
+ */
+export type DirectCollectionPolicy = Readonly<{
+  underpaymentToleranceBps: number;
+  simulatedSandboxCollection: boolean;
+}>;
+export const exactCollection: DirectCollectionPolicy = Object.freeze({
+  underpaymentToleranceBps: 0,
+  simulatedSandboxCollection: false,
+});
+/** The largest configurable shortfall: 5 percent of the quoted crypto amount. */
+export const maxUnderpaymentToleranceBps = 500;
+
+/** Receipt API profiles say which collection outcome the evidence carries.
+ * Operators review the surplus of an overpaid completion and the shortfall of a tolerated one
+ * from these profiles and the retained provider body; neither changes the granted quote.
+ */
+export const NOWPAYMENTS_QUOTED_PROFILE = "nowpayments-direct-quoted-v1";
+export const NOWPAYMENTS_OVERPAID_PROFILE = "nowpayments-direct-quoted-overpaid-v1";
+export const NOWPAYMENTS_TOLERATED_PROFILE = "nowpayments-direct-quoted-underpaid-tolerated-v1";
+export const NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE = "nowpayments-direct-sandbox-simulated-v1";
+/** An `expired` payment that received nothing. Its adverse receipt is marked unfunded, so the
+ * consumer can release the order. Any later notification or read of the payment withdraws that
+ * mark, and a later
+ * completion stays under the retained adverse hold until an operator reviews it. */
+export const NOWPAYMENTS_EXPIRED_UNPAID_PROFILE = "nowpayments-direct-expired-unpaid-v1";
+
+/** Collection compares the received crypto amount with the quoted one. */
+type Collection = "exact" | "overpaid" | "tolerated" | "short" | "simulated" | "unproven";
+
+// Exact decimal comparison: both lexemes are normalized by `decimal` to at most 30 fraction digits.
+function scaled(text: string): bigint {
+  const [whole, fraction = ""] = text.split(".");
+  return BigInt(whole ?? "0") * 10n ** 30n + BigInt(fraction.padEnd(30, "0"));
+}
+
+/** collection classifies the crypto amount a payload reports against its own quoted amount. */
+function collection(payload: Record<string, unknown>, policy: DirectCollectionPolicy): Collection {
+  const expected = decimal(payload["pay_amount"]);
+  const actual = decimal(payload["actually_paid"]);
+  if (expected === undefined || actual === undefined || expected === "0") {
+    return "unproven";
+  }
+  const fiat = payload["actually_paid_at_fiat"];
+  if (
+    policy.simulatedSandboxCollection &&
+    payload["payment_status"] === "finished" &&
+    actual === "0" &&
+    (fiat === undefined || decimal(fiat) === "0")
+  ) {
+    // A simulated sandbox completion stands for the full fixed quote; nothing else is relaxed.
+    return "simulated";
+  }
+  const quoted = scaled(expected);
+  const received = scaled(actual);
+  if (received === quoted) {
+    return "exact";
+  }
+  if (received > quoted) {
+    return "overpaid";
+  }
+  // received >= quoted * (1 - bps / 10000), without division.
+  return received * 10_000n >= quoted * BigInt(10_000 - policy.underpaymentToleranceBps)
+    ? "tolerated"
+    : "short";
+}
+
+/** paidInFull reports whether a collection pays the whole fixed quote. */
+function paidInFull(value: Collection): boolean {
+  return (
+    value === "exact" || value === "overpaid" || value === "tolerated" || value === "simulated"
+  );
+}
+
 // The asset ticker specifies Tron; a separately supplied network must agree.
 // This is a conservative synthetic profile, not live network qualification.
 export function compatibleDirectNetwork(payload: Record<string, unknown>): boolean {
@@ -74,7 +159,7 @@ function statusMeaning(
   status: string,
   payload: Record<string, unknown>,
   price: Money | undefined,
-  paid: Money | undefined,
+  collected: Collection,
 ): TransactionObservation["statusMeaning"] {
   if (!compatibleDirectDenomination(payload)) {
     return { kind: "unsupported" };
@@ -82,21 +167,16 @@ function statusMeaning(
   if (["waiting", "confirming", "confirmed", "sending", "failed", "expired"].includes(status)) {
     return { kind: "not_completed" };
   }
-  const amount = decimal(payload["pay_amount"]);
-  const actual = decimal(payload["actually_paid"]);
-  // Synthetic conservative rule: explicit gross fiat proof and exact asset amount;
-  // never equate requested price or net payout with actual collection.
+  // Production rule: the fixed USD quote is paid when the provider reports the payment
+  // `finished` (or `partially_paid` within the configured tolerance) and the received
+  // crypto amount covers the quoted amount. Net `outcome_amount` is never used.
   const settled =
-    status === "finished" &&
+    (status === "finished" || (status === "partially_paid" && collected === "tolerated")) &&
+    paidInFull(collected) &&
     price !== undefined &&
-    paid !== undefined &&
-    price.minorUnits === paid.minorUnits &&
-    BigInt(paid.minorUnits) > 0n &&
+    BigInt(price.minorUnits) > 0n &&
     payload["price_currency"] === "usd" &&
     payload["pay_currency"] === directAsset &&
-    amount !== undefined &&
-    amount !== "0" &&
-    amount === actual &&
     wireId(payload["order_id"]) !== undefined;
   return settled ? { kind: "completed" } : { kind: "unsupported" };
 }
@@ -113,9 +193,19 @@ function wireVersion(value: unknown): string | undefined {
   }
 }
 
+/** providerTime reads `updated_at` as the API's ISO time or the IPN's epoch milliseconds, so an
+ * adverse notice carries the provider time Core needs to order it against earlier reads. */
+function providerTime(value: unknown): string | undefined {
+  if (value instanceof NumberToken && /^[1-9][0-9]{12}$/u.test(value.source)) {
+    return new Date(Number(value.source)).toISOString();
+  }
+  return wireVersion(value);
+}
+
 export function mapDirectPayment(
   payload: Record<string, unknown>,
   source: EvidenceSource,
+  policy: DirectCollectionPolicy = exactCollection,
 ): TransactionObservation {
   const transactionRef = wireId(payload["payment_id"]);
   const version = wireVersion(payload["updated_at"]);
@@ -129,15 +219,16 @@ export function mapDirectPayment(
     throw new Error("Unversioned or invalid direct-payment observation");
   }
   const price = payload["price_currency"] === "usd" ? usd(payload["price_amount"]) : undefined;
-  const paid =
-    payload["price_currency"] === "usd" ? usd(payload["actually_paid_at_fiat"]) : undefined;
+  const collected = collection(payload, policy);
+  // A full collection proves exactly the quoted price; any other read proves no paid total.
+  const paid = paidInFull(collected) ? price : undefined;
   const correlation = wireId(payload["order_id"]);
   return {
     kind: "transaction",
     transactionRef,
     version,
     status,
-    statusMeaning: statusMeaning(status, payload, price, paid),
+    statusMeaning: statusMeaning(status, payload, price, collected),
     origin: unknown,
     customerRef: unknown,
     subscriptionRef: unknown,
@@ -152,27 +243,34 @@ export function mapDirectPayment(
 
 /** A signed notification with terminal, unqualified or contradictory evidence remains adverse
  * across later positive API reads. Ordinary in-flight notifications only request acquisition;
- * the authenticated read still must prove the exact collection before completion.
+ * the authenticated read still must prove the quoted collection before completion.
+ * A `finished` or `partially_paid` payment that received less than the tolerated amount is
+ * adverse, so an underpayment waits for an operator instead of a later clean read.
  */
-function adverseDirectPaymentRef(payload: Record<string, unknown>): string | undefined {
+function adverseDirectPaymentRef(
+  payload: Record<string, unknown>,
+  policy: DirectCollectionPolicy,
+): string | undefined {
   const transactionRef = wireId(payload["payment_id"]);
   const status = payload["payment_status"];
   if (transactionRef === undefined || typeof status !== "string") {
     return;
   }
-  const supportedStatuses = ["waiting", "confirming", "confirmed", "sending", "finished"];
-  const expected = decimal(payload["pay_amount"]);
-  const actual = decimal(payload["actually_paid"]);
-  const price = usd(payload["price_amount"]);
-  const paid = usd(payload["actually_paid_at_fiat"]);
-  const assetMismatch = expected !== undefined && actual !== undefined && expected !== actual;
-  const fiatMismatch =
-    price !== undefined && paid !== undefined && price.minorUnits !== paid.minorUnits;
-  const terminalOrUnqualified = !supportedStatuses.includes(status);
-  const contradictory =
-    !compatibleDirectDenomination(payload) ||
-    (status === "finished" && (assetMismatch || fiatMismatch));
+  const inFlight = ["waiting", "confirming", "confirmed", "sending"];
+  const collected = collection(payload, policy);
+  const settledStatus = status === "finished" || status === "partially_paid";
+  const terminalOrUnqualified = !inFlight.includes(status) && !settledStatus;
+  const underpaid =
+    settledStatus &&
+    (collected === "short" || (status === "partially_paid" && collected !== "tolerated"));
+  const contradictory = !compatibleDirectDenomination(payload) || underpaid;
   return terminalOrUnqualified || contradictory ? transactionRef : undefined;
+}
+
+/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received.
+ * A missing or non-zero `actually_paid` is not proof that nothing arrived. */
+function unpaidExpiry(payload: Record<string, unknown>): boolean {
+  return payload["payment_status"] === "expired" && decimal(payload["actually_paid"]) === "0";
 }
 
 /** A valid signed notification only wakes authenticated acquisition.
@@ -199,10 +297,37 @@ function notification(
   };
 }
 
+/** collectionProfile names the collection outcome a receipt carries, so the consumer can audit it.
+ * Only a payment the sandbox finished without any crypto carries the simulated profile.
+ */
+function collectionProfile(
+  payload: Record<string, unknown>,
+  policy: DirectCollectionPolicy,
+): string {
+  if (unpaidExpiry(payload)) {
+    return NOWPAYMENTS_EXPIRED_UNPAID_PROFILE;
+  }
+  const settledStatus =
+    payload["payment_status"] === "finished" || payload["payment_status"] === "partially_paid";
+  switch (settledStatus ? collection(payload, policy) : "unproven") {
+    case "simulated":
+      return NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE;
+    case "overpaid":
+      return NOWPAYMENTS_OVERPAID_PROFILE;
+    case "tolerated":
+      return NOWPAYMENTS_TOLERATED_PROFILE;
+    case "exact":
+    case "short":
+    case "unproven":
+      return NOWPAYMENTS_QUOTED_PROFILE;
+  }
+}
+
 export function directReceipt(
   scope: PaymentScope,
   bytes: Uint8Array,
   authority: Pick<EvidenceSource, "kind" | "verification" | "query">,
+  policy: DirectCollectionPolicy = exactCollection,
 ): VerifiedInput {
   const payload = parseExactObject(bytes, false);
   const retainedRepresentation = {
@@ -211,23 +336,28 @@ export function directReceipt(
     body: Buffer.from(bytes).toString("base64"),
   } as const;
   const representationDigest = digest(retainedRepresentation);
+  // The collection policy is part of the receipt identity: the same provider bytes read under
+  // another policy are a different evaluation and must not deduplicate into the earlier one.
   const receiptId = digest([
     scope,
     authority.kind,
     representationDigest,
     NOWPAYMENTS_SYNTHETIC_PROFILE,
+    policy,
   ]);
-  const occurredAt = wireVersion(payload["updated_at"]);
+  const occurredAt = providerTime(payload["updated_at"]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
     representationDigest,
     decoderVersion: NOWPAYMENTS_SYNTHETIC_PROFILE,
-    apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
+    apiProfile: collectionProfile(payload, policy),
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
-  const adverseRef =
-    authority.kind === "verified_webhook" ? adverseDirectPaymentRef(payload) : undefined;
+  // Contradictory or terminal facts from an authenticated API read are just as
+  // durable as the same facts from a signed IPN. A later positive read must not
+  // erase a previously observed expired/failed/partial/refunded or wrong-asset fact.
+  const adverseRef = adverseDirectPaymentRef(payload, policy);
   let observation: Observation;
   if (adverseRef !== undefined) {
     observation = {
@@ -238,7 +368,7 @@ export function directReceipt(
     };
   } else {
     try {
-      observation = notification(payload, source) ?? mapDirectPayment(payload, source);
+      observation = notification(payload, source) ?? mapDirectPayment(payload, source, policy);
     } catch {
       const transactionRef = wireId(payload["payment_id"]);
       observation = {
@@ -256,5 +386,6 @@ export function directReceipt(
     observation,
     retainedRepresentation,
     ...(adverseRef === undefined ? {} : { adverseTransactionRef: adverseRef }),
+    ...(adverseRef !== undefined && unpaidExpiry(payload) ? { adverseUnfunded: true } : {}),
   };
 }

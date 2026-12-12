@@ -357,6 +357,10 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
           "rejected",
         );
         assert.deepEqual((await provider.verifyWebhook(body, "malformed")).kind, "rejected");
+        assert.deepEqual(
+          (await provider.verifyWebhook(body, sign(body, Math.floor(Date.now() / 1000) + 60))).kind,
+          "rejected",
+        );
         const historical: VerifiedInput = {
           ...input,
           source: {
@@ -365,6 +369,24 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
           },
         };
         assert.equal(provider.normalizeVerifiedWebhook(historical).source.eventId, paddleIds.event);
+        const priorDecoder: VerifiedInput = {
+          ...historical,
+          source: {
+            ...historical.source,
+            sdkVersion: "3.10.0",
+            decoderVersion: "paddle-supported-profile/2",
+          },
+        };
+        const projection = provider.normalizeVerifiedWebhook(priorDecoder);
+        assert.equal(priorDecoder.source.decoderVersion, "paddle-supported-profile/2");
+        assert.equal(projection.source.decoderVersion, "paddle-supported-profile/3");
+        assert.equal(projection.source.sdkVersion, "3.10.0");
+        assert.equal(projection.inputId, priorDecoder.inputId);
+        assert.deepEqual(projection.retainedRepresentation, priorDecoder.retainedRepresentation);
+        assert.deepEqual(projection.observation, {
+          ...priorDecoder.observation,
+          source: projection.source,
+        });
         const changed = { ...historical, retainedRepresentation: { rawBody: `${body} ` } };
         assert.throws(() => provider.normalizeVerifiedWebhook(changed), /digest mismatch/u);
         const otherDestination = createPaddleProvider({
@@ -372,6 +394,49 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
           webhook: { ...options.webhook, secret: "wrong-secret" },
         });
         assert.equal((await otherDestination.verifyWebhook(body, signature)).kind, "rejected");
+      },
+    );
+
+    await t.test(
+      "signed simulations retain diagnostics without payment, subscription or adverse authority in either environment",
+      async () => {
+        for (const environment of ["sandbox", "production"] as const) {
+          const receiver = createPaddleProvider({
+            ...options,
+            scope: { ...scope, environment },
+          });
+          for (const [type, data] of [
+            ["transaction.completed", transactionFixture()],
+            ["subscription.updated", subscriptionFixture()],
+            ["adjustment.updated", adjustmentFixture()],
+            ["transaction.future_event", { id: paddleIds.transaction }],
+          ] as const) {
+            const body = JSON.stringify({
+              ...eventFixture(type, data),
+              event_id: "ntfsimevt_01j00000000000000000000001",
+            });
+            const input = succeeded(await receiver.verifyWebhook(body, sign(body)));
+            assert.equal(input.source.eventId, "ntfsimevt_01j00000000000000000000001");
+            assert.equal(input.source.eventType, type);
+            assert.deepEqual(input.observation, {
+              kind: "unsupported",
+              reason: "simulated_event",
+              source: input.source,
+            });
+            assert.deepEqual(inputRoutes(input), []);
+            assert.equal(input.adverseTransactionRef, undefined);
+            assert.deepEqual(input.retainedRepresentation, { rawBody: body });
+            assert.deepEqual(receiver.normalizeVerifiedWebhook(input), input);
+            assert.equal((await receiver.verifyWebhook(`${body} `, sign(body))).kind, "rejected");
+          }
+        }
+        for (const id of ["ntfsimevt_short", "ntfsimevt_01J00000000000000000000001", "evt_short"]) {
+          const body = JSON.stringify({ ...eventFixture(), event_id: id });
+          assert.deepEqual(await provider.verifyWebhook(body, sign(body)), {
+            kind: "rejected",
+            code: "validation",
+          });
+        }
       },
     );
 
@@ -665,6 +730,20 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
           .intercept({ path: /^\/transactions\??$/u, method: "POST" })
           .reply(503, "<html>not json</html>");
         assert.equal((await provider.createCheckout(input)).kind, "outcome_unknown");
+        pool
+          .intercept({ path: /^\/transactions\??$/u, method: "POST" })
+          .reply(429, "<html>gateway response</html>");
+        assert.equal((await provider.createCheckout(input)).kind, "outcome_unknown");
+        for (const detail of [undefined, 429]) {
+          pool.intercept({ path: /^\/transactions\??$/u, method: "POST" }).reply(429, {
+            error: { type: "request_error", code: "too_many_requests", detail },
+          });
+          assert.deepEqual(await provider.createCheckout(input), {
+            kind: "rejected",
+            code: "rate_limited",
+            diagnostic: { providerCode: "too_many_requests" },
+          });
+        }
         pool.intercept({ path: /^\/transactions\??$/u, method: "POST" }).reply(400, {
           error: {
             type: "request_error",

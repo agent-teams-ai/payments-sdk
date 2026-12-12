@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { rawSha256 } from "@agent-teams/payments-core";
 
 export const maxSandboxBodyBytes = 256 * 1024;
 const numericFields = [
@@ -54,10 +54,6 @@ function field(payload: Record<string, unknown>, key: string, allowed: RegExp): 
     return { kind: "string", value };
   }
   return { kind: "redacted" };
-}
-
-export function digest(value: Uint8Array | string): string {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -154,7 +150,7 @@ export function fieldsFrom(payload: Record<string, unknown>): Record<string, Fie
   const order = payload["order_id"];
   fields["order_id"] =
     typeof order === "string"
-      ? { kind: "sha256", value: digest(order) }
+      ? { kind: "sha256", value: rawSha256(order) }
       : order === null
         ? { kind: "null" }
         : Object.hasOwn(payload, "order_id")

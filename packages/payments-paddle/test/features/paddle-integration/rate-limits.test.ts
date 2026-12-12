@@ -85,6 +85,13 @@ void test("official SDK rate hints are absolute and never turn unknown mutations
       assert.equal(result.kind, "outcome_unknown");
       assert.equal("retryAt" in result, false);
     });
+    await t.test("inherited object keys are never documented rejections", async () => {
+      for (const code of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+        api.intercept({ path: /^\/transactions\??$/u, method: "POST" }).reply(400, error(code));
+        const result = await create();
+        assert.equal(result.kind, "outcome_unknown", code);
+      }
+    });
     await t.test(
       "invalid retry timings are omitted rather than propagated or throwing",
       async () => {
@@ -97,6 +104,33 @@ void test("official SDK rate hints are absolute and never turn unknown mutations
           assert.equal(result.code, "rate_limited");
           assert.equal(result.retryAt, undefined);
         }
+      },
+    );
+    await t.test(
+      "one mutation sends one request for structured and non-JSON HTTP 429",
+      async () => {
+        let calls = 0;
+        let unexpected = false;
+        api
+          .intercept({ path: /^\/transactions\??$/u, method: "POST" })
+          .reply(() => {
+            calls += 1;
+            return {
+              statusCode: 429,
+              data: unexpected
+                ? "<html>gateway response</html>"
+                : JSON.stringify(error("too_many_requests")),
+              responseOptions: { headers: { "retry-after": "60" } },
+            };
+          })
+          .persist();
+        assert.equal((await create()).kind, "rejected");
+        assert.equal(calls, 1);
+        unexpected = true;
+        const unknown = await create();
+        assert.equal(unknown.kind, "outcome_unknown");
+        assert.equal("retryAt" in unknown, false);
+        assert.equal(calls, 2);
       },
     );
     agent.assertNoPendingInterceptors();

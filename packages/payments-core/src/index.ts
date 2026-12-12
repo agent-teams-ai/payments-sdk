@@ -5,6 +5,7 @@ export {
   createPayments,
   canonicalJson,
   digest,
+  rawSha256,
   scopeKey,
   sameScope,
   assertScope,

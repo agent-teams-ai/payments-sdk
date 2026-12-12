@@ -13,6 +13,10 @@ The SDK keeps payment state separate from commercial access, credit accounting a
 
 Trials, mixed baskets/seats, plan-change/proration commands, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the supported command profile. Unsupported external changes remain observable and can hold fulfillment; they are not silently accepted. See [architecture and guarantees](docs/architecture.md).
 
+## Universal SDK profile
+
+Payments SDK follows the **E — embedded library** profile in the [organization Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md). Its local package/consumer evidence and current toolchain limitations are recorded in [qualification](docs/qualification.md#universal-sdk-embedded-profile).
+
 ## Choose your packages
 
 | Package | Use it for |
@@ -24,7 +28,7 @@ Trials, mixed baskets/seats, plan-change/proration commands, pause/resume, manua
 
 For Paddle with durable storage, choose core + Paddle + PostgreSQL. The PostgreSQL root requires neither `pg` nor `pg-boss`: select the optional `/node-postgres` driver wrapper and `/pg-boss` transport explicitly, or supply the adapter-owned database and transactional transport contracts. The driver wrapper can borrow an existing host pool, including one used by Drizzle. Get Modular is optional for every other package; observation hooks do not replace durable financial delivery.
 
-All four packages currently declare **`0.5.0`** and emit ESM JavaScript and declarations. This version is **not published to npm**. Build this checkout, or use matching verified prerelease tarballs when available. The [release and installation guide](docs/releasing.md) covers checksums, package overrides and installation; the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts and Get Modular revision changes. Earlier changes remain in the [changelog](CHANGELOG.md).
+All four packages currently declare **`0.5.1`** and emit ESM JavaScript and declarations. This version is **not published to npm**. Build this checkout, or use matching verified prerelease tarballs when available. The [release and installation guide](docs/releasing.md) covers checksums, package overrides and installation; the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts and Get Modular revision changes. Earlier changes remain in the [changelog](CHANGELOG.md).
 
 **Current qualification:** Linux Node **24.22.1 LTS** and **26.12.1** are the corrected runtime floors. The [0.4 source candidate](docs/qualification.md#sdk-04-source-candidate) has its own fresh qualification; [older hosted baselines](docs/qualification.md#reviewed-hosted-baselines) remain bound to their recorded sources. Each revision requires its own checks; deployment and Paddle-account gates remain separate. See [runtime admission status](docs/runtime-security-admission.md) and [qualification](docs/qualification.md) before production use.
 

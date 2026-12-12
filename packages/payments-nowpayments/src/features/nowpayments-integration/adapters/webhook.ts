@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { digest, NumberToken, parseExactObject } from "./receipt.js";
+import { rawSha256 } from "@agent-teams/payments-core";
+import { NumberToken, parseExactObject } from "./receipt.js";
 
 // webhook.ts verifies NOWPayments IPN signatures while keeping callback bytes separate from paid facts.
 // The parser retains exact numeric tokens and rejects duplicate keys before canonicalization. This adapter applies
@@ -10,6 +11,33 @@ import { digest, NumberToken, parseExactObject } from "./receipt.js";
 // unsupported keys, excessive nesting, and non-finite numbers remain unqualified until authentic sandbox samples
 // establish their serialization.
 
+/** No qualified IPN amount, identifier or time needs a longer number lexeme; receipt fields accept at
+ * most 100 integer and 100 fraction digits. Longer tokens are refused before any parsing. */
+const maxIpnNumberLength = 256;
+
+/** exactDecimal renders a JSON number lexeme as sign, significant digits and a power of ten, so two
+ * lexemes compare equal exactly when they denote the same decimal value. */
+function exactDecimal(source: string): string | undefined {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(source);
+  if (match === null) {
+    return;
+  }
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] = match;
+  const digits = `${whole}${fraction}`.replace(/^0+/u, "");
+  // Strip trailing zeros with a linear scan: this runs on unauthenticated IPN bytes before the
+  // signature check, and an unanchored `0+$` regex is quadratic on long runs of zeros.
+  let end = digits.length;
+  while (end > 0 && digits.charCodeAt(end - 1) === 48) {
+    end -= 1;
+  }
+  const significant = digits.slice(0, end);
+  if (significant === "") {
+    return "0";
+  }
+  const power = Number(exponent) - fraction.length + (digits.length - significant.length);
+  return `${sign}${significant}e${power}`;
+}
+
 /**
  * canonicalIpnValue converts the exact parser's nested receipt into the value used by the provider's
  * JSON.stringify/HMAC profile. It normalizes numeric tokens through Node's Number representation and
@@ -19,9 +47,18 @@ import { digest, NumberToken, parseExactObject } from "./receipt.js";
  */
 function canonicalIpnValue(value: unknown): unknown {
   if (value instanceof NumberToken) {
+    if (value.source.length > maxIpnNumberLength) {
+      throw new Error("Sandbox IPN number is longer than any qualified value");
+    }
     const numeric = Number(value.source);
     if (!Number.isFinite(numeric)) {
       throw new Error("Unsupported non-finite sandbox IPN number");
+    }
+    // The signature covers Node's number form, while amounts are read from the exact lexeme. A
+    // lexeme with more precision than that form would keep a genuine signature but change the
+    // amount, so only lexemes that denote exactly the signed value are accepted.
+    if (exactDecimal(value.source) !== exactDecimal(String(numeric))) {
+      throw new Error("Sandbox IPN number does not match its signed value");
     }
     return numeric;
   }
@@ -59,6 +96,6 @@ export function verifySandboxIpn(
   return {
     qualification: "NOT_QUALIFIED",
     signatureMatched: timingSafeEqual(expected, Buffer.from(signature, "hex")),
-    bodySha256: digest(bytes),
+    bodySha256: rawSha256(bytes),
   };
 }

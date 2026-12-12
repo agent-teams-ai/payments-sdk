@@ -639,12 +639,172 @@ void test("adverse T1 admission invalidates an already prepared completion reduc
   const aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];
   assert.deepEqual(aggregate?.pendingAdverse, ["refund"]);
+  assert.ok(aggregate.flags.includes("pending_adverse"));
   await context.payments.processInbox("refund");
-  assert.deepEqual(
-    (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0]
-      ?.pendingAdverse,
-    [],
-  );
+  const cleared = (await context.payments.readPurchase("buyer", checkout.intentId))
+    ?.transactions[0];
+  assert.ok(cleared);
+  assert.deepEqual(cleared.pendingAdverse, []);
+  assert.ok(!cleared.flags.includes("pending_adverse"));
+});
+
+void test("unfunded terminal evidence is published only while no funds were seen", async () => {
+  const unfunded = (ref: string, id: string): VerifiedInput => {
+    const unsupported: Observation = {
+      kind: "unsupported",
+      reason: "adverse_provider_evidence",
+      transactionRef: ref,
+      source: source(id),
+    };
+    return { ...input(unsupported, ref), adverseUnfunded: true };
+  };
+  const context = setup(),
+    checkout = await purchase(context);
+  await context.payments.ingestVerifiedInput(unfunded(checkout.transactionRef, "expired-unpaid"));
+  await context.payments.processInbox("expired-unpaid");
+  const expired = (await context.payments.readPurchase("buyer", checkout.intentId))
+    ?.transactions[0];
+  assert.ok(expired);
+  assert.ok(expired.flags.includes("unfunded_terminal"));
+
+  // A completion proves collected funds, so the same unfunded fact is not published next to it.
+  const paid = setup(),
+    settled = await purchase(paid),
+    observation = transaction(settled.transactionRef, "paid");
+  await paid.payments.ingestVerifiedInput(input(observation));
+  await paid.payments.processInbox("paid");
+  await paid.payments.ingestVerifiedInput(unfunded(settled.transactionRef, "late-expiry"));
+  await paid.payments.processInbox("late-expiry");
+  const completed = (await paid.payments.readPurchase("buyer", settled.intentId))?.transactions[0];
+  assert.ok(completed?.completion);
+  assert.ok(completed.flags.includes("pending_adverse"));
+  assert.ok(!completed.flags.includes("unfunded_terminal"));
+});
+
+async function released(context: ReturnType<typeof setup>, intentId: string): Promise<boolean> {
+  const read = (await context.payments.readPurchase("buyer", intentId))?.transactions[0];
+  assert.ok(read);
+  assert.equal(read.completion, undefined);
+  return read.flags.includes("unfunded_terminal");
+}
+
+// The release permission follows provider order. A read already reduced before a stale or undated
+// unfunded notice keeps it off, a newer notice still grants it, and a read admitted earlier but
+// processed after the notice withdraws it.
+void test("unfunded release follows provider order and processing order", async () => {
+  const pending = { status: "pending", statusMeaning: { kind: "not_completed" } } as const;
+  const unfunded = (ref: string, id: string, occurredAt?: string): VerifiedInput => ({
+    ...input(
+      {
+        kind: "unsupported",
+        reason: "adverse_provider_evidence",
+        transactionRef: ref,
+        source: { ...source(id), ...(occurredAt === undefined ? {} : { occurredAt }) },
+      },
+      ref,
+    ),
+    adverseUnfunded: true,
+  });
+  for (const [occurredAt, expected] of [
+    ["2025-12-31T00:00:00Z", false],
+    [undefined, false],
+    ["2026-01-02T00:00:00Z", true],
+  ] as const) {
+    const context = setup(),
+      checkout = await purchase(context);
+    await observe(context, transaction(checkout.transactionRef, "read-first", "one_time", pending));
+    await context.payments.ingestVerifiedInput(
+      unfunded(checkout.transactionRef, "expiry", occurredAt),
+    );
+    await context.payments.processInbox("expiry");
+    assert.equal(await released(context, checkout.intentId), expected, String(occurredAt));
+  }
+
+  const context = setup(),
+    checkout = await purchase(context);
+  const early = transaction(checkout.transactionRef, "read-early", "one_time", pending);
+  assert.equal((await context.payments.ingestVerifiedInput(input(early))).kind, "succeeded");
+  await context.payments.ingestVerifiedInput(unfunded(checkout.transactionRef, "expiry"));
+  await context.payments.processInbox("expiry");
+  assert.equal(await released(context, checkout.intentId), true);
+  assert.equal(await context.payments.processInbox("read-early"), "processed");
+  assert.equal(await released(context, checkout.intentId), false);
+});
+
+// unfunded_terminal only permits releasing an order. Any later input that names the transaction,
+// even one that is quarantined or is not a transaction read, withdraws it at admission, and the
+// withdrawal never completes the payment or clears the adverse hold.
+void test("a later input naming the transaction withdraws unfunded release, even in quarantine", async () => {
+  const pending = { status: "pending", statusMeaning: { kind: "not_completed" } } as const;
+  const raw = (receiptId: string, stableEnvelopeDigest: string): EvidenceSource => ({
+    ...source(receiptId),
+    kind: "verified_webhook",
+    eventId: "same-late-event",
+    stableEnvelopeDigest,
+    verification: { verifiedAt: at, endpointId: "endpoint", rawBodyDigest: digest(receiptId) },
+  });
+  const cases: ReadonlyArray<
+    (ref: string) => Readonly<{ later: VerifiedInput[]; outcome: string }>
+  > = [
+    (ref) => ({
+      later: [
+        input({
+          kind: "unsupported",
+          reason: "unqualified_observation",
+          transactionRef: ref,
+          source: source("late-unsupported"),
+        }),
+      ],
+      outcome: "late-unsupported",
+    }),
+    (ref) => ({
+      later: [
+        input(
+          transaction("other-transaction", "late-a", "one_time", {
+            ...pending,
+            source: raw("late-a", "a"),
+          }),
+        ),
+        input(transaction(ref, "late-b", "one_time", { ...pending, source: raw("late-b", "b") })),
+      ],
+      outcome: "late-b",
+    }),
+  ];
+  for (const later of cases) {
+    const context = setup(),
+      checkout = await purchase(context);
+    const expired: VerifiedInput = {
+      ...input(
+        {
+          kind: "unsupported",
+          reason: "adverse_provider_evidence",
+          transactionRef: checkout.transactionRef,
+          source: source("expired-unpaid"),
+        },
+        checkout.transactionRef,
+      ),
+      adverseUnfunded: true,
+    };
+    await context.payments.ingestVerifiedInput(expired);
+    await context.payments.processInbox("expired-unpaid");
+    let read = (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0];
+    assert.ok(read?.flags.includes("unfunded_terminal") === true);
+
+    const { later: inputs, outcome } = later(checkout.transactionRef);
+    for (const item of inputs) {
+      await context.payments.ingestVerifiedInput(item);
+    }
+    const processed = await context.payments.processInbox(outcome);
+    if (outcome === "late-b") {
+      assert.equal(processed, "quarantined");
+    }
+    read = (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0];
+    assert.ok(read);
+    assert.ok(!read.flags.includes("unfunded_terminal"), outcome);
+    assert.ok(read.flags.includes("pending_adverse"), outcome);
+    assert.ok(read.pendingAdverse.includes("expired-unpaid"), outcome);
+    assert.equal(read.completion, undefined, outcome);
+  }
 });
 
 void test("bounded evidence overflow publishes held control with original facts retained", async () => {

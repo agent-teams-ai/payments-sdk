@@ -7,6 +7,7 @@ import type {
   TransactionAggregate,
   SubscriptionAggregate,
 } from "../domain/model.js";
+import { transactionFlags } from "../domain/evidence-state.js";
 import type { StoredPurchaseRead, StoredSubscriptionRead } from "./models/payment-models.js";
 import type {
   OperationObservation,
@@ -93,6 +94,7 @@ export function bindingSnapshot(binding: SubscriptionBinding): SubscriptionBindi
   });
 }
 function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransactionRead {
+  const flags = transactionFlags(transaction);
   return {
     transactionRef: transaction.transactionRef,
     revision: transaction.revision,
@@ -100,7 +102,7 @@ function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransac
     observations: transaction.observations,
     adjustments: transaction.adjustments,
     pendingAdverse: transaction.pendingAdverse,
-    flags: transaction.flags,
+    flags,
     ...(transaction.currentProfileFlags === undefined
       ? {}
       : { currentProfileFlags: transaction.currentProfileFlags }),

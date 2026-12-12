@@ -1,7 +1,7 @@
 /**
  * Synthetic API1 fixtures derived from Paddle Billing's documented response schemas.
  * No recording, credentials, customer contact data, or production identifiers are present.
- * They are passed through the real SDK3.10 constructors by the MockAgent suite.
+ * They are passed through the real SDK3.13 constructors by the MockAgent suite.
  */
 export const paddleIds = {
   transaction: "txn_01j00000000000000000000001",
