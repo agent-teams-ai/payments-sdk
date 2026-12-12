@@ -6,7 +6,7 @@ Start with the smallest route that answers your task. The [agent instructions](.
 
 | Task | Start here |
 | --- | --- |
-| Install or integrate | [Getting started](getting-started.md), [releasing](releasing.md), [migration 0.5](migrations/0.5.md), [migration 0.6](migrations/0.6.md) |
+| Install or integrate | [Getting started](getting-started.md), [releasing](releasing.md), [migration 0.5](migrations/0.5.md), [migration 0.6](migrations/0.6.md), [migration 0.7](migrations/0.7.md) |
 | Understand guarantees and boundaries | [Architecture](architecture.md), [developer stack](developer-stack.md) |
 | Plan or resume implementation | [Implementation plan](implementation-plan.md), [status](implementation-status.md), [SDK hardening](public-sdk-hardening.md) |
 | Change persistence or transport | [Storage portability](storage-portability.md), [queue transport](queue-transport.md) |
@@ -17,7 +17,7 @@ Start with the smallest route that answers your task. The [agent instructions](.
 
 ## Document organization
 
-- [Migrations](migrations/): version-specific instructions, including [0.4](migrations/0.4.md), [0.5](migrations/0.5.md) and [0.6](migrations/0.6.md).
+- [Migrations](migrations/): version-specific instructions, including [0.4](migrations/0.4.md), [0.5](migrations/0.5.md), [0.6](migrations/0.6.md) and [0.7](migrations/0.7.md).
 - [Reviews and qualification evidence](reviews/): historical reviews, receipts and experiments. Read the relevant dated evidence only; a past result does not qualify a new version.
 - [Changelog](../CHANGELOG.md): release history.
 

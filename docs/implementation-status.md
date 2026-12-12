@@ -78,12 +78,13 @@ Automated tests use the actual SDK with network-disabled synthetic HTTP response
 and real PostgreSQL; logical independent-owner restore tests do not prove a
 physical restore. See [deployment gates](qualification.md#deployment-and-credential-gates).
 
-GitHub prerelease archives are the configured delivery channel. A manifest version
-and a successful dry run do not establish npm publication. The npm route through
-the shared trusted publisher and its one-time owner setup are in
-[npm publication](releasing.md#npm-publication); nothing counts as published until
-that run's registry evidence exists.
+npm is the default install route and GitHub prerelease archives are the verified
+candidate channel. The shared trusted publisher published `0.6.0` on 2026-12-12
+with provenance and moved `latest` to it; see
+[npm publication](releasing.md#npm-publication). A manifest version and a
+successful dry run still do not establish npm publication: a later version counts
+as published only once its own run's registry evidence exists.
 
-The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures in SDK 0.6.0. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.
+The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures since SDK 0.6.0. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.
 
-The candidate source after 0.6.0 adds `createNowPaymentsProductionProvider`, a separate production contract pinned to the production origin from a typed environment table. It refuses sandbox scope and every sandbox-only setting, and the sandbox factory still refuses production scope. Local fixtures cover the origin separation, production IPN verification and the `actually_paid` rule; a `failed` payment stays held for an operator in both environments. Production stays NOT QUALIFIED: no real production payment has been made, and the consumer must keep it closed until one small real payment confirms the rule and the owner enables it.
+SDK 0.7.0 adds `createNowPaymentsProductionProvider` to the candidate, a separate production contract pinned to the production origin from a typed environment table. It refuses sandbox scope and every sandbox-only setting, and the sandbox factory still refuses production scope. Local fixtures cover the origin separation, production IPN verification and the `actually_paid` rule; a `failed` payment stays held for an operator in both environments. Production stays NOT QUALIFIED: no real production payment has been made, and the consumer must keep it closed until one small real payment confirms the rule and the owner enables it.

@@ -25,7 +25,8 @@ import {
 import { fixture } from "../../payment-runtime/composition/fixtures.ts";
 
 void test("the optional projection has independent declared read/configuration wiring and independent run inputs", async () => {
-  // Contracts that carry transaction flags moved to revision 2 with the 0.6 flag union.
+  // Contracts that carry transaction flags moved to revision 2 with the 0.6 flag union. The
+  // reader returns full provider and completion lines, so the 0.7 line tax split moved it to 3.
   assert.deepEqual(
     [
       PurchaseReader,
@@ -35,7 +36,7 @@ void test("the optional projection has independent declared read/configuration w
       ProjectionRenderer,
       ProjectionDisplay,
     ].map((contract) => contract.revision),
-    [2, 1, 2, 1, 2, 2],
+    [3, 1, 2, 1, 2, 2],
   );
   let calls = 0;
   const prepared = await assemblyFor<PurchaseObservationCapabilities>().prepare({

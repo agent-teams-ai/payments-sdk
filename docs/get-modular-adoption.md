@@ -120,12 +120,13 @@ empty domain layers or inferred business contexts in this integration package.
 Public reads are detached, readonly snapshots, and audited stream selection
 exchanges a target-bound opaque `version`. `Read` and `Processing` are
 contract revision 5, `Configuration` revision 4 and `Delivery` revision 3:
-0.6 changed the evidence flag union and `VerifiedInput`, and the optional line
-tax split later changed `ProviderLine` and completion lines. The
+0.6 changed the evidence flag union and `VerifiedInput`, and 0.7 added the
+optional line tax split to `ProviderLine` and completion lines. The
 provider and store ports carry these types; `Checkout` and `Management` stay at
-revision 2. The observation `reader`, `view`, `renderer` and `display`
-contracts carry transaction flags and are revision 2; its `configuration` and
-`commands` stay at revision 1. Capability function
+revision 2. The observation `reader` returns the full `PurchaseRead` with those
+lines and is revision 3. The `view`, `renderer` and `display` contracts carry
+transaction flags but only completion and status summaries, so they stay at
+revision 2; its `configuration` and `commands` stay at revision 1. Capability function
 properties are checked contravariantly, so a replacement that requires a
 narrower buyer identifier or an extra checkout precondition is rejected.
 The version is optimistic concurrency evidence, never operator authorization.

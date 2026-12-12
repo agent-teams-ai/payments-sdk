@@ -16,9 +16,11 @@ export type PurchaseProjectionDisplay = Readonly<{ current: () => PurchaseProjec
 
 const identity = "agent-teams/payments/observation";
 // Contracts whose values carry transaction flags advanced to revision 2 with the 0.6 flag union.
+// The reader returns the full `PurchaseRead`, whose provider lines and completion lines gained
+// the optional tax split in 0.7, so it is revision 3. The projection keeps only summaries.
 export const PurchaseReader = defineContract<PurchaseReadPort>()({
   id: `${identity}/reader`,
-  revision: 2,
+  revision: 3,
 });
 export const ProjectionConfiguration = defineContract<PurchaseProjectionOptions>()({
   id: `${identity}/configuration`,

@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased - Paddle line tax split and NOWPayments production factory
+## 0.7.0 - Paddle line tax split and NOWPayments production factory
 
-The Paddle line tax split is breaking for Get Modular bindings, so the next release is a
-minor one. The private NOWPayments candidate only adds to its public API, and sandbox and
+The Paddle line tax split is breaking for Get Modular bindings, so this is a minor
+release. The [0.7 migration guide](docs/migrations/0.7.md) lists every step. There is no
+database schema change, and completions retained by 0.6 stay as they are.
+
+The private NOWPayments candidate only adds to its public API, and sandbox and
 synthetic receipt identities stay the same. Behavior changes in the candidate only make it
 stricter: an expiry naming a `payin_hash` stays held and a `transport` that is not a
 function is refused. Error messages that said "sandbox" now name NOWPayments instead (for
@@ -24,9 +27,10 @@ endpoint` and the IPN verification errors); none of them ever contained a secret
   split, and a later read that reports one is not a conflict.
 - Get Modular: `Configuration` advances to revision 4, `Read` and `Processing` to revision
   5 and `Delivery` to revision 3, because their ports carry `ProviderLine` or
-  `CompletionFact`. Rebuild bindings against the new revisions; a Host that hands in its
-  own `PaymentProvider` or `PaymentStore` recompiles it. `Checkout`, `Management` and the
-  observation contracts are unchanged.
+  `CompletionFact`. The observation `reader` advances to revision 3, because it returns
+  the full `PurchaseRead` with those lines. Rebuild bindings against the new revisions; a
+  Host that hands in its own `PaymentProvider` or `PaymentStore` recompiles it.
+  `Checkout`, `Management` and the other observation contracts are unchanged.
 - NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
   It is a separate contract from the sandbox factory: it requires the production
   NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any
@@ -49,6 +53,11 @@ endpoint` and the IPN verification errors); none of them ever contained a secret
   The `payin_hash` guard above only applies to authenticated reads, because the IPN does
   not carry `payin_hash`.
 - The packed-consumer check runs the production suite against the installed archive too.
+- All four public packages and the private NOWPayments candidate advance to `0.7.0`; the
+  candidate stays private and is not published.
+- The installation guidance starts from npm, where `0.6.0` was the first version published
+  through the shared trusted publisher. Verified GitHub prerelease tarballs stay available
+  for a candidate before its npm run.
 
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 

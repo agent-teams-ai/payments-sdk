@@ -31,7 +31,7 @@ export const Checkout = defineContract<PaymentsCheckout>()({
   revision: 2,
 });
 // Read, Processing and Delivery carry provider lines or completion facts, which gained the
-// optional line tax split after 0.6.
+// optional line tax split in 0.7.
 export const Read = defineContract<PaymentsRead>()({
   id: "agent-teams/payments/read",
   revision: 5,
