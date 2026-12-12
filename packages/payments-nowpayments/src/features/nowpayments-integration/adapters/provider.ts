@@ -12,6 +12,7 @@ import {
   readSandboxPayment,
 } from "./api-client.js";
 import type { SandboxReceipt } from "./api-client.js";
+import type { DirectCollectionPolicy } from "./observation-mapper.js";
 import {
   compatibleDirectNetwork,
   decimal,
@@ -38,6 +39,12 @@ export type NowPaymentsSandboxOptions = Readonly<{
   apiKey: string;
   ipnCallbackUrl: string;
   feePaidByUser: boolean;
+  /**
+   * Sandbox only: treat a `finished` payment that the sandbox reports with zero collected
+   * value as the full fixed quote. The NOWPayments sandbox simulates completion without a
+   * deposit and reports `actually_paid` 0. Partial or non-zero mismatched amounts stay held.
+   */
+  simulatedSandboxCollection?: boolean;
   webhook: Readonly<{ endpointId: string; secret: string }>;
   /** Tests inject a bounded transport; deployments use the built-in fetch by default. */
   transport?: typeof fetch;
@@ -55,6 +62,7 @@ type ProviderComposition = Readonly<{
   transport: typeof fetch;
   connection: Readonly<{ base: string; apiKey: string; merchantScope: string }>;
   webhook: Readonly<{ endpointId: string; secret: string }>;
+  collection: DirectCollectionPolicy;
   createPayment: (orderId: string, priceUsd: string) => Promise<SandboxReceipt>;
 }>;
 
@@ -107,10 +115,12 @@ function composeProvider(options: ProviderComposition): NowPaymentsProvider {
       if (receipt.httpStatus !== 200) {
         return { kind: "rejected", code: "unavailable" };
       }
-      const input = directReceipt(scope, receipt.body, {
-        kind: "authenticated_api",
-        query: { transactionRef },
-      });
+      const input = directReceipt(
+        scope,
+        receipt.body,
+        { kind: "authenticated_api", query: { transactionRef } },
+        options.collection,
+      );
       const matchesRequestedTransaction =
         (input.observation.kind === "transaction" &&
           input.observation.transactionRef === transactionRef) ||
@@ -182,14 +192,19 @@ function composeProvider(options: ProviderComposition): NowPaymentsProvider {
         }
         return {
           kind: "succeeded",
-          value: directReceipt(scope, bytes, {
-            kind: "verified_webhook",
-            verification: {
-              verifiedAt: new Date().toISOString(),
-              endpointId: webhook.endpointId,
-              rawBodyDigest: verified.bodySha256,
+          value: directReceipt(
+            scope,
+            bytes,
+            {
+              kind: "verified_webhook",
+              verification: {
+                verifiedAt: new Date().toISOString(),
+                endpointId: webhook.endpointId,
+                rawBodyDigest: verified.bodySha256,
+              },
             },
-          }),
+            options.collection,
+          ),
         };
       } catch {
         return { kind: "rejected", code: "validation" };
@@ -224,6 +239,7 @@ export function createNowPaymentsProvider(
     transport: options.transport,
     connection,
     webhook: options.webhook,
+    collection: "exact",
     createPayment: (orderId, priceUsd) =>
       createSyntheticDirectPayment(
         { ...connection, orderId, priceUsd, asset: directAsset },
@@ -261,6 +277,8 @@ export function createNowPaymentsSandboxProvider(
     options.apiKey.trim() !== options.apiKey ||
     options.apiKey.length > 4096 ||
     typeof options.feePaidByUser !== "boolean" ||
+    (options.simulatedSandboxCollection !== undefined &&
+      typeof options.simulatedSandboxCollection !== "boolean") ||
     /[\r\n]/u.test(options.apiKey) ||
     options.webhook.secret.trim() === "" ||
     /[\r\n]/u.test(options.webhook.secret) ||
@@ -282,6 +300,7 @@ export function createNowPaymentsSandboxProvider(
     transport,
     connection,
     webhook: options.webhook,
+    collection: options.simulatedSandboxCollection === true ? "sandbox_simulated" : "exact",
     createPayment: (orderId, priceUsd) =>
       createSandboxDirectPayment(
         {
