@@ -1,0 +1,119 @@
+import type { OfferSnapshot, PaymentOperation } from "../domain/model.js";
+import type { OperationResult, PlanChangeOutcome } from "./models/payment-models.js";
+import type { ChangePlan } from "./payments-api.js";
+import { validateOffer } from "../domain/reducer.js";
+import { offerPrices } from "../domain/plan-change.js";
+import { assertIdentifier, digest } from "../domain/values.js";
+import type { PaymentRuntimeContext } from "./runtime-context.js";
+import { unavailable } from "./runtime-context.js";
+import { toResult } from "./outcomes.js";
+import { admitAndExecute } from "./subscriptions.js";
+
+type Refusal = Extract<OperationResult<never>, { kind: "rejected" | "unsupported" }>;
+
+/** The target comes from the server catalog: another monthly price in the same currency. */
+function targetRefusal(
+  ctx: PaymentRuntimeContext,
+  source: OfferSnapshot,
+  target: OfferSnapshot | undefined,
+): Refusal | undefined {
+  if (!target) {
+    return { kind: "rejected", code: "catalog_mismatch" };
+  }
+  try {
+    validateOffer(target, ctx.scope);
+  } catch {
+    return { kind: "rejected", code: "catalog_mismatch" };
+  }
+  if (
+    target.profile !== "monthly" ||
+    target.fixedQuote !== undefined ||
+    target.currency !== source.currency
+  ) {
+    return { kind: "rejected", code: "catalog_mismatch" };
+  }
+  return offerPrices(target) === offerPrices(source)
+    ? { kind: "rejected", code: "validation" }
+    : undefined;
+}
+
+function unsupportedBilling(ctx: PaymentRuntimeContext, billing: unknown): Refusal | undefined {
+  const supported = ctx.provider.capabilities.planChange ?? [];
+  if (
+    (billing !== "prorated_now" && billing !== "next_renewal") ||
+    !supported.includes(billing) ||
+    !ctx.provider.changePlan
+  ) {
+    return {
+      kind: "unsupported",
+      capability: `plan_change:${typeof billing === "string" ? billing : "missing"}`,
+    };
+  }
+  return;
+}
+
+/** Admits one idempotent plan change for the buyer's own binding. The request key returns the
+ * original operation; a different command under the same key conflicts. Provider preconditions
+ * are checked again on fresh authority right before the dispatch marker. */
+export async function changePlan(
+  ctx: PaymentRuntimeContext,
+  command: ChangePlan,
+): Promise<OperationResult<PlanChangeOutcome>> {
+  const { store, scope, catalog, newId } = ctx;
+  if (!ctx.accepting) {
+    return unavailable;
+  }
+  for (const id of [command.buyerId, command.bindingId, command.requestKey, command.offerId]) {
+    assertIdentifier(id);
+  }
+  const unsupported = unsupportedBilling(ctx, command.billing);
+  if (unsupported) {
+    return unsupported;
+  }
+  const existing = await store.findRequest(scope, command.buyerId, command.requestKey);
+  if (existing) {
+    return existing.kind === "plan_change" &&
+      existing.subscriptionBindingId === command.bindingId &&
+      existing.planChange?.billing === command.billing &&
+      existing.planChange.targetOffer.offerId === command.offerId
+      ? toResult(existing)
+      : { kind: "rejected", code: "conflict" };
+  }
+  const subscription = await store.readSubscription(scope, command.buyerId, command.bindingId);
+  const ref = subscription?.binding.selectedSubscriptionRef;
+  if (!subscription || !(typeof ref === "string" && ref.length > 0)) {
+    return { kind: "rejected", code: "ownership_mismatch" };
+  }
+  const source = subscription.binding.offer,
+    target = await catalog.resolveOffer(scope, command.offerId);
+  const refusal = targetRefusal(ctx, source, target);
+  if (refusal || !target) {
+    return refusal ?? { kind: "rejected", code: "catalog_mismatch" };
+  }
+  const operation: PaymentOperation = {
+    operationId: newId(),
+    kind: "plan_change",
+    buyerId: command.buyerId,
+    requestKey: command.requestKey,
+    fingerprint: digest([
+      "plan_change",
+      command.buyerId,
+      command.bindingId,
+      command.offerId,
+      command.billing,
+    ]),
+    subscriptionBindingId: command.bindingId,
+    providerSubscriptionRef: ref,
+    intentId: subscription.binding.originatingIntentId,
+    planChange: {
+      billing: command.billing,
+      sourceOffer: structuredClone(source),
+      targetOffer: structuredClone(target),
+    },
+    revision: 1,
+    state: "prepared",
+    attempts: [],
+    audits: [],
+  };
+  return (await admitAndExecute(ctx, operation)) as OperationResult<PlanChangeOutcome>;
+}

@@ -71,6 +71,20 @@ function validateCancellation(operation: PaymentOperation, value: object): void 
   throw new TypeError("Invalid cancellation outcome");
 }
 
+function validatePlanChange(operation: PaymentOperation, value: object): void {
+  const terms = operation.planChange;
+  if (
+    !terms ||
+    !("billing" in value) ||
+    value.billing !== terms.billing ||
+    !("providerPriceRef" in value) ||
+    typeof value.providerPriceRef !== "string" ||
+    value.providerPriceRef !== terms.targetOffer.lines[0]?.providerPriceRef
+  ) {
+    throw new TypeError("Invalid plan change outcome");
+  }
+}
+
 function validateTransfer(transfer: unknown): void {
   if (
     transfer === null ||
@@ -178,6 +192,10 @@ export function successfulOutcomeChanges(
   }
   if (input.operation.kind === "cancellation") {
     validateCancellation(input.operation, value);
+    return {};
+  }
+  if (input.operation.kind === "plan_change") {
+    validatePlanChange(input.operation, value);
     return {};
   }
   const checkout = checkoutOutcome(value);

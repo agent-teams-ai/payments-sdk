@@ -22,6 +22,7 @@ export type TransactionOriginMeaning =
   | "initial_subscription"
   | "recurring_subscription"
   | "payment_method"
+  | "plan_change"
   | "unsupported_profile"
   | "unrecognized";
 
@@ -38,7 +39,9 @@ export function transactionOriginMeaning(origin: string): TransactionOriginMeani
       return "recurring_subscription";
     case transactionOrigins.paymentMethodChange:
       return "payment_method";
+    // Completes only for a plan change this SDK dispatched; any other item change is held.
     case transactionOrigins.subscriptionChange:
+      return "plan_change";
     case transactionOrigins.subscriptionCharge:
     case transactionOrigins.manualSubscriptionRenewal:
     case transactionOrigins.subscriptionTrial:

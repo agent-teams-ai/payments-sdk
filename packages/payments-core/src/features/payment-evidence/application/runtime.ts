@@ -10,6 +10,7 @@ import {
 } from "./queries.js";
 import { startPurchase, executeOperation } from "./operations.js";
 import { requestCancellation, openPaymentUpdate, createManagementLink } from "./subscriptions.js";
+import { changePlan } from "./plan-change.js";
 import { resolveUnknownOperation } from "./resolutions.js";
 import {
   ingestVerifiedInput,
@@ -122,6 +123,9 @@ export function createPaymentRuntime(
     ),
     openPaymentUpdate: tracked(ctx, (...args: Parameters<Payments["openPaymentUpdate"]>) =>
       openPaymentUpdate(ctx, ...args),
+    ),
+    changePlan: tracked(ctx, (...args: Parameters<Payments["changePlan"]>) =>
+      changePlan(ctx, ...args),
     ),
     createManagementLink: tracked(ctx, (...args: Parameters<Payments["createManagementLink"]>) =>
       createManagementLink(ctx, ...args),

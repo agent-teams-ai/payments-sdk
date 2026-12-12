@@ -12,9 +12,11 @@ import type {
   PaymentState,
 } from "./model.js";
 import type { TransactionOriginMeaning } from "./vocabulary.js";
-import { assertIdentifier, compareTime, digest, money } from "./values.js";
+import { assertIdentifier, compareTime, completionFactId, money } from "./values.js";
 import { transactionOriginMeaning } from "./vocabulary.js";
 import { known } from "./observation-fields.js";
+import { billedOffer } from "./plan-change.js";
+import { classifyPlanChange } from "./plan-change-completion.js";
 
 export function transactionStatusFlags(
   observation: Readonly<{ statusMeaning?: TransactionObservation["statusMeaning"] }>,
@@ -449,10 +451,15 @@ export function classifyCompletion(
   if (origin === "payment_method") {
     return { kind: "management" };
   }
-  const intent = state.intents[binding.intentId];
-  if (!intent) {
+  const originating = state.intents[binding.intentId];
+  if (!originating) {
     return { kind: "held", reason: "unresolved_binding" };
   }
+  if (origin === "plan_change") {
+    return classifyPlanChange(state, scope, observation, originating, binding);
+  }
+  const offer = billedOffer(state, observation, originating, origin === "recurring_subscription");
+  const intent = { ...originating, offer };
   const result = resolveProfile(state, observation, intent, binding, origin);
   if (result.kind === "held") {
     return result;
@@ -465,13 +472,7 @@ export function classifyCompletion(
     kind: "commercial",
     ...(holdReason ? { holdReason } : {}),
     fact: {
-      factId: digest([
-        scope.provider,
-        scope.paymentAccountId,
-        scope.environment,
-        observation.transactionRef,
-        "completion",
-      ]),
+      factId: completionFactId(scope, observation.transactionRef),
       scope,
       transactionRef: observation.transactionRef,
       intentId: intent.intentId,

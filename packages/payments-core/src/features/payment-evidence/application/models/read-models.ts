@@ -7,6 +7,8 @@ import type {
   OfferSnapshot,
   OperationKind,
   OperationState,
+  BindingPlanChange,
+  PlanChangeTerms,
   ResolutionAudit,
   SubscriptionObservation,
   TransactionObservation,
@@ -47,6 +49,7 @@ export type PaymentOperationRead = Readonly<{
   subscriptionBindingId?: string;
   providerSubscriptionRef?: string;
   timing?: "now" | "period_end";
+  planChange?: PlanChangeTerms;
   revision: number;
   state: OperationState;
   attempts: readonly PaymentAttemptRead[];
@@ -77,6 +80,7 @@ export type SubscriptionBindingRead = Readonly<{
     at: string;
   }>;
   customerRef: string | null;
+  planChanges?: readonly BindingPlanChange[];
 }>;
 export type PurchaseTransactionRead = Readonly<{
   transactionRef: string;
