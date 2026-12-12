@@ -29,9 +29,10 @@ export const Checkout = defineContract<PaymentsCheckout>()({
   id: "agent-teams/payments/checkout",
   revision: 2,
 });
+// Read, Processing and Delivery carry the evidence flag union or VerifiedInput, which changed in 0.6.
 export const Read = defineContract<PaymentsRead>()({
   id: "agent-teams/payments/read",
-  revision: 3,
+  revision: 4,
 });
 export const Management = defineContract<PaymentsManagement>()({
   id: "agent-teams/payments/management",
@@ -39,11 +40,11 @@ export const Management = defineContract<PaymentsManagement>()({
 });
 export const Processing = defineContract<PaymentsProcessing>()({
   id: "agent-teams/payments/processing",
-  revision: 3,
+  revision: 4,
 });
 export const Delivery = defineContract<PaymentsDelivery>()({
   id: "agent-teams/payments/delivery",
-  revision: 1,
+  revision: 2,
 });
 export interface PaymentsCapabilities extends CapabilitiesOf<
   | typeof PaymentsConfiguration

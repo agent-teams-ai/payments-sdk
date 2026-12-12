@@ -15,9 +15,10 @@ export type PurchaseProjectionRenderer = Readonly<{
 export type PurchaseProjectionDisplay = Readonly<{ current: () => PurchaseProjectionState }>;
 
 const identity = "agent-teams/payments/observation";
+// Contracts whose values carry transaction flags advanced to revision 2 with the 0.6 flag union.
 export const PurchaseReader = defineContract<PurchaseReadPort>()({
   id: `${identity}/reader`,
-  revision: 1,
+  revision: 2,
 });
 export const ProjectionConfiguration = defineContract<PurchaseProjectionOptions>()({
   id: `${identity}/configuration`,
@@ -25,7 +26,7 @@ export const ProjectionConfiguration = defineContract<PurchaseProjectionOptions>
 });
 export const ProjectionView = defineContract<ReadonlyStore<PurchaseProjectionRecord>>()({
   id: `${identity}/view`,
-  revision: 1,
+  revision: 2,
 });
 export const ProjectionCommands = defineContract<PurchaseProjectionCommands>()({
   id: `${identity}/commands`,
@@ -33,11 +34,11 @@ export const ProjectionCommands = defineContract<PurchaseProjectionCommands>()({
 });
 export const ProjectionRenderer = defineContract<PurchaseProjectionRenderer>()({
   id: `${identity}/renderer`,
-  revision: 1,
+  revision: 2,
 });
 export const ProjectionDisplay = defineContract<PurchaseProjectionDisplay>()({
   id: `${identity}/display`,
-  revision: 1,
+  revision: 2,
 });
 export interface PurchaseObservationCapabilities extends CapabilitiesOf<
   | typeof PurchaseReader

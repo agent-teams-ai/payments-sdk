@@ -117,9 +117,13 @@ Observation owns scheduling, latest-only loading, subscription detachment and
 physical load settlement. The Host retains resource controls. There are no
 empty domain layers or inferred business contexts in this integration package.
 
-`Read` and `Processing` are contract revision 2: public reads are detached,
-readonly snapshots, and audited stream selection exchanges a target-bound
-opaque `version`. Other descriptors remain revision 1. Capability function
+Public reads are detached, readonly snapshots, and audited stream selection
+exchanges a target-bound opaque `version`. In 0.6, `Read` and `Processing` are
+contract revision 4 and `Delivery` revision 2, because the evidence flag union
+and `VerifiedInput` changed; `Configuration`, `Checkout` and `Management` stay
+at revision 2. The observation `reader`, `view`, `renderer` and `display`
+contracts carry transaction flags and are revision 2; its `configuration` and
+`commands` stay at revision 1. Capability function
 properties are checked contravariantly, so a replacement that requires a
 narrower buyer identifier or an extra checkout precondition is rejected.
 The version is optimistic concurrency evidence, never operator authorization.
