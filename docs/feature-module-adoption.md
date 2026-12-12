@@ -21,7 +21,7 @@ composition contracts; their visibility and dependency rules apply.
 | --- | --- | --- |
 | payments-core | SDK | Payment evidence: provider-neutral observations, immutable facts, durable-operation coordination and narrow inbound/outbound ports |
 | payments-paddle | integration | Paddle integration: authenticated acquisition, verification, mapping and provider-specific recovery |
-| payments-nowpayments | integration | Sandbox-only raw acquisition, exact receipt decoding and IPN candidate; private until actual provider qualification |
+| payments-nowpayments | integration | Raw acquisition, exact receipt decoding and IPN candidate with separate sandbox and production factories; private until actual provider qualification |
 | payments-postgres | platform | Payment custody: payment-local transactions, record/CAS persistence, recovery, schema and durable work |
 | payments-get-modular | integration | Payment runtime composition and optional purchase observation |
 
