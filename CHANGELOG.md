@@ -24,9 +24,10 @@ endpoint` and the IPN verification errors); none of them ever contained a secret
   split, and a later read that reports one is not a conflict.
 - Get Modular: `Configuration` advances to revision 4, `Read` and `Processing` to revision
   5 and `Delivery` to revision 3, because their ports carry `ProviderLine` or
-  `CompletionFact`. Rebuild bindings against the new revisions; a Host that hands in its
-  own `PaymentProvider` or `PaymentStore` recompiles it. `Checkout`, `Management` and the
-  observation contracts are unchanged.
+  `CompletionFact`. The observation `reader` advances to revision 3, because it returns
+  the full `PurchaseRead` with those lines. Rebuild bindings against the new revisions; a
+  Host that hands in its own `PaymentProvider` or `PaymentStore` recompiles it.
+  `Checkout`, `Management` and the other observation contracts are unchanged.
 - NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
   It is a separate contract from the sandbox factory: it requires the production
   NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any
