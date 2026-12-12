@@ -12,10 +12,19 @@
   `VerifiedInput.adverseUnfunded`. An adapter marks an adverse terminal fact that
   collected nothing; the flag is published only while every retained adverse fact is
   unfunded and no completion or adjustment exists, so a consumer can release an order
-  that can no longer be paid. Code that switches over `EvidenceFlag` exhaustively must
-  handle the new value.
+  that can no longer be paid. Any later processed read of the transaction withdraws the
+  flag for good, because a late deposit can first appear as an ordinary in-flight read.
+  Code that switches over `EvidenceFlag` exhaustively must handle the new value.
 - NOWPayments refuses a signed IPN whose number lexeme denotes a different value than
   the number form its signature covers.
+- NOWPayments (private, sandbox only) proves the fixed USD quote from the crypto amount:
+  `actually_paid` must cover `pay_amount` of the same authenticated read.
+  `actually_paid_at_fiat` is no longer used. Overpaid and tolerated completions carry their
+  own `apiProfile`; the default receipt profile is now `nowpayments-direct-quoted-v1`
+  instead of `nowpayments-direct-synthetic-v1`. Add `underpaymentToleranceBps` (default 0,
+  max 500) to both factories. `feePaidByUser` is now optional and defaults to `true`.
+  Receipt identity includes the collection policy, so receipts stored by an earlier
+  candidate are evaluated again under the new rule instead of being reused.
 
 ## 0.5.0 — explicit buyer authority and bounded mutation execution
 
