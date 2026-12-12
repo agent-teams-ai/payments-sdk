@@ -1355,6 +1355,34 @@ void test("a signed IPN whose number lexeme is not its shortest form is refused"
       to,
     );
   }
+  // Unauthenticated bytes reach this check before the signature. Zeros up to the token limit still
+  // compare exactly, and a 100k-character token inside the body limit is refused at once.
+  const padded = genuine.replace(
+    '"actually_paid":13.031147',
+    `"actually_paid":13.031147${"0".repeat(200)}`,
+  );
+  assert.equal(verifySandboxIpn(Buffer.from(padded), signature, secret).signatureMatched, true);
+  assert.throws(() =>
+    verifySandboxIpn(
+      Buffer.from(
+        genuine.replace(
+          '"actually_paid":13.031147',
+          `"actually_paid":13.031147${"0".repeat(200)}1`,
+        ),
+      ),
+      signature,
+      secret,
+    ),
+  );
+  for (const tail of ["", "1"]) {
+    const long = genuine.replace(
+      '"actually_paid":13.031147',
+      `"actually_paid":13.031147${"0".repeat(100_000)}${tail}`,
+    );
+    const started = performance.now();
+    assert.throws(() => verifySandboxIpn(Buffer.from(long), signature, secret), /longer/u);
+    assert.ok(performance.now() - started < 1000, "A long number token must be refused quickly");
+  }
 });
 
 void test("an expired payment that received nothing is marked unfunded until funds appear", async () => {
