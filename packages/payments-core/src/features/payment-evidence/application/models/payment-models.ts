@@ -47,6 +47,8 @@ export type CheckoutReady = Readonly<{
   checkout: Readonly<{
     url?: string;
     token?: string;
+    /** Direct transfer instructions returned by the provider; amount is exact asset units. */
+    transfer?: Readonly<{ address: string; asset: string; amount: string }>;
   }>;
 }>;
 export type PaymentUpdateReady = CheckoutReady &
@@ -65,7 +67,8 @@ export type CancellationOutcome =
 export type CapabilityProfile = Readonly<{
   checkout: true;
   transactionRead: true;
-  subscriptionRead: true;
+  subscriptionRead: boolean;
+  fixedQuote?: true;
   cancellation: readonly ("now" | "period_end")[];
   paymentUpdate: boolean;
   customerManagement: boolean;

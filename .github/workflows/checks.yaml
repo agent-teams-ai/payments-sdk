@@ -120,6 +120,7 @@ jobs:
       - name: Qualify exact Drizzle artifact and strict declarations
         run: pnpm test:drizzle:admission
       - run: pnpm test:paddle
+      - run: pnpm test:nowpayments
       - run: pnpm test:modular
       - run: pnpm test:postgres
       - run: pnpm test:e2e

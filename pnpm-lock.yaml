@@ -74,6 +74,9 @@ importers:
       '@agent-teams/payments-get-modular':
         specifier: workspace:*
         version: link:packages/payments-get-modular
+      '@agent-teams/payments-nowpayments':
+        specifier: workspace:*
+        version: link:packages/payments-nowpayments
       '@agent-teams/payments-paddle':
         specifier: workspace:*
         version: link:packages/payments-paddle
@@ -143,6 +146,12 @@ importers:
       '@get-modular/resources':
         specifier: 'catalog:'
         version: 0.2.1
+
+  packages/payments-nowpayments:
+    dependencies:
+      '@agent-teams/payments-core':
+        specifier: workspace:*
+        version: link:../payments-core
 
   packages/payments-paddle:
     dependencies:

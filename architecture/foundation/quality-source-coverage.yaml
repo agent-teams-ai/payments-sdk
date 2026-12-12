@@ -8,6 +8,7 @@ compilerProjects:
   - packages/payments-paddle/tsconfig.json
   - packages/payments-postgres/tsconfig.json
   - packages/payments-get-modular/tsconfig.json
+  - packages/payments-nowpayments/tsconfig.json
 scripts:
   fast: check:fast
   full: check

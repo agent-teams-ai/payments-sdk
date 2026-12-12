@@ -265,5 +265,14 @@ export function certifyObjectVersion(
     return { kind: "held" };
   }
   state.versionEvidence[key] = evidence;
+  // Fixed-price observations retain independent receipt authority even before checkout binding.
+  // The merged certificate detects contradictions but is never a source of collection proof.
+  if (
+    observation.kind === "transaction" &&
+    projection.kind === "transaction" &&
+    projection.fixedPrice !== undefined
+  ) {
+    return { kind: "certified", observation };
+  }
   return { kind: "certified", observation: { ...projection, source } };
 }

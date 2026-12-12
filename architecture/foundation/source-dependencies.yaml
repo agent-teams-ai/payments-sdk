@@ -9,10 +9,12 @@ governedRoots:
   - packages/payments-paddle/src
   - packages/payments-postgres/src
   - packages/payments-get-modular/src
+  - packages/payments-nowpayments/src
   - packages/payments-core/test
   - packages/payments-paddle/test
   - packages/payments-get-modular/test
   - packages/payments-postgres/test
+  - packages/payments-nowpayments/test
   - tools
   - tests
   - examples
@@ -137,6 +139,38 @@ boundaries:
         - "@get-modular/observation"
       builtins: []
       runtimeReferences: []
+  - id: payments.nowpayments
+    roots:
+      - packages/payments-nowpayments/src
+    entrypoints:
+      - packages/payments-nowpayments/src/index.ts
+    packageExports:
+      - .
+    allow:
+      boundaries:
+        - payments.core
+      packages:
+        - "@agent-teams/payments-core"
+      builtins:
+        - node:crypto
+      runtimeReferences: []
+  - id: payments.nowpayments-tests
+    dependencyMode: development
+    roots:
+      - packages/payments-nowpayments/test
+    entrypoints: []
+    allow:
+      boundaries:
+        - payments.nowpayments
+        - payments.core
+      packages:
+        - "@agent-teams/payments-nowpayments"
+        - "@agent-teams/payments-core"
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:crypto
+      runtimeReferences: []
   - id: payments.core-tests
     dependencyMode: development
     roots:
@@ -228,6 +262,7 @@ boundaries:
         - payments.paddle
         - payments.postgres
         - payments.get-modular
+        - payments.nowpayments
         - payments.core-tests
         - payments.paddle-tests
         - payments.get-modular-tests
@@ -236,6 +271,7 @@ boundaries:
         - payments.development.examples
         - payments.development.qualification
       packages:
+        - "@agent-teams/payments-nowpayments"
         - "@agent-teams/engineering-foundation"
         - "@agent-teams/feature-module-standard"
         - "@get-modular/conformance"
@@ -268,6 +304,7 @@ boundaries:
       boundaries:
         - payments.core
         - payments.paddle
+        - payments.nowpayments
         - payments.postgres
         - payments.get-modular
         - payments.core-tests
@@ -280,6 +317,7 @@ boundaries:
       packages:
         - "@agent-teams/payments-core"
         - "@agent-teams/payments-paddle"
+        - "@agent-teams/payments-nowpayments"
         - "@agent-teams/payments-postgres"
         - pg
         - undici

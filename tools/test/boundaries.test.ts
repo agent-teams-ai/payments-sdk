@@ -6,10 +6,11 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
+import { workspacePackageNames } from "../package-artifacts.ts";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cli = join(repository, "node_modules/@agent-teams/engineering-foundation/dist/cli.js");
-const packages = ["core", "paddle", "postgres", "get-modular"];
+const packages = workspacePackageNames;
 
 type Finding = Readonly<{ ruleId: string; message?: string }>;
 type Report = Readonly<{ capabilities: readonly Readonly<{ diagnostics: readonly Finding[] }>[] }>;
@@ -114,6 +115,7 @@ void test("installed Foundation permits the actual source graph and same-owner i
 
 for (const target of [
   "@agent-teams/payments-paddle",
+  "@agent-teams/payments-nowpayments",
   "@agent-teams/payments-postgres",
   "@agent-teams/payments-get-modular",
   "@agent-teams/engineering-foundation",

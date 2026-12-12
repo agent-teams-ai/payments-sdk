@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { cleanBuildOutputs } from "../build.ts";
-import { packageNames } from "../package-artifacts.ts";
+import { workspacePackageNames } from "../package-artifacts.ts";
 
 void test("clean builds remove stale owned outputs and all incremental state while retaining adjacent files", async () => {
   const root = await mkdtemp(join(tmpdir(), "payments-build-"));
   try {
-    for (const name of packageNames) {
+    for (const name of workspacePackageNames) {
       const directory = join(root, "packages", `payments-${name}`);
       await mkdir(join(directory, "dist/observation"), { recursive: true });
       await writeFile(join(directory, "dist/observation/projection.js"), "stale");
@@ -20,7 +20,7 @@ void test("clean builds remove stale owned outputs and all incremental state whi
     await writeFile(join(root, "tsconfig.checks.tsbuildinfo"), "stale");
     await cleanBuildOutputs(root);
     await cleanBuildOutputs(root);
-    for (const name of packageNames) {
+    for (const name of workspacePackageNames) {
       const directory = join(root, "packages", `payments-${name}`);
       await assert.rejects(access(join(directory, "dist")), { code: "ENOENT" });
       await assert.rejects(access(join(directory, "tsconfig.tsbuildinfo")), { code: "ENOENT" });

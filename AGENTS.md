@@ -1,5 +1,7 @@
 # Payments SDK contributor instructions
 
+**Live-update-first:** before applicable module design, implementation or review, read the [organization rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here). Check the current example sources and qualification status before copying them; use LMU only for qualified target profiles and keep any temporary fallback explicit in the owning plan/ADR.
+
 Use the [documentation map](docs/README.md) to select the owning contract, guide or evidence for your task.
 
 Implement the accepted `docs/implementation-plan.md` incrementally. Keep payment operations, commercial access, credit accounting and usage independently owned. Core must not import Paddle, PostgreSQL, an ORM, Get Modular, HTTP frameworks or Engineering Foundation. Contract ownership and observable guarantees matter more than file counts.
@@ -31,7 +33,7 @@ Maintained runtime, tests and tooling use TypeScript `.ts` only. No `.mjs` or `.
 
 ## Scope and invariants
 
-Four delivery packages: @agent-teams/payments-core, payments-paddle, payments-postgres and payments-get-modular. Initial profile: one no-trial monthly price quantity 1; independent one-time top-ups. Observe external unsupported changes without falsely confirming them.
+Four release packages: @agent-teams/payments-core, payments-paddle, payments-postgres and payments-get-modular. The private payments-nowpayments candidate is a sandbox-only integration under qualification, not a release package or commercial evidence authority. Initial profile: one no-trial monthly price quantity 1; independent one-time top-ups. Observe external unsupported changes without falsely confirming them.
 
 Never auto-retry an external mutation after a durable dispatch marker. Preserve unknown outcomes, immutable facts, stable evidence revisions, causal grant identities, initial-intent guard and owner-local T1/T2/T3 boundaries. No cross-context SQL/UoW. Store and provider DTOs never escape into core public contracts. Hooks are optional read projections, never financial delivery.
 

@@ -39,10 +39,15 @@ export function createPaymentRuntime(
   const requiredCapabilities: readonly unknown[] = [
     provider.capabilities.checkout,
     provider.capabilities.transactionRead,
-    provider.capabilities.subscriptionRead,
   ];
   if (requiredCapabilities.some((capability) => capability !== true)) {
     throw new TypeError("Required provider capability missing");
+  }
+  if (
+    typeof provider.capabilities.subscriptionRead !== "boolean" ||
+    (provider.capabilities.subscriptionRead && provider.readSubscription === undefined)
+  ) {
+    throw new TypeError("Inconsistent subscription read capability");
   }
   const now = options.now ?? platform.now,
     newId = options.newId ?? platform.newId;

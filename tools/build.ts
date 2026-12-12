@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { lstat, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { packageNames, repository } from "./package-artifacts.ts";
+import { workspacePackageNames, repository } from "./package-artifacts.ts";
 import { stackCommand } from "./stack-command.ts";
 
 const outputs = [
-  ...packageNames.flatMap((name) => [
+  ...workspacePackageNames.flatMap((name) => [
     `packages/payments-${name}/dist`,
     `packages/payments-${name}/tsconfig.tsbuildinfo`,
   ]),
