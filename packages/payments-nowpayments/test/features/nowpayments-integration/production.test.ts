@@ -10,9 +10,10 @@ import {
   type NowPaymentsProductionOptions,
 } from "../../../src/index.ts";
 
-// Synthetic production credentials. The production factory has no transport option and always
-// uses the runtime's fetch, so each test replaces the test process's fetch while it builds a
-// provider. No test reaches a real NOWPayments origin or sees a credential outside its header.
+// Synthetic production credentials. The production factory has no transport option and captures
+// the global fetch when it is built, so each test replaces the test process's fetch while it
+// builds a provider. Outside that, the whole file runs with a fetch that fails any request, so a
+// provider that read fetch later could still never reach a real NOWPayments origin.
 const apiKey = "production-api-key-not-for-logs";
 const ipnSecret = "production-ipn-secret-not-for-logs";
 const sandboxIpnSecret = "sandbox-ipn-secret-of-another-account";
@@ -23,6 +24,7 @@ const productionScope: NowPaymentsProductionOptions["scope"] = {
   environment: "production",
 };
 const unexpected: typeof fetch = async () => assert.fail("Unexpected network call");
+globalThis.fetch = unexpected;
 const production: NowPaymentsProductionOptions = {
   scope: productionScope,
   apiKey,
@@ -304,6 +306,16 @@ void test("a production IPN verifies only under the production secret and the ex
   const sandboxReceipt = sandbox.verifyWebhook(Buffer.from(body), sign(body, sandboxIpnSecret));
   assert.equal(sandboxReceipt.kind, "succeeded");
   assert.equal(sandboxReceipt.value.source.decoderVersion, "nowpayments-direct-synthetic-v1");
+  // Receipt ids are durable identities. The sandbox value is the one 0.6.0 computes for the same
+  // bytes; neither may change without a migration.
+  assert.equal(
+    sandboxReceipt.value.source.receiptId,
+    "0dc69a0c20a9a5a774a3cbcf7ac9da3f8b0d040b5514e3768c90a324a614dba3",
+  );
+  assert.equal(
+    genuine.value.source.receiptId,
+    "cb8913b2cc4583fdc8011e96f3f8cf5ae1d0134fdda6b1e99a7751fd3884c3d2",
+  );
 });
 
 void test("production completes the fixed quote only from actually_paid, within 1% and never simulated", async () => {

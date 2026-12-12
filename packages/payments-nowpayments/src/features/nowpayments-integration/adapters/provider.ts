@@ -36,7 +36,8 @@ export type NowPaymentsSyntheticOptions = Readonly<{
 
 export type NowPaymentsSandboxOptions = Readonly<{
   scope: PaymentScope;
-  /** Real merchant sandbox API key; no production origin or credential is accepted. */
+  /** Real merchant sandbox API key. The SDK cannot tell which account a key belongs to, so keep
+   * sandbox and production secrets separate. */
   apiKey: string;
   ipnCallbackUrl: string;
   /** The buyer pays the NOWPayments fee on top of the quote unless this is set to false. */
@@ -61,8 +62,8 @@ export type NowPaymentsSandboxOptions = Readonly<{
 /**
  * NowPaymentsProductionOptions configure a real merchant account. It is a separate contract from
  * the sandbox options: the scope must be the production NOWPayments scope, the API base comes from
- * the SDK's typed environment table, requests always use the runtime's `fetch`, and sandbox-only
- * settings do not exist. The API key and IPN secret stay inside the provider; no error, receipt or
+ * the SDK's typed environment table, requests use the global `fetch` captured when the provider
+ * is built, and sandbox-only settings do not exist. The API key and IPN secret stay inside the provider; no error, receipt or
  * return value carries them. Keep production secrets separate from the sandbox account's.
  */
 export type NowPaymentsProductionOptions = Readonly<{
@@ -417,7 +418,7 @@ export function createNowPaymentsSandboxProvider(
 
 /**
  * createNowPaymentsProductionProvider uses the documented direct-payment API at the fixed
- * production origin only, through the runtime's `fetch`. It requires the production NOWPayments
+ * production origin only, through the global `fetch` captured when it is built. It requires the production NOWPayments
  * scope and refuses every sandbox-only setting and any injected transport, so a sandbox
  * configuration cannot become production through a flag. Collection follows the same fixed-rate
  * quote rule as the sandbox, without any simulation.
