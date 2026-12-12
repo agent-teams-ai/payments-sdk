@@ -120,5 +120,5 @@ The adapter now proves the quote from the fixed-rate payment itself: the read mu
 
 ## Production factory in source (2026-12-12)
 
-The package source now has `createNowPaymentsProductionProvider`, a separate contract pinned to `https://api.nowpayments.io/v1` that applies the same rule without any simulation. The A0 collector above still refuses production. The factory existing is not qualification: production stays **NOT QUALIFIED** until one small real payment confirms the `actually_paid` rule and the owner enables it in the consumer. A `failed` payment is not marked unfunded in either environment, because the provider does not document it as final or say whether funds arrived.
+The package source now has `createNowPaymentsProductionProvider`, a separate contract pinned to `https://api.nowpayments.io/v1` that applies the same rule without any simulation. The A0 collector above still refuses production. The factory existing is not qualification: production stays **NOT QUALIFIED** until one small real payment confirms the `actually_paid` rule and the owner enables it in the consumer. A `failed` payment is not marked unfunded in either environment, because the provider does not document it as final or say whether funds arrived, and an expiry whose read names a `payin_hash` stays held as well.
 

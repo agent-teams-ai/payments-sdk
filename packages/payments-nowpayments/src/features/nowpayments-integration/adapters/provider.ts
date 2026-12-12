@@ -425,7 +425,9 @@ export function createNowPaymentsSandboxProvider(
 export function createNowPaymentsProductionProvider(
   options: NowPaymentsProductionOptions,
 ): NowPaymentsProvider {
-  if (options.simulatedSandboxCollection !== undefined || options.transport !== undefined) {
+  // The options type already excludes both; this refuses an untyped caller that passes them anyway.
+  const untyped: Readonly<Record<string, unknown>> = options;
+  if (untyped["simulatedSandboxCollection"] !== undefined || untyped["transport"] !== undefined) {
     throw new TypeError("Explicit NOWPayments merchant production configuration required");
   }
   return createMerchantProvider(options, "production");

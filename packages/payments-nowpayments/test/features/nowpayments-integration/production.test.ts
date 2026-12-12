@@ -108,7 +108,7 @@ async function openProduction(underpaymentToleranceBps?: number) {
     assert.equal(options.redirect, "error");
     // The key travels only in its header, never in the URL or a request body.
     assert.equal(target.href.includes(apiKey), false);
-    assert.equal(String(options.body ?? "").includes(apiKey), false);
+    assert.equal(typeof options.body === "string" && options.body.includes(apiKey), false);
     if (options.method === "POST") {
       assert.equal(target.pathname, "/v1/payment");
       assert.ok(typeof options.body === "string");
@@ -341,17 +341,19 @@ void test("production completes the fixed quote only from actually_paid, within 
 void test("only a production payment that expired with nothing received is released, a failed one stays held", async () => {
   // NOWPayments does not document `failed` as final or say whether funds arrived, so a failed
   // payment reporting zero stays held for an operator, even after an in-flight deposit was seen.
-  for (const earlier of [[], [{ payment_status: "confirming", actually_paid: 4 }]]) {
+  // An expiry that names an incoming transaction is held too, whatever `actually_paid` says.
+  const failedUnpaid = { payment_status: "failed", actually_paid: 0 };
+  for (const [earlier, last] of [
+    [[], failedUnpaid],
+    [[{ payment_status: "confirming", actually_paid: 4 }], failedUnpaid],
+    [[], { payment_status: "expired", actually_paid: 0, payin_hash: "incoming-transaction" }],
+  ] as const) {
     const run = await openProduction();
     try {
       for (const changes of earlier) {
         await run.settle({ ...changes, updated_at: at(1) });
       }
-      const transaction = await run.settle({
-        payment_status: "failed",
-        actually_paid: 0,
-        updated_at: at(5),
-      });
+      const transaction = await run.settle({ ...last, updated_at: at(5) });
       assert.equal(transaction.completion, undefined);
       assert.ok(transaction.flags.includes("pending_adverse"));
       assert.ok(!transaction.flags.includes("unfunded_terminal"));
@@ -403,6 +405,7 @@ void test("only a production payment that expired with nothing received is relea
     { payment_status: "failed", actually_paid: 0.5 },
     { payment_status: "expired", actually_paid: 0.01 },
     { payment_status: "expired", actually_paid: undefined },
+    { payment_status: "expired", actually_paid: 0, payin_hash: "incoming-transaction" },
     { payment_status: "refunded", actually_paid: 0 },
     { payment_status: "finished", actually_paid: 0 },
   ]) {

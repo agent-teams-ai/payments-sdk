@@ -267,12 +267,18 @@ function adverseDirectPaymentRef(
   return terminalOrUnqualified || contradictory ? transactionRef : undefined;
 }
 
-/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received.
- * A missing or non-zero `actually_paid` is not proof that nothing arrived. A `failed` payment is
- * never unpaid here: the provider documents it only as an error of some kind, not as final, and
- * it does not say whether funds arrived, so it stays held for an operator. */
+/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received and no
+ * incoming transaction named (`payin_hash` absent or null). A missing or non-zero `actually_paid`,
+ * or any `payin_hash`, is not proof that nothing arrived. A `failed` payment is never unpaid here:
+ * the provider documents it only as an error of some kind, not as final, and it does not say
+ * whether funds arrived, so it stays held for an operator. */
 function unpaidExpiry(payload: Record<string, unknown>): boolean {
-  return payload["payment_status"] === "expired" && decimal(payload["actually_paid"]) === "0";
+  const payin = payload["payin_hash"];
+  return (
+    payload["payment_status"] === "expired" &&
+    decimal(payload["actually_paid"]) === "0" &&
+    (payin === undefined || payin === null)
+  );
 }
 
 /** A valid signed notification only wakes authenticated acquisition.

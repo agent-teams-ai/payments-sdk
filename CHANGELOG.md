@@ -3,9 +3,10 @@
 ## Unreleased - NOWPayments production factory (source candidate)
 
 Nothing changes for the four release packages. The private NOWPayments candidate only adds
-to its public API. Sandbox and synthetic behavior and receipt identities stay the same;
-the only new refusal is a `transport` that is not a function, and IPN verification error
-messages no longer say "sandbox" (they never contained the secret).
+to its public API, and sandbox and synthetic receipt identities stay the same. Behavior
+changes in the candidate only make it stricter: an expiry naming a `payin_hash` stays held,
+a `transport` that is not a function is refused, and IPN verification error messages no
+longer say "sandbox" (they never contained the secret).
 
 - NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
   It is a separate contract from the sandbox factory: it requires the production
@@ -17,8 +18,10 @@ messages no longer say "sandbox" (they never contained the secret).
   separate secrets per environment. Payments are still created at a fixed rate with
   `is_fee_paid_by_user` defaulting to `true`, and the collection rules (`actually_paid`
   against `pay_amount`, `underpaymentToleranceBps`, surplus not credited, only an expired
-  payment with `actually_paid` 0 marked unfunded) are the same in both environments,
-  without simulation in production.
+  payment with `actually_paid` 0 and no `payin_hash` marked unfunded) are the same in both
+  environments, without simulation in production.
+- NOWPayments: an expired payment whose read names a `payin_hash` is no longer marked
+  unfunded, because the provider saw an incoming transaction. It stays held for review.
 - NOWPayments: production receipts use decoder version `nowpayments-direct-v1`; sandbox and
   synthetic receipts keep `nowpayments-direct-synthetic-v1`.
 - NOWPayments: a `failed` payment stays held for an operator even with `actually_paid` 0.
