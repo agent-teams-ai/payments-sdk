@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { digest, NumberToken, parseExactObject } from "./receipt.js";
+import { rawSha256 } from "@agent-teams/payments-core";
+import { NumberToken, parseExactObject } from "./receipt.js";
 
 // webhook.ts verifies NOWPayments IPN signatures while keeping callback bytes separate from paid facts.
 // The parser retains exact numeric tokens and rejects duplicate keys before canonicalization. This adapter applies
@@ -59,6 +60,6 @@ export function verifySandboxIpn(
   return {
     qualification: "NOT_QUALIFIED",
     signatureMatched: timingSafeEqual(expected, Buffer.from(signature, "hex")),
-    bodySha256: digest(bytes),
+    bodySha256: rawSha256(bytes),
   };
 }
