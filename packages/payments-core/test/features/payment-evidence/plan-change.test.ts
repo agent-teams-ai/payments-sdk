@@ -596,6 +596,16 @@ void test("an answered plan change is never charged later by the job runner", as
   assert.ok(prompt.kind === "pending");
   failDispatchMarker("recovery_fenced");
   assert.deepEqual(await context.payments.executeOperation(prompt.operationId), prompt);
+  // A refusal the store did not take is no answer either: the change stays prepared.
+  context.failReads({ kind: "outcome_unknown" });
+  const commit = context.store.commitOperation.bind(context.store);
+  context.store.commitOperation = async () => {
+    context.store.commitOperation = commit;
+    return { kind: "recovery_fenced" };
+  };
+  assert.deepEqual(await context.payments.executeOperation(prompt.operationId), prompt);
+  context.failReads();
+  assert.equal((await context.store.findRequest(scope, "buyer", "prompt"))?.state, "prepared");
   context.setClock("2026-01-16T12:29:00Z");
   await context.payments.repair(10);
   assert.equal(context.commands.length, 1);
@@ -607,8 +617,15 @@ void test("an answered plan change is never charged later by the job runner", as
     context.payments.stop();
     return admitted;
   };
-  assert.equal((await context.change("stopping", "pro", "next_renewal")).kind, "pending");
+  const stopping = await context.change("stopping", "pro", "next_renewal");
+  assert.equal(stopping.kind, "pending");
   assert.equal((await context.store.findRequest(scope, "buyer", "stopping"))?.state, "prepared");
+  // The stopped runtime still replays the key, and only a new request is unavailable.
+  assert.deepEqual(await context.change("stopping", "pro", "next_renewal"), stopping);
+  assert.deepEqual(await context.change("after-stop", "pro", "next_renewal"), {
+    kind: "rejected",
+    code: "unavailable",
+  });
 });
 
 void test("a change the provider declined stays recorded only until the next one is sent", async () => {

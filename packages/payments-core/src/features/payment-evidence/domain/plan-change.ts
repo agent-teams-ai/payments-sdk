@@ -222,13 +222,18 @@ function authorityRefusal(
     : { kind: "refused", code: "unavailable" };
 }
 
-/** A command without a valid admission time is refused rather than failing every repair run. */
+/** A stored command without a valid admission time is refused rather than failing every repair
+ * run. A broken runtime clock still throws instead of refusing every change. */
 function dispatchable(requestedAt: unknown, now: string): boolean {
+  if (typeof requestedAt !== "string") {
+    return false;
+  }
   try {
-    return typeof requestedAt === "string" && within(requestedAt, now, DISPATCH_WINDOW_SECONDS);
+    exactTime(requestedAt);
   } catch {
     return false;
   }
+  return within(requestedAt, now, DISPATCH_WINDOW_SECONDS);
 }
 
 /** The single-item profile Paddle can change: active, nothing scheduled, automatic collection

@@ -52,9 +52,23 @@ function unsupportedBilling(ctx: PaymentRuntimeContext, billing: unknown): Refus
   return;
 }
 
+/** The stored answer for a request key: the original operation's result, or a conflict when the
+ * key holds a different command. */
+function replay(
+  existing: PaymentOperation,
+  command: ChangePlan,
+): OperationResult<PlanChangeOutcome> {
+  return existing.kind === "plan_change" &&
+    existing.subscriptionBindingId === command.bindingId &&
+    existing.planChange?.billing === command.billing &&
+    existing.planChange.targetOffer.offerId === command.offerId
+    ? toResult(existing)
+    : { kind: "rejected", code: "conflict" };
+}
+
 /** `unavailable` is a refusal only once it is stored. A runtime that stops between admission and
  * execution leaves the change prepared, and the job runner may still send it within its
- * dispatch window, so that answer is `pending`, as a replay of the key would say. */
+ * dispatch window, so the answer is whatever a replay of the key says, `pending` here. */
 async function storedAnswer(
   ctx: PaymentRuntimeContext,
   command: ChangePlan,
@@ -64,22 +78,18 @@ async function storedAnswer(
     return result;
   }
   const stored = await ctx.store.findRequest(ctx.scope, command.buyerId, command.requestKey);
-  return stored?.kind === "plan_change" && stored.state === "prepared"
-    ? { kind: "pending", operationId: stored.operationId }
-    : result;
+  return stored ? replay(stored, command) : result;
 }
 
 /** Admits one idempotent plan change for the buyer's own binding. The request key returns the
- * original operation; a different command under the same key conflicts. Provider preconditions
- * are checked again on fresh authority right before the dispatch marker. */
+ * original operation, even on a stopping runtime; a different command under the same key
+ * conflicts. Provider preconditions are checked again on fresh authority right before the
+ * dispatch marker. */
 export async function changePlan(
   ctx: PaymentRuntimeContext,
   command: ChangePlan,
 ): Promise<OperationResult<PlanChangeOutcome>> {
   const { store, scope, catalog, newId, now } = ctx;
-  if (!ctx.accepting) {
-    return unavailable;
-  }
   for (const id of [command.buyerId, command.bindingId, command.requestKey, command.offerId]) {
     assertIdentifier(id);
   }
@@ -89,12 +99,10 @@ export async function changePlan(
   }
   const existing = await store.findRequest(scope, command.buyerId, command.requestKey);
   if (existing) {
-    return existing.kind === "plan_change" &&
-      existing.subscriptionBindingId === command.bindingId &&
-      existing.planChange?.billing === command.billing &&
-      existing.planChange.targetOffer.offerId === command.offerId
-      ? toResult(existing)
-      : { kind: "rejected", code: "conflict" };
+    return replay(existing, command);
+  }
+  if (!ctx.accepting) {
+    return unavailable;
   }
   const subscription = await store.readSubscription(scope, command.buyerId, command.bindingId);
   const ref = subscription?.binding.selectedSubscriptionRef;
