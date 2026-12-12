@@ -33,7 +33,7 @@ Maintained runtime, tests and tooling use TypeScript `.ts` only. No `.mjs` or `.
 
 ## Scope and invariants
 
-Four release packages: @agent-teams/payments-core, payments-paddle, payments-postgres and payments-get-modular. The private payments-nowpayments candidate is a sandbox-only integration under qualification, not a release package or commercial evidence authority. Initial profile: one no-trial monthly price quantity 1; independent one-time top-ups. Observe external unsupported changes without falsely confirming them.
+Four release packages: @agent-teams/payments-core, payments-paddle, payments-postgres and payments-get-modular. The private payments-nowpayments candidate is an integration under qualification with separate sandbox and production factories; it is not a release package or commercial evidence authority, and production stays closed until a real payment qualifies it and the owner enables it. Initial profile: one no-trial monthly price quantity 1; independent one-time top-ups. Observe external unsupported changes without falsely confirming them.
 
 Never auto-retry an external mutation after a durable dispatch marker. Preserve unknown outcomes, immutable facts, stable evidence revisions, causal grant identities, initial-intent guard and owner-local T1/T2/T3 boundaries. No cross-context SQL/UoW. Store and provider DTOs never escape into core public contracts. Hooks are optional read projections, never financial delivery.
 

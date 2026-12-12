@@ -1,8 +1,7 @@
 import { rawSha256 } from "@agent-teams/payments-core";
+import { environmentProfile, nowPaymentsEnvironments } from "./environment.js";
+import type { NowPaymentsEnvironment } from "./environment.js";
 import { maxSandboxBodyBytes } from "./receipt.js";
-
-// This candidate accepts only the documented sandbox origin.
-const sandboxOrigins = new Set(["https://api-sandbox.nowpayments.io/v1"]);
 
 async function readBounded(response: Response): Promise<Uint8Array> {
   const reader = response.body?.getReader();
@@ -30,8 +29,16 @@ async function readBounded(response: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks, size);
 }
 
+/** The sandbox capture tools name their base explicitly; only the sandbox base is accepted. */
 type SandboxConnection = Readonly<{
   base: string;
+  apiKey: string;
+  merchantScope: string;
+}>;
+
+/** An authenticated API connection. Its environment selects the API base from the typed table. */
+export type ApiConnection = Readonly<{
+  environment: NowPaymentsEnvironment;
   apiKey: string;
   merchantScope: string;
 }>;
@@ -50,16 +57,24 @@ export type SandboxCreate = SandboxConnection &
     callbackUrl?: string;
   }>;
 
-function validateConnection(input: SandboxConnection): void {
-  if (!sandboxOrigins.has(input.base)) {
+/** sandboxConnection admits a capture tool's explicit base only when it is the sandbox base. */
+function sandboxConnection(input: SandboxConnection): ApiConnection {
+  if (input.base !== nowPaymentsEnvironments.sandbox.apiBase) {
     throw new Error("Sandbox origin required");
   }
+  return { environment: "sandbox", apiKey: input.apiKey, merchantScope: input.merchantScope };
+}
+
+/** validateConnection returns the API base of the connection's environment. */
+function validateConnection(input: ApiConnection): string {
+  const { apiBase } = environmentProfile(input.environment);
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(input.merchantScope)) {
     throw new Error("Invalid canonical merchant scope");
   }
   if (input.apiKey.trim() === "") {
-    throw new Error("Sandbox API key required");
+    throw new Error("NOWPayments API key required");
   }
+  return apiBase;
 }
 
 type ProbeRequest = Readonly<{
@@ -69,21 +84,24 @@ type ProbeRequest = Readonly<{
   bearerToken?: string;
 }>;
 
-export type SandboxReceipt = Readonly<{
+/** One bounded API exchange. The request record never carries the API key. */
+export type ApiReceipt = Readonly<{
   merchantScope: string;
   observedAt: string;
   request: Readonly<{ method: "GET" | "POST"; url: string; bodySha256?: string }>;
   httpStatus: number;
   body: Uint8Array;
 }>;
+/** The receipt the public sandbox capture tools return. */
+export type SandboxReceipt = ApiReceipt;
 
 async function requestReceipt(
-  input: SandboxConnection,
+  input: ApiConnection,
   request: ProbeRequest,
   transport: typeof fetch,
-): Promise<SandboxReceipt> {
-  validateConnection(input);
-  const { base, apiKey, merchantScope } = input;
+): Promise<ApiReceipt> {
+  const base = validateConnection(input);
+  const { apiKey, merchantScope } = input;
   const url = `${base}${request.path}`;
   const response = await transport(url, {
     method: request.method,
@@ -113,14 +131,22 @@ async function requestReceipt(
   };
 }
 
-export async function readSandboxPayment(
-  input: SandboxRead,
-  transport: typeof fetch = fetch,
-): Promise<SandboxReceipt> {
+/** readPayment performs one authenticated GET of a payment in the connection's environment. */
+export async function readPayment(
+  input: ApiConnection & Readonly<{ paymentId: string }>,
+  transport: typeof fetch,
+): Promise<ApiReceipt> {
   if (!/^[A-Za-z0-9_-]{1,64}$/u.test(input.paymentId)) {
     throw new Error("Invalid payment ID");
   }
   return requestReceipt(input, { method: "GET", path: `/payment/${input.paymentId}` }, transport);
+}
+
+export async function readSandboxPayment(
+  input: SandboxRead,
+  transport: typeof fetch = fetch,
+): Promise<SandboxReceipt> {
+  return readPayment({ ...sandboxConnection(input), paymentId: input.paymentId }, transport);
 }
 
 /** Read one bounded authenticated page. No refresh, retry or inferred completion. */
@@ -147,7 +173,7 @@ export async function readSandboxInvoicePayments(
   }
   const query = new URLSearchParams({ invoiceId, page: String(page), limit: String(limit) });
   return requestReceipt(
-    input,
+    sandboxConnection(input),
     { method: "GET", path: `/payment/?${query.toString()}`, bearerToken },
     transport,
   );
@@ -197,17 +223,21 @@ export async function createSandboxPaymentCase(
     ...(input.scenario === undefined ? {} : { case: input.scenario }),
     ...(input.callbackUrl === undefined ? {} : { ipn_callback_url: input.callbackUrl }),
   });
-  return requestReceipt(input, { method: "POST", path: `/${input.operation}`, body }, transport);
+  return requestReceipt(
+    sandboxConnection(input),
+    { method: "POST", path: `/${input.operation}`, body },
+    transport,
+  );
 }
 
 /** Fixed-price direct checkout used only by the explicit synthetic provider profile. */
 export async function createSyntheticDirectPayment(
-  input: SandboxConnection & Readonly<{ orderId: string; priceUsd: string; asset: string }>,
+  input: ApiConnection & Readonly<{ orderId: string; priceUsd: string; asset: string }>,
   transport: typeof fetch,
-): Promise<SandboxReceipt> {
+): Promise<ApiReceipt> {
   const { orderId, priceUsd, asset } = input;
-  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
-    throw new Error("Synthetic direct payment requires an a0- merchant scope");
+  if (input.environment !== "sandbox" || !/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
+    throw new Error("Synthetic direct payment requires the sandbox and an a0- merchant scope");
   }
   if (
     !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
@@ -229,9 +259,10 @@ export async function createSyntheticDirectPayment(
   return requestReceipt(input, { method: "POST", path: "/payment", body }, transport);
 }
 
-/** Real sandbox-only direct checkout. The provider mutation is never retried automatically. */
-export async function createSandboxDirectPayment(
-  input: SandboxConnection &
+/** Real direct checkout at a fixed rate in the connection's environment. The provider mutation is
+ * never retried automatically. */
+export async function createDirectPayment(
+  input: ApiConnection &
     Readonly<{
       orderId: string;
       priceUsd: string;
@@ -239,8 +270,8 @@ export async function createSandboxDirectPayment(
       callbackUrl: string;
       feePaidByUser: boolean;
     }>,
-  transport: typeof fetch = fetch,
-): Promise<SandboxReceipt> {
+  transport: typeof fetch,
+): Promise<ApiReceipt> {
   const { orderId, priceUsd, asset, callbackUrl, feePaidByUser } = input;
   const callback = new URL(callbackUrl);
   if (
@@ -256,7 +287,7 @@ export async function createSandboxDirectPayment(
     callback.search !== "" ||
     callback.hash !== ""
   ) {
-    throw new Error("Unsupported sandbox direct-payment request");
+    throw new Error("Unsupported direct-payment request");
   }
   const body = JSON.stringify({
     price_amount: priceUsd,

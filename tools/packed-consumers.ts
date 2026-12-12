@@ -86,7 +86,7 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   assert.notEqual(lock.packages[`node_modules/${name}`]?.link, true);
   await writeFile(
     join(target, "index.ts"),
-    'import { createNowPaymentsProvider, type NowPaymentsSyntheticOptions } from "@agent-teams/payments-nowpayments";\nimport type { PaymentProvider } from "@agent-teams/payments-core/provider";\nconst create = (input: NowPaymentsSyntheticOptions): PaymentProvider => createNowPaymentsProvider(input);\nvoid create;\n',
+    'import { createNowPaymentsProductionProvider, createNowPaymentsProvider, type NowPaymentsProductionOptions, type NowPaymentsSyntheticOptions } from "@agent-teams/payments-nowpayments";\nimport type { PaymentProvider } from "@agent-teams/payments-core/provider";\nconst create = (input: NowPaymentsSyntheticOptions): PaymentProvider => createNowPaymentsProvider(input);\nconst live = (input: NowPaymentsProductionOptions): PaymentProvider => createNowPaymentsProductionProvider(input);\nvoid create;\nvoid live;\n',
   );
   for (const profile of profiles) {
     await writeFile(
@@ -108,20 +108,18 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
     );
     await command(process.execPath, [compiler, "-p", "tsconfig.json"], target);
   }
-  const candidateTest = await readFile(
-    join(
-      repository,
-      "packages/payments-nowpayments/test/features/nowpayments-integration/sandbox.test.ts",
-    ),
-    "utf8",
-  );
+  // Run the candidate's sandbox and production suites against the installed archive.
+  const candidateTests = ["sandbox.test.ts", "production.test.ts"];
   const sourceImport = 'from "../../../src/index.ts"';
-  assert.equal(candidateTest.split(sourceImport).length, 2, "Expected one source facade import");
-  await writeFile(
-    join(target, "sandbox.test.ts"),
-    candidateTest.replace(sourceImport, `from "${name}"`),
-  );
-  const output = await command(process.execPath, ["--test", "sandbox.test.ts"], target);
+  for (const file of candidateTests) {
+    const candidateTest = await readFile(
+      join(repository, "packages/payments-nowpayments/test/features/nowpayments-integration", file),
+      "utf8",
+    );
+    assert.equal(candidateTest.split(sourceImport).length, 2, "Expected one source facade import");
+    await writeFile(join(target, file), candidateTest.replace(sourceImport, `from "${name}"`));
+  }
+  const output = await command(process.execPath, ["--test", ...candidateTests], target);
   console.log(output);
   // Retain the exact tested pair for the stacked consumer; keep it outside the release set.
   if (process.argv[2] === undefined) {
