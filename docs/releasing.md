@@ -1,6 +1,6 @@
 # Release candidates and npm publication
 
-The repository's [Release candidate workflow](../.github/workflows/release.yaml) produces four audited versioned package tarballs, `SHA256SUMS`, a source/CI manifest and a GitHub **prerelease**. It never invokes `npm publish`. Package version `0.6.0` in source does not imply an existing npm release, live Paddle qualification or production readiness.
+The repository's [Release candidate workflow](../.github/workflows/release.yaml) produces four audited versioned package tarballs, `SHA256SUMS`, a source/CI manifest and a GitHub **prerelease**. It never invokes `npm publish`; the separate [Publish npm workflow](#npm-publication) does. Package version `0.7.0` in source does not imply an existing npm release, live Paddle qualification or production readiness.
 
 **Current runtime qualification, 2026-10-21:** official corrected Node 24.22.1 LTS and 26.12.1 binaries pass the bounded unmodified-fetch probe. The [runtime qualification record](runtime-security-admission.md) owns their checksum/source evidence, and the [reviewed hosted baselines](qualification.md#reviewed-hosted-baselines) passed. Each later candidate still requires successful exact-commit main-push Checks. These artifacts remain integration/fixture prereleases; separate account and deployment gates still apply. Generated release notes link the runtime qualification and do not claim production admission.
 
@@ -26,31 +26,55 @@ Protect `main` with Required checks, and restrict creation/update/deletion of `v
 
 ## Create a candidate
 
-The examples below target the next `0.6.0` candidate and become usable after its matching release exists. Existing `v0.1.0` and `v0.2.0` artifacts remain unchanged. First merge the reviewed source and wait for its main-push Checks run to succeed. Its dry-run artifacts currently expire after seven days; an expired artifact requires rerunning the original main-push Checks run to produce the exact commit's packages, or choosing a newly qualified main commit. A manual Checks dispatch is a different event and cannot substitute for this main-push gate. A PR's green check alone is insufficient.
+The examples below target the next `0.7.0` candidate and become usable after its matching release exists. Existing `v0.1.0`, `v0.2.0` and `v0.6.0` artifacts remain unchanged. First merge the reviewed source and wait for its main-push Checks run to succeed. Its dry-run artifacts currently expire after seven days; an expired artifact requires rerunning the original main-push Checks run to produce the exact commit's packages, or choosing a newly qualified main commit. A manual Checks dispatch is a different event and cannot substitute for this main-push gate. A PR's green check alone is insufficient.
 
 For an existing versioned main commit, an authorized maintainer can push an explicit tag:
 
 ```sh
-git tag v0.6.0 <full-main-commit-sha>
-git push origin v0.6.0
+git tag v0.7.0 <full-main-commit-sha>
+git push origin v0.7.0
 ```
 
 Or manually dispatch from trusted `main`, providing the exact tag and commit:
 
 ```sh
-gh workflow run release.yaml --ref main -f tag=v0.6.0 -f commit=<full-main-commit-sha>
+gh workflow run release.yaml --ref main -f tag=v0.7.0 -f commit=<full-main-commit-sha>
 ```
 
 Replace the placeholders before running commands. The workflow admits the commit and fails if manifests, tag target, CI status or archives disagree. A tag push racing its main Checks run can fail admission; rerun Release candidate after the exact main run finishes. A manual dispatch for an already published tag fails without changing the release.
 
 If upload or GitHub release creation fails after the version tag exists, retain that tag and candidate provenance, correct the transport/configuration fault, and rerun the failed job. Do not move the tag to another commit or overwrite existing assets. If a release was partially created, inspect its assets and checksums under owner authorization before a specific repair; the automatic workflow deliberately has no clobber path.
 
+## Install from npm
+
+Since `0.6.0`, the four packages are published to npm with provenance by the
+[Publish npm workflow](#npm-publication). A version is on npm only after its own Release
+candidate and Publish npm runs succeed, so check that the version you want is listed by
+`npm view @agent-teams/payments-core versions` first. Install one matching set:
+
+```sh
+pnpm add @agent-teams/payments-core@0.7.0 @agent-teams/payments-paddle@0.7.0 \
+  @agent-teams/payments-postgres@0.7.0 pg@8.23.1
+```
+
+For Get Modular, add the SDK package and its exact peers:
+
+```sh
+pnpm add @agent-teams/payments-get-modular@0.7.0 \
+  @get-modular/core@0.7.0 @get-modular/assembly@0.7.0 @get-modular/resources@0.2.1
+```
+
+Add `@get-modular/observation@0.2.0` for the optional `/observation` entrypoint. The SDK
+packages depend on each other at exact versions, so upgrade them together; no overrides
+are needed. Use the GitHub prerelease tarballs below for a candidate before its npm run,
+or to install exactly the bytes named by a release manifest.
+
 ## Verify and consume artifacts
 
 Download the candidate assets, verify them in the same directory and inspect `release-manifest.json`:
 
 ```sh
-gh release download v0.6.0 --repo agent-teams-ai/payments-sdk --dir ./payments-candidate
+gh release download v0.7.0 --repo agent-teams-ai/payments-sdk --dir ./payments-candidate
 cd ./payments-candidate
 sha256sum --check SHA256SUMS
 cd ..
@@ -69,24 +93,24 @@ that workspace's `pnpm-workspace.yaml` (create the file if it does not exist):
 
 ```yaml
 overrides:
-  '@agent-teams/payments-core': file:./payments-candidate/agent-teams-payments-core-0.6.0.tgz
-  '@agent-teams/payments-paddle': file:./payments-candidate/agent-teams-payments-paddle-0.6.0.tgz
-  '@agent-teams/payments-postgres': file:./payments-candidate/agent-teams-payments-postgres-0.6.0.tgz
+  '@agent-teams/payments-core': file:./payments-candidate/agent-teams-payments-core-0.7.0.tgz
+  '@agent-teams/payments-paddle': file:./payments-candidate/agent-teams-payments-paddle-0.7.0.tgz
+  '@agent-teams/payments-postgres': file:./payments-candidate/agent-teams-payments-postgres-0.7.0.tgz
 ```
 
 Keep existing workspace packages, overrides and other settings. These paths are
 relative to that configuration file. Then install from the host application:
 
 ```sh
-pnpm add ./payments-candidate/agent-teams-payments-core-0.6.0.tgz \
-  ./payments-candidate/agent-teams-payments-paddle-0.6.0.tgz \
-  ./payments-candidate/agent-teams-payments-postgres-0.6.0.tgz pg@8.23.1
+pnpm add ./payments-candidate/agent-teams-payments-core-0.7.0.tgz \
+  ./payments-candidate/agent-teams-payments-paddle-0.7.0.tgz \
+  ./payments-candidate/agent-teams-payments-postgres-0.7.0.tgz pg@8.23.1
 ```
 
 For Get Modular, add this fourth entry under the same `overrides` mapping:
 
 ```yaml
-  '@agent-teams/payments-get-modular': file:./payments-candidate/agent-teams-payments-get-modular-0.6.0.tgz
+  '@agent-teams/payments-get-modular': file:./payments-candidate/agent-teams-payments-get-modular-0.7.0.tgz
 ```
 
 The following Get Modular examples use the published, qualified Core/Assembly
@@ -100,7 +124,7 @@ release gates above. The previous published train remains in the
 Then install the matching SDK tarball and exact peers:
 
 ```sh
-pnpm add ./payments-candidate/agent-teams-payments-get-modular-0.6.0.tgz \
+pnpm add ./payments-candidate/agent-teams-payments-get-modular-0.7.0.tgz \
   @get-modular/core@0.7.0 @get-modular/assembly@0.7.0 @get-modular/resources@0.2.1
 ```
 
@@ -121,10 +145,10 @@ application's `package.json` after downloading the matching release assets:
   "private": true,
   "type": "module",
   "dependencies": {
-    "@agent-teams/payments-core": "file:./payments-candidate/agent-teams-payments-core-0.6.0.tgz",
-    "@agent-teams/payments-paddle": "file:./payments-candidate/agent-teams-payments-paddle-0.6.0.tgz",
-    "@agent-teams/payments-postgres": "file:./payments-candidate/agent-teams-payments-postgres-0.6.0.tgz",
-    "@agent-teams/payments-get-modular": "file:./payments-candidate/agent-teams-payments-get-modular-0.6.0.tgz",
+    "@agent-teams/payments-core": "file:./payments-candidate/agent-teams-payments-core-0.7.0.tgz",
+    "@agent-teams/payments-paddle": "file:./payments-candidate/agent-teams-payments-paddle-0.7.0.tgz",
+    "@agent-teams/payments-postgres": "file:./payments-candidate/agent-teams-payments-postgres-0.7.0.tgz",
+    "@agent-teams/payments-get-modular": "file:./payments-candidate/agent-teams-payments-get-modular-0.7.0.tgz",
     "@get-modular/core": "0.7.0",
     "@get-modular/assembly": "0.7.0",
     "@get-modular/resources": "0.2.1",
@@ -154,7 +178,7 @@ The [getting-started guide](getting-started.md) and [adapter guides](../README.m
 
 ## npm publication
 
-The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the four archives of an existing GitHub prerelease to npm. It calls the organization's shared trusted publisher, `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit. That workflow owns archive admission, registry writes, provenance and dist-tags; its contract is [npm publication through GitHub OIDC](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md). This repository stores no npm token. Until the first release run succeeds, npm holds at most the empty name placeholders from the one-time setup, and GitHub prerelease tarballs stay the delivery channel above.
+The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the four archives of an existing GitHub prerelease to npm. It calls the organization's shared trusted publisher, `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit. That workflow owns archive admission, registry writes, provenance and dist-tags; its contract is [npm publication through GitHub OIDC](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md). This repository stores no npm token. The first run, [49017831952](https://github.com/agent-teams-ai/payments-sdk/actions/runs/49017831952) on 2026-12-12, published `0.6.0` from `5bce7f26c7a24db3a4c1011b27d1ea5ec8334adb`, passed both registry consumers and moved `latest` to it. npm is now the [default install route](#install-from-npm), and GitHub prerelease tarballs stay the verified candidate channel.
 
 ### Publish a release
 
@@ -195,4 +219,4 @@ npm can only attach a trusted publisher to a package that already exists. An own
 2. Create the repository's `npm` environment and restrict its deployments to the `main` branch before the first run.
 3. In each package's npm settings, add a GitHub Actions trusted publisher: organization `agent-teams-ai`, repository `payments-sdk`, workflow `publish-npm.yaml`, environment `npm`. Explicitly allow both direct `npm publish` and `npm dist-tag`; promotion needs the second, and neither should be assumed on by default. A new configuration expires unless it completes a publish within two days, so run the first publication soon after.
 
-After the first publication, update the installation guidance above with the verified registry evidence.
+This setup is complete for the four packages, and the first publication above confirmed it. Repeat it only when a new package joins the release set.

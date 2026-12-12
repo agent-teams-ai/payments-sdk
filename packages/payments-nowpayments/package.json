@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/payments-nowpayments",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "NOWPayments integration candidate with separate sandbox and production factories (not a qualified payment provider)",
   "license": "Apache-2.0",
