@@ -43,10 +43,7 @@ export function setCurrentProfileFlags(target: FlaggedEvidence, flags: EvidenceF
 /** newestKnownFact reports whether an adverse fact is at least as new as every provider read
  * already reduced for the transaction. A fact without a valid provider time is not newer than an
  * existing read, so a stale unfunded notice cannot hide funds an earlier-processed read showed. */
-function newestKnownFact(
-  aggregate: TransactionAggregate,
-  occurredAt: string | undefined,
-): boolean {
+function newestKnownFact(aggregate: TransactionAggregate, occurredAt: string | undefined): boolean {
   if (aggregate.current === undefined) {
     return true;
   }

@@ -787,7 +787,7 @@ void test("a later input naming the transaction withdraws unfunded release, even
     await context.payments.ingestVerifiedInput(expired);
     await context.payments.processInbox("expired-unpaid");
     let read = (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0];
-    assert.ok(read?.flags.includes("unfunded_terminal"));
+    assert.ok(read?.flags.includes("unfunded_terminal") === true);
 
     const { later: inputs, outcome } = later(checkout.transactionRef);
     for (const item of inputs) {

@@ -1461,7 +1461,7 @@ void test("an in-flight read after an unpaid expiry withdraws the unfunded flag"
     assert.equal(await payments.processInbox(verified.value.inputId), "quarantined");
     let transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
       ?.transactions[0];
-    assert.ok(transaction?.flags.includes("unfunded_terminal"));
+    assert.ok(transaction?.flags.includes("unfunded_terminal") === true);
 
     set({ payment_status: "confirming", updated_at: "2026-12-06T10:05:00Z", actually_paid: "4" });
     assert.equal(
