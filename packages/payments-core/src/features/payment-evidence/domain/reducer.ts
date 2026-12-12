@@ -15,7 +15,14 @@ import {
   compareEventIdentity,
   certifyObjectVersion,
 } from "./event-identity.js";
-import { flag, transactionAggregate, subscriptionAggregate } from "./evidence-state.js";
+import {
+  flag,
+  releaseUnfundedHold,
+  retainAdverseFunding,
+  transactionAggregate,
+  transactionFlags,
+  subscriptionAggregate,
+} from "./evidence-state.js";
 import { subscriptionOwnershipMismatch, reduceSubscription } from "./subscription-reduction.js";
 import { reduceTransaction, reduceAdjustment } from "./transaction-reduction.js";
 export { classifyCompletion, validateOffer } from "./completion.js";
@@ -135,9 +142,28 @@ function retainReplayCustody(state: PaymentState, input: VerifiedInput): void {
   for (const ref of adverseTransactionRefs(state, input)) {
     const aggregate = transactionAggregate(state, ref);
     if (!aggregate.pendingAdverse.includes(input.inputId)) {
+      retainAdverseFunding(aggregate, input);
       aggregate.pendingAdverse.push(input.inputId);
       aggregate.revision += 1;
       aggregate.publicationRequired = true;
+    }
+  }
+}
+
+/** withdrawUnfundedOnActivity runs when an input is admitted and again when it is processed,
+ * before it can be quarantined or fail reduction. Any input that names a transaction and is not itself an unfunded
+ * terminal fact may show funds arriving, for example a late deposit seen in flight. Withdrawing
+ * `unfunded_terminal` only removes the consumer's permission to release the order; it never grants,
+ * completes or clears `pending_adverse`. */
+function withdrawUnfundedOnActivity(state: PaymentState, input: VerifiedInput): void {
+  if (input.adverseUnfunded === true) {
+    return;
+  }
+  const named =
+    "transactionRef" in input.observation ? input.observation.transactionRef : undefined;
+  for (const ref of new Set([named, input.adverseTransactionRef])) {
+    if (typeof ref === "string" && ref.length > 0) {
+      releaseUnfundedHold(state, ref);
     }
   }
 }
@@ -146,6 +172,7 @@ export function admitInput(
   state: PaymentState,
   input: VerifiedInput,
 ): "admitted" | "duplicate" | "conflict" {
+  withdrawUnfundedOnActivity(state, input);
   const existing = state.inbox[input.inputId];
   if (existing) {
     const identityConflict =
@@ -185,6 +212,7 @@ export function admitInput(
   for (const adverse of adverseTransactionRefs(state, input)) {
     const aggregate = transactionAggregate(state, adverse);
     if (!aggregate.pendingAdverse.includes(input.inputId)) {
+      retainAdverseFunding(aggregate, input);
       aggregate.pendingAdverse.push(input.inputId);
     }
     aggregate.revision += 1;
@@ -248,10 +276,7 @@ export function publishEvidence(
     publication = { scope, producerNamespace, maxBytes };
   for (const aggregate of Object.values(state.transactions)) {
     if (aggregate.publicationRequired) {
-      const flags = [...aggregate.flags];
-      if (aggregate.pendingAdverse.length > 0 && !flags.includes("pending_adverse")) {
-        flags.push("pending_adverse");
-      }
+      const flags = transactionFlags(aggregate);
       aggregate.evidenceRevision += 1;
       const payload = flags.includes("incomplete_history")
         ? {
@@ -381,6 +406,9 @@ export function processInput(
     return "duplicate";
   }
   record.attempts += 1;
+  // An input admitted before an unfunded fact may be processed after it. Withdraw again here,
+  // before the conflict, notification, held and failure paths can return.
+  withdrawUnfundedOnActivity(state, record.input);
   if (record.conflict) {
     record.state = "quarantined";
     record.issue = "conflicting_input";

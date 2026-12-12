@@ -19,13 +19,32 @@
 - Authenticated provider reads can now carry adverse facts, and those stay as durable as
   the same facts from a signed notification.
 - NOWPayments (private workspace package, sandbox only): add
-  `createNowPaymentsSandboxProvider` with a fixed sandbox origin, an owned HTTPS
-  `/webhooks/nowpayments` callback and an explicit `feePaidByUser`; production scope is
-  refused. A later clean read never erases an earlier failed, expired, partial, refunded
-  or wrong-asset observation.
+  `createNowPaymentsSandboxProvider` with a fixed sandbox origin and an owned HTTPS
+  `/webhooks/nowpayments` callback; production scope is refused. A later clean read never
+  erases an earlier failed, expired, partial, refunded or wrong-asset observation.
 - Export `rawSha256` from `@agent-teams/payments-core` for hashing raw provider bytes, next
   to the canonical JSON `digest`. Paddle and NOWPayments use it instead of private copies;
   the algorithm, encoding and existing digests are unchanged.
+- Add the `unfunded_terminal` transaction flag and the optional
+  `VerifiedInput.adverseUnfunded`. An adapter marks an adverse terminal fact that
+  collected nothing; the flag is published only while every retained adverse fact is
+  unfunded and no completion or adjustment exists, so a consumer can release an order
+  that can no longer be paid. Any later input that names the transaction withdraws the
+  flag for good when it is admitted or processed, even if it is quarantined, because a
+  late deposit can first appear as an ordinary in-flight read or notification. An unfunded
+  fact older than, or undated against, a provider read already reduced for the
+  transaction never sets the flag.
+  Code that switches over `EvidenceFlag` exhaustively must handle the new value.
+- NOWPayments refuses a signed IPN whose number lexeme denotes a different value than
+  the number form its signature covers.
+- NOWPayments (private, sandbox only) proves the fixed USD quote from the crypto amount:
+  `actually_paid` must cover `pay_amount` of the same authenticated read.
+  `actually_paid_at_fiat` is no longer used. Overpaid and tolerated completions carry their
+  own `apiProfile`; the default receipt profile is now `nowpayments-direct-quoted-v1`
+  instead of `nowpayments-direct-synthetic-v1`. Add `underpaymentToleranceBps` (default 0,
+  max 500) to both factories. `feePaidByUser` is now optional and defaults to `true`.
+  Receipt identity includes the collection policy, so receipts stored by an earlier
+  candidate are evaluated again under the new rule instead of being reused.
 
 ## 0.5.0 — explicit buyer authority and bounded mutation execution
 

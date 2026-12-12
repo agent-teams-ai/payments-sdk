@@ -2,12 +2,12 @@ import type {
   PaymentOperation,
   ProviderResult,
   JsonValue,
-  EvidenceFlag,
   PurchaseIntent,
   SubscriptionBinding,
   TransactionAggregate,
   SubscriptionAggregate,
 } from "../domain/model.js";
+import { transactionFlags } from "../domain/evidence-state.js";
 import type { StoredPurchaseRead, StoredSubscriptionRead } from "./models/payment-models.js";
 import type {
   OperationObservation,
@@ -94,10 +94,7 @@ export function bindingSnapshot(binding: SubscriptionBinding): SubscriptionBindi
   });
 }
 function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransactionRead {
-  const flags: EvidenceFlag[] = [...transaction.flags];
-  if (transaction.pendingAdverse.length > 0 && !flags.includes("pending_adverse")) {
-    flags.push("pending_adverse");
-  }
+  const flags = transactionFlags(transaction);
   return {
     transactionRef: transaction.transactionRef,
     revision: transaction.revision,
