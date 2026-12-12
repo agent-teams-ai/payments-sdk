@@ -150,10 +150,28 @@ function retainReplayCustody(state: PaymentState, input: VerifiedInput): void {
   }
 }
 
+/** withdrawUnfundedOnActivity runs when an input is admitted, before it can be processed,
+ * quarantined or fail reduction. Any input that names a transaction and is not itself an unfunded
+ * terminal fact may show funds arriving, for example a late deposit seen in flight. Withdrawing
+ * `unfunded_terminal` only removes the consumer's permission to release the order; it never grants,
+ * completes or clears `pending_adverse`. */
+function withdrawUnfundedOnActivity(state: PaymentState, input: VerifiedInput): void {
+  if (input.adverseUnfunded === true) {
+    return;
+  }
+  const named = "transactionRef" in input.observation ? input.observation.transactionRef : undefined;
+  for (const ref of new Set([named, input.adverseTransactionRef])) {
+    if (typeof ref === "string" && ref.length > 0) {
+      releaseUnfundedHold(state, ref);
+    }
+  }
+}
+
 export function admitInput(
   state: PaymentState,
   input: VerifiedInput,
 ): "admitted" | "duplicate" | "conflict" {
+  withdrawUnfundedOnActivity(state, input);
   const existing = state.inbox[input.inputId];
   if (existing) {
     const identityConflict =
@@ -416,10 +434,6 @@ export function processInput(
     }
   } catch (error) {
     return quarantineReductionFailure(state, record, inputId, error);
-  }
-  const observation = record.input.observation;
-  if (observation.kind === "transaction" && record.input.adverseUnfunded !== true) {
-    releaseUnfundedHold(state, observation.transactionRef);
   }
   const adverse = adverseTransactionRefs(state, record.input);
   if (adverse.length > 0 && record.input.observation.kind === "unsupported") {

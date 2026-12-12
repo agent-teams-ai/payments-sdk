@@ -48,7 +48,8 @@ export const NOWPAYMENTS_OVERPAID_PROFILE = "nowpayments-direct-quoted-overpaid-
 export const NOWPAYMENTS_TOLERATED_PROFILE = "nowpayments-direct-quoted-underpaid-tolerated-v1";
 export const NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE = "nowpayments-direct-sandbox-simulated-v1";
 /** An `expired` payment that received nothing. Its adverse receipt is marked unfunded, so the
- * consumer can release the order. Any later read of the payment withdraws that mark, and a later
+ * consumer can release the order. Any later notification or read of the payment withdraws that
+ * mark, and a later
  * completion stays under the retained adverse hold until an operator reviews it. */
 export const NOWPAYMENTS_EXPIRED_UNPAID_PROFILE = "nowpayments-direct-expired-unpaid-v1";
 
