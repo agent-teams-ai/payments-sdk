@@ -5,9 +5,10 @@
 This release is breaking for code that switches over `EvidenceFlag` and for Get Modular
 bindings. The [0.6 migration guide](docs/migrations/0.6.md) lists every step.
 
-- Get Modular `Read` and `Processing` advance to revision 4 and `Delivery` to revision 2,
-  because the evidence flag union and `VerifiedInput` changed. The observation `reader`,
-  `view`, `renderer` and `display` contracts advance to revision 2.
+- Get Modular `Configuration` advances to revision 3, `Read` and `Processing` to revision 4
+  and `Delivery` to revision 2, because the evidence flag union and `VerifiedInput`
+  changed and the provider and store ports carry them. The observation `reader`, `view`,
+  `renderer` and `display` contracts advance to revision 2.
 - Package manifests name their source repository and directory, which npm provenance
   needs. The archive audit rejects an archive without them.
 - Upgrade the official Paddle Node SDK to 3.13.0 with decoder profile 3.

@@ -9,6 +9,10 @@ import {
   createPurchaseProjection,
   PurchaseReader,
   ProjectionConfiguration,
+  ProjectionView,
+  ProjectionCommands,
+  ProjectionRenderer,
+  ProjectionDisplay,
   purchaseProjectionModule,
   purchaseProjectionDeclaration,
   purchaseReadInput,
@@ -21,6 +25,18 @@ import {
 import { fixture } from "../../payment-runtime/composition/fixtures.ts";
 
 void test("the optional projection has independent declared read/configuration wiring and independent run inputs", async () => {
+  // Contracts that carry transaction flags moved to revision 2 with the 0.6 flag union.
+  assert.deepEqual(
+    [
+      PurchaseReader,
+      ProjectionConfiguration,
+      ProjectionView,
+      ProjectionCommands,
+      ProjectionRenderer,
+      ProjectionDisplay,
+    ].map((contract) => contract.revision),
+    [2, 1, 2, 1, 2, 2],
+  );
   let calls = 0;
   const prepared = await assemblyFor<PurchaseObservationCapabilities>().prepare({
     profileId: "test/projection-only",

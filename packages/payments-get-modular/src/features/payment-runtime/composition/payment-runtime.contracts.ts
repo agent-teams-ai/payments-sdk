@@ -8,14 +8,15 @@ import type {
 } from "@agent-teams/payments-core";
 import { defineContract, type Contract, type CapabilitiesOf } from "@get-modular/assembly";
 
-/** Per-run, trusted Host configuration. Provider, store and pool ownership stays with the Host. */
+/** Per-run, trusted Host configuration. Provider, store and pool ownership stays with the Host.
+ * Revision 3: the provider and store ports carry the 0.6 `VerifiedInput` and evidence flags. */
 export const PaymentsConfiguration: Contract<
   "agent-teams/payments/configuration",
   PaymentRuntimeOptions,
-  2
+  3
 > = defineContract<PaymentRuntimeOptions>()({
   id: "agent-teams/payments/configuration",
-  revision: 2,
+  revision: 3,
 });
 export type {
   PaymentsCheckout,

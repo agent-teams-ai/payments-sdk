@@ -8,7 +8,7 @@
 | Release source | `fbf59d0a524415da895260edb144c44b14b5197c` |
 | npm archive SHA-256 | `34bb0cb26606cb2274459eb929bce1862502d6569f7169458947e06a2a3feccd` |
 | npm SHA-512 integrity | `sha512-+wj5i69R03vO4vTZeUXEql/wgCs9Sd8Ec48lOxmBaUBCewYJPMy7+UNwBg3rmcCh0/0aNZSy7rjNqub89dEnLg==` |
-| Consumer profile | API1, decoder3; matching `0.6.0` source-candidate packages, not a published release |
+| Consumer profile | API1, decoder3; matching `0.5.1` source-candidate packages, not a published release |
 
 The archive digest matches the authoritative registry metadata. Comparing the
 published ESM constructors with 3.10.0 preserves the supported price, item/line
