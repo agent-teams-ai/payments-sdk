@@ -351,7 +351,7 @@ export async function subscriptionContext(
       assert.equal(result.inputs.length, events.length);
       for (const input of result.inputs) {
         assert.equal(input.source.kind, "authenticated_api");
-        assert.equal(input.source.sdkVersion, "3.10.0");
+        assert.equal(input.source.sdkVersion, "3.13.0");
         success(await current().payments.ingestVerifiedInput(input));
         assert.ok(
           ["processed", "duplicate"].includes(await current().payments.processInbox(input.inputId)),

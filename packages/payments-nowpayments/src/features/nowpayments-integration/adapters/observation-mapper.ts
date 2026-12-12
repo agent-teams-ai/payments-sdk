@@ -226,8 +226,10 @@ export function directReceipt(
     apiProfile: NOWPAYMENTS_SYNTHETIC_PROFILE,
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
-  const adverseRef =
-    authority.kind === "verified_webhook" ? adverseDirectPaymentRef(payload) : undefined;
+  // Contradictory or terminal facts from an authenticated API read are just as
+  // durable as the same facts from a signed IPN. A later positive read must not
+  // erase a previously observed expired/failed/partial/refunded or wrong-asset fact.
+  const adverseRef = adverseDirectPaymentRef(payload);
   let observation: Observation;
   if (adverseRef !== undefined) {
     observation = {

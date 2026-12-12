@@ -76,7 +76,19 @@ function retryAdvice(error: ApiError, code: ErrorCode): Readonly<{ retryAt?: str
 export function translatePaddleError(error: unknown, mutation: boolean): ProviderResult<never> {
   if (error instanceof ApiError) {
     const diagnostic = { providerCode: error.code };
-    const code = rejections[error.code];
+    // SDK 3.13 synthesizes this code from a non-JSON HTTP 429. That response
+    // supplies no provider rejection body and cannot establish mutation nonexecution.
+    if (
+      mutation &&
+      error.code === "too_many_requests" &&
+      typeof error.detail === "string" &&
+      error.detail.startsWith("Paddle API returned an unexpected response with HTTP status 429")
+    ) {
+      return { kind: "outcome_unknown", diagnostic };
+    }
+    // Own keys only: a body code such as `constructor` must not resolve through the prototype
+    // and turn an uncertain mutation into a known rejection.
+    const code = Object.hasOwn(rejections, error.code) ? rejections[error.code] : undefined;
     if (code !== undefined) {
       return { kind: "rejected", code, diagnostic, ...retryAdvice(error, code) };
     }

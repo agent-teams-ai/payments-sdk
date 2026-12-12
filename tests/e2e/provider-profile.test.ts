@@ -16,6 +16,7 @@ import { createNodePostgresPaymentDatabase } from "@agent-teams/payments-postgre
 import { createPostgresPaymentStore, migratePaymentSchema } from "@agent-teams/payments-postgres";
 import { AccessFixture } from "../fixtures/consumers/access.ts";
 import {
+  adjustmentFixture,
   eventFixture,
   paddleIds,
   responseFixture,
@@ -216,6 +217,53 @@ void test(
       }
     }
     try {
+      await t.test(
+        "simulated completed, refund and subscription events preserve real payment and access evidence",
+        async () =>
+          fixture(async ({ payments, intentId, access, deliver, admit }) => {
+            const verified = await rawInput(
+              "transaction.completed",
+              transactionFixture({ maximumQuantity: 100 }),
+            );
+            const legacySource = {
+              ...verified.source,
+              sdkVersion: "3.10.0",
+              decoderVersion: "paddle-supported-profile/2",
+            };
+            const legacy = {
+              ...verified,
+              source: legacySource,
+              observation: { ...verified.observation, source: legacySource },
+            };
+            await admit(legacy);
+            await deliver();
+            const original = await payments.readPurchase("buyer-fixture", intentId);
+            const decisions = await access.decisions();
+            const projection = provider.normalizeVerifiedWebhook(legacy);
+            assert.equal((await payments.ingestVerifiedInput(projection)).kind, "succeeded");
+            assert.equal(await payments.processInbox(projection.inputId), "duplicate");
+            assert.equal(legacy.source.decoderVersion, "paddle-supported-profile/2");
+            assert.deepEqual(await payments.readPurchase("buyer-fixture", intentId), original);
+            assert.deepEqual(await deliver(), []);
+            assert.deepEqual(await access.decisions(), decisions);
+            for (const [type, data] of [
+              ["transaction.completed", transactionFixture()],
+              ["adjustment.updated", adjustmentFixture()],
+              ["subscription.updated", subscriptionFixture({ status: "canceled" })],
+            ] as const) {
+              const eventId = `ntfsimevt_${String(++eventNumber).padStart(26, "0")}`;
+              const body = JSON.stringify(eventFixture(type, data, eventId));
+              const input = success(await provider.verifyWebhook(body, sign(body)));
+              await admit(input);
+              const replay = provider.normalizeVerifiedWebhook(input);
+              assert.equal((await payments.ingestVerifiedInput(replay)).kind, "succeeded");
+              assert.equal(await payments.processInbox(replay.inputId), "duplicate");
+              assert.deepEqual(await payments.readPurchase("buyer-fixture", intentId), original);
+              assert.deepEqual(await deliver(), []);
+              assert.deepEqual(await access.decisions(), decisions);
+            }
+          }),
+      );
       for (const mode of acquisitions) {
         await t.test(
           `${mode}: future transaction status holds current evidence, preserves completion and recovers only at a newer supported version`,

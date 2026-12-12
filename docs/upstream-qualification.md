@@ -1,5 +1,33 @@
 # Current upstream qualification
 
+## December 6 Paddle 3.13 source candidate
+
+| Input | Reviewed identity |
+| --- | --- |
+| Official Node SDK | `@paddle/paddle-node-sdk@3.13.0`, npm latest and [GitHub release](https://github.com/PaddleHQ/paddle-node-sdk/releases/tag/v3.13.0), published December 1, 2026 |
+| Release source | `fbf59d0a524415da895260edb144c44b14b5197c` |
+| npm archive SHA-256 | `34bb0cb26606cb2274459eb929bce1862502d6569f7169458947e06a2a3feccd` |
+| npm SHA-512 integrity | `sha512-+wj5i69R03vO4vTZeUXEql/wgCs9Sd8Ec48lOxmBaUBCewYJPMy7+UNwBg3rmcCh0/0aNZSy7rjNqub89dEnLg==` |
+| Consumer profile | API1, decoder3; matching `0.5.1` source-candidate packages, not a published release |
+
+The archive digest matches the authoritative registry metadata. Comparing the
+published ESM constructors with 3.10.0 preserves the supported price, item/line
+proration and scheduled-change null mappings. Added trial pricing, subscription
+consent and adjustment tax fields do not expand the supported commercial profile.
+The public HTTP client still performs one request without a timeout or automatic
+retry. Its new unexpected-response parser synthesizes `too_many_requests` for
+non-JSON HTTP429; the adapter preserves mutation uncertainty for that synthetic
+error instead of treating it as an authenticated provider rejection.
+
+The official signature verifier now checks both past and future timestamp drift
+and compares hashes without an early character mismatch exit. The [Paddle guide](../packages/payments-paddle/README.md#webhook-custody-and-decoding)
+owns simulator custody and decoder3 replay semantics. Signed simulations remain
+nonfinancial in sandbox and production, including when their payload names a real
+transaction or subscription. Historical source receipts and qualification records
+below retain their original versions and claims. Candidate checks qualify their
+actual source only; account behavior, a real elapsed renewal and release admission
+remain separate gates.
+
 ## October 21 official Node security correction candidate
 
 The [current runtime qualification](runtime-security-admission.md) supersedes the historical Node-floor snapshot below: official Node **24.22.1 LTS** / **26.12.1** contain corrected Undici **7.30.1** / **8.12.2**, with verified archive checksums, exact tagged source comparisons and successful bounded unmodified-fetch process completion. Manifest/toolchain floors and exact CI versions use those releases, and the [reviewed hosted baselines](qualification.md#reviewed-hosted-baselines) passed. Each later revision requires its own checks; dependency pins and separate live-account/deployment gates are unchanged.
