@@ -8,9 +8,9 @@ import type {
   TransactionObservation,
   VerifiedInput,
 } from "@agent-teams/payments-core";
+import { environmentProfile } from "./environment.js";
 import { NumberToken, parseExactObject } from "./receipt.js";
 
-export const NOWPAYMENTS_SYNTHETIC_PROFILE = "nowpayments-direct-synthetic-v1";
 const unknown = { presence: "unknown" } as const;
 const observed = <T>(value: T): Field<T> => ({ presence: "known", value });
 export const directAsset = "usdttrc20";
@@ -52,9 +52,6 @@ export const NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE = "nowpayments-direct-sandbox
  * mark, and a later
  * completion stays under the retained adverse hold until an operator reviews it. */
 export const NOWPAYMENTS_EXPIRED_UNPAID_PROFILE = "nowpayments-direct-expired-unpaid-v1";
-/** A `failed` payment that received nothing, under exactly the same rule and withdrawal as the
- * unpaid expiry. A failure that saw any crypto or names an incoming transaction stays held. */
-export const NOWPAYMENTS_FAILED_UNPAID_PROFILE = "nowpayments-direct-failed-unpaid-v1";
 
 /** Collection compares the received crypto amount with the quoted one. */
 type Collection = "exact" | "overpaid" | "tolerated" | "short" | "simulated" | "unproven";
@@ -270,18 +267,12 @@ function adverseDirectPaymentRef(
   return terminalOrUnqualified || contradictory ? transactionRef : undefined;
 }
 
-/** unfundedTerminal names the terminal status of a payment that provably received nothing: the
- * provider expired or failed it, reports `actually_paid` exactly 0 and names no incoming
- * transaction (`payin_hash` absent or null). A missing or non-zero `actually_paid`, or any
- * `payin_hash`, is not proof that nothing arrived, so such a payment stays held for review. */
-function unfundedTerminal(payload: Record<string, unknown>): "expired" | "failed" | undefined {
-  const status = payload["payment_status"];
-  const payin = payload["payin_hash"];
-  return (status === "expired" || status === "failed") &&
-    decimal(payload["actually_paid"]) === "0" &&
-    (payin === undefined || payin === null)
-    ? status
-    : undefined;
+/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received.
+ * A missing or non-zero `actually_paid` is not proof that nothing arrived. A `failed` payment is
+ * never unpaid here: the provider documents it only as an error of some kind, not as final, and
+ * it does not say whether funds arrived, so it stays held for an operator. */
+function unpaidExpiry(payload: Record<string, unknown>): boolean {
+  return payload["payment_status"] === "expired" && decimal(payload["actually_paid"]) === "0";
 }
 
 /** A valid signed notification only wakes authenticated acquisition.
@@ -315,11 +306,8 @@ function collectionProfile(
   payload: Record<string, unknown>,
   policy: DirectCollectionPolicy,
 ): string {
-  const unfunded = unfundedTerminal(payload);
-  if (unfunded !== undefined) {
-    return unfunded === "expired"
-      ? NOWPAYMENTS_EXPIRED_UNPAID_PROFILE
-      : NOWPAYMENTS_FAILED_UNPAID_PROFILE;
+  if (unpaidExpiry(payload)) {
+    return NOWPAYMENTS_EXPIRED_UNPAID_PROFILE;
   }
   const settledStatus =
     payload["payment_status"] === "finished" || payload["payment_status"] === "partially_paid";
@@ -352,19 +340,14 @@ export function directReceipt(
   const representationDigest = digest(retainedRepresentation);
   // The collection policy is part of the receipt identity: the same provider bytes read under
   // another policy are a different evaluation and must not deduplicate into the earlier one.
-  const receiptId = digest([
-    scope,
-    authority.kind,
-    representationDigest,
-    NOWPAYMENTS_SYNTHETIC_PROFILE,
-    policy,
-  ]);
+  const { decoderVersion } = environmentProfile(scope.environment);
+  const receiptId = digest([scope, authority.kind, representationDigest, decoderVersion, policy]);
   const occurredAt = providerTime(payload["updated_at"]);
   const source: EvidenceSource = {
     ...authority,
     receiptId,
     representationDigest,
-    decoderVersion: NOWPAYMENTS_SYNTHETIC_PROFILE,
+    decoderVersion,
     apiProfile: collectionProfile(payload, policy),
     ...(occurredAt === undefined ? {} : { occurredAt }),
   };
@@ -400,8 +383,6 @@ export function directReceipt(
     observation,
     retainedRepresentation,
     ...(adverseRef === undefined ? {} : { adverseTransactionRef: adverseRef }),
-    ...(adverseRef !== undefined && unfundedTerminal(payload) !== undefined
-      ? { adverseUnfunded: true }
-      : {}),
+    ...(adverseRef !== undefined && unpaidExpiry(payload) ? { adverseUnfunded: true } : {}),
   };
 }

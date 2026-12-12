@@ -10,12 +10,13 @@ import {
   type NowPaymentsProductionOptions,
 } from "../../../src/index.ts";
 
-// Synthetic production credentials. Every request goes to the injected transport; no test reaches
-// a real NOWPayments origin, and no test may see a credential outside the request header.
+// Synthetic production credentials. The production factory has no transport option and always
+// uses the runtime's fetch, so each test replaces the test process's fetch while it builds a
+// provider. No test reaches a real NOWPayments origin or sees a credential outside its header.
 const apiKey = "production-api-key-not-for-logs";
 const ipnSecret = "production-ipn-secret-not-for-logs";
 const sandboxIpnSecret = "sandbox-ipn-secret-of-another-account";
-const productionScope: PaymentScope = {
+const productionScope: NowPaymentsProductionOptions["scope"] = {
   applicationId: "independent",
   paymentAccountId: "merchant-live",
   provider: "nowpayments",
@@ -27,8 +28,21 @@ const production: NowPaymentsProductionOptions = {
   apiKey,
   ipnCallbackUrl: "https://payments.example.test/webhooks/nowpayments",
   webhook: { endpointId: "production-endpoint", secret: ipnSecret },
-  transport: unexpected,
 };
+
+/** withFetch builds a production provider while the test process's fetch is `transport`. */
+function withFetch(
+  transport: typeof fetch,
+  options: NowPaymentsProductionOptions = production,
+): ReturnType<typeof createNowPaymentsProductionProvider> {
+  const original = globalThis.fetch;
+  globalThis.fetch = transport;
+  try {
+    return createNowPaymentsProductionProvider(options);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
 const offer: OfferSnapshot = {
   applicationId: productionScope.applicationId,
   offerId: "fixed",
@@ -44,7 +58,8 @@ const offer: OfferSnapshot = {
     amount: { currency: "USD", minorUnits: "1050" },
   },
 };
-// A fixed-rate USDT-TRC20 payment in the shape the authenticated GET returns.
+// A fixed-rate USDT-TRC20 payment in the documented IPN shape, which names no incoming transaction.
+// The authenticated GET below adds the `payin_hash` it reports.
 const waiting = {
   payment_id: 5077125051,
   payment_status: "waiting",
@@ -54,7 +69,6 @@ const waiting = {
   pay_amount: 13.031147,
   actually_paid: 0,
   pay_currency: "usdttrc20",
-  payin_hash: null,
   updated_at: "2026-12-12T10:00:00.000Z",
 };
 const tolerated = "nowpayments-direct-quoted-underpaid-tolerated-v1";
@@ -92,6 +106,9 @@ async function openProduction(underpaymentToleranceBps?: number) {
     origins.add(target.origin);
     assert.equal(new Headers(options.headers).get("x-api-key"), apiKey);
     assert.equal(options.redirect, "error");
+    // The key travels only in its header, never in the URL or a request body.
+    assert.equal(target.href.includes(apiKey), false);
+    assert.equal(String(options.body ?? "").includes(apiKey), false);
     if (options.method === "POST") {
       assert.equal(target.pathname, "/v1/payment");
       assert.ok(typeof options.body === "string");
@@ -103,11 +120,12 @@ async function openProduction(underpaymentToleranceBps?: number) {
     }
     assert.equal(options.method, "GET");
     assert.equal(target.pathname, "/v1/payment/5077125051");
-    return new Response(JSON.stringify({ ...waiting, order_id: orderId, ...read }));
+    return new Response(
+      JSON.stringify({ ...waiting, payin_hash: null, order_id: orderId, ...read }),
+    );
   };
-  const provider = createNowPaymentsProductionProvider({
+  const provider = withFetch(transport, {
     ...production,
-    transport,
     ...(underpaymentToleranceBps === undefined ? {} : { underpaymentToleranceBps }),
   });
   const payments = createPayments({
@@ -161,6 +179,8 @@ void test("the production factory reaches only the production API and refuses ev
     });
     assert.equal(transaction.completion?.total.minorUnits, "1050");
     assert.equal(transaction.completion.source.kind, "authenticated_api");
+    assert.equal(transaction.completion.source.decoderVersion, "nowpayments-direct-v1");
+    assert.equal(JSON.stringify(transaction).includes(apiKey), false);
     assert.deepEqual([...run.origins], ["https://api.nowpayments.io"]);
     assert.equal(run.posts.length, 1);
     const body = run.posts[0];
@@ -175,21 +195,32 @@ void test("the production factory reaches only the production API and refuses ev
 
   const sandboxScope: PaymentScope = { ...productionScope, environment: "sandbox" };
   const refusals: readonly (() => unknown)[] = [
-    () => createNowPaymentsProductionProvider({ ...production, scope: sandboxScope }),
+    // The scope type only admits production; an untyped caller is refused at runtime.
+    () =>
+      createNowPaymentsProductionProvider({
+        ...production,
+        scope: sandboxScope,
+      } as unknown as NowPaymentsProductionOptions),
     () =>
       createNowPaymentsProductionProvider({
         ...production,
         scope: { ...productionScope, provider: "paddle" },
       }),
-    // The options type has no room for the simulation; an untyped caller is refused at runtime.
-    ...[true, false].map(
-      (simulatedSandboxCollection) => () =>
+    // The options type has no room for the simulation or a transport that could carry the key
+    // elsewhere; an untyped caller is refused at runtime.
+    ...[{ simulatedSandboxCollection: true }, { simulatedSandboxCollection: false }].map(
+      (extra) => () =>
         createNowPaymentsProductionProvider({
           ...production,
-          simulatedSandboxCollection,
+          ...extra,
         } as unknown as NowPaymentsProductionOptions),
     ),
-    () => createNowPaymentsSandboxProvider({ ...production }),
+    () =>
+      createNowPaymentsProductionProvider({
+        ...production,
+        transport: unexpected,
+      } as unknown as NowPaymentsProductionOptions),
+    () => createNowPaymentsSandboxProvider({ ...production, transport: unexpected }),
     () =>
       createNowPaymentsProvider({
         scope: productionScope,
@@ -208,7 +239,7 @@ void test("the production factory reaches only the production API and refuses ev
     });
   }
   // The provider exposes only its scope, capabilities and operations, never its options.
-  const provider = createNowPaymentsProductionProvider(production);
+  const provider = withFetch(unexpected);
   assert.deepEqual(Object.keys(provider).toSorted(), [
     "capabilities",
     "createCheckout",
@@ -224,7 +255,7 @@ void test("the production factory reaches only the production API and refuses ev
 });
 
 void test("a production IPN verifies only under the production secret and the exact signed body", () => {
-  const provider = createNowPaymentsProductionProvider(production);
+  const provider = withFetch(unexpected);
   const body = JSON.stringify({
     ...waiting,
     order_id: "intent-1",
@@ -238,6 +269,8 @@ void test("a production IPN verifies only under the production secret and the ex
   assert.equal(genuine.kind, "succeeded");
   assert.deepEqual(genuine.value.scope, productionScope);
   assert.equal(genuine.value.source.verification?.endpointId, "production-endpoint");
+  assert.equal(genuine.value.source.decoderVersion, "nowpayments-direct-v1");
+  assert.equal(JSON.stringify(genuine).includes(ipnSecret), false);
   // A verified notification only wakes an authenticated read; it never completes by itself.
   assert.equal(genuine.value.observation.kind, "unsupported");
   for (const [bytes, signature] of [
@@ -257,15 +290,20 @@ void test("a production IPN verifies only under the production secret and the ex
     });
   }
   // The sandbox account's provider refuses the production signature, and the reverse holds above.
+  // It keeps its historical decoder version, so existing sandbox receipt identities do not move.
   const sandbox = createNowPaymentsSandboxProvider({
     ...production,
     scope: { ...productionScope, environment: "sandbox" },
     webhook: { endpointId: "sandbox-endpoint", secret: sandboxIpnSecret },
+    transport: unexpected,
   });
   assert.deepEqual(sandbox.verifyWebhook(Buffer.from(body), sign(body, ipnSecret)), {
     kind: "rejected",
     code: "permission_denied",
   });
+  const sandboxReceipt = sandbox.verifyWebhook(Buffer.from(body), sign(body, sandboxIpnSecret));
+  assert.equal(sandboxReceipt.kind, "succeeded");
+  assert.equal(sandboxReceipt.value.source.decoderVersion, "nowpayments-direct-synthetic-v1");
 });
 
 void test("production completes the fixed quote only from actually_paid, within 1% and never simulated", async () => {
@@ -300,11 +338,32 @@ void test("production completes the fixed quote only from actually_paid, within 
   }
 });
 
-void test("a production payment that failed or expired with nothing received is released, any sign of funds holds it", async () => {
+void test("only a production payment that expired with nothing received is released, a failed one stays held", async () => {
+  // NOWPayments does not document `failed` as final or say whether funds arrived, so a failed
+  // payment reporting zero stays held for an operator, even after an in-flight deposit was seen.
+  for (const earlier of [[], [{ payment_status: "confirming", actually_paid: 4 }]]) {
+    const run = await openProduction();
+    try {
+      for (const changes of earlier) {
+        await run.settle({ ...changes, updated_at: at(1) });
+      }
+      const transaction = await run.settle({
+        payment_status: "failed",
+        actually_paid: 0,
+        updated_at: at(5),
+      });
+      assert.equal(transaction.completion, undefined);
+      assert.ok(transaction.flags.includes("pending_adverse"));
+      assert.ok(!transaction.flags.includes("unfunded_terminal"));
+    } finally {
+      await run.close();
+    }
+  }
+
   const run = await openProduction();
   try {
     let transaction = await run.settle({
-      payment_status: "failed",
+      payment_status: "expired",
       actually_paid: 0,
       updated_at: at(1),
     });
@@ -324,7 +383,7 @@ void test("a production payment that failed or expired with nothing received is 
     await run.close();
   }
 
-  const provider = createNowPaymentsProductionProvider(production);
+  const provider = withFetch(unexpected);
   const notify = (changes: Record<string, unknown>) => {
     const body = JSON.stringify({
       ...waiting,
@@ -336,18 +395,14 @@ void test("a production payment that failed or expired with nothing received is 
     assert.equal(verified.kind, "succeeded", body);
     return verified.value;
   };
-  for (const [status, profile] of [
-    ["failed", "nowpayments-direct-failed-unpaid-v1"],
-    ["expired", "nowpayments-direct-expired-unpaid-v1"],
-  ] as const) {
-    const unfunded = notify({ payment_status: status, actually_paid: 0 });
-    assert.equal(unfunded.adverseUnfunded, true, status);
-    assert.equal(unfunded.source.apiProfile, profile, status);
-  }
+  const unfunded = notify({ payment_status: "expired", actually_paid: 0 });
+  assert.equal(unfunded.adverseUnfunded, true);
+  assert.equal(unfunded.source.apiProfile, "nowpayments-direct-expired-unpaid-v1");
   for (const changes of [
+    { payment_status: "failed", actually_paid: 0 },
     { payment_status: "failed", actually_paid: 0.5 },
-    { payment_status: "failed", actually_paid: undefined },
-    { payment_status: "failed", actually_paid: 0, payin_hash: "incoming-transaction" },
+    { payment_status: "expired", actually_paid: 0.01 },
+    { payment_status: "expired", actually_paid: undefined },
     { payment_status: "refunded", actually_paid: 0 },
     { payment_status: "finished", actually_paid: 0 },
   ]) {

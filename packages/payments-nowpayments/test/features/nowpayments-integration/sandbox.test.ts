@@ -1447,8 +1447,7 @@ void test("an expired payment that received nothing is marked unfunded until fun
   for (const changes of [
     { actually_paid: "0.01" },
     {},
-    { actually_paid: "0", payin_hash: "incoming-transaction" },
-    { payment_status: "refunded", actually_paid: "0" },
+    { payment_status: "failed", actually_paid: "0" },
   ]) {
     const body = JSON.stringify({
       payment_id: "p-1050",

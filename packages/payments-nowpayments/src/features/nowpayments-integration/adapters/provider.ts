@@ -61,12 +61,14 @@ export type NowPaymentsSandboxOptions = Readonly<{
 /**
  * NowPaymentsProductionOptions configure a real merchant account. It is a separate contract from
  * the sandbox options: the scope must be the production NOWPayments scope, the API base comes from
- * the SDK's typed environment table and cannot be supplied, and sandbox-only settings do not exist.
- * The API key and IPN secret stay inside the provider; no error, receipt or return value carries them.
+ * the SDK's typed environment table, requests always use the runtime's `fetch`, and sandbox-only
+ * settings do not exist. The API key and IPN secret stay inside the provider; no error, receipt or
+ * return value carries them. Keep production secrets separate from the sandbox account's.
  */
 export type NowPaymentsProductionOptions = Readonly<{
-  /** Production NOWPayments scope; any other environment or provider is refused. */
-  scope: PaymentScope;
+  /** Production NOWPayments scope; the type and the runtime check both refuse any other
+   * environment, and another provider is refused when the provider is built. */
+  scope: PaymentScope & Readonly<{ environment: "production" }>;
   /** Production merchant API key. */
   apiKey: string;
   /** Public owned HTTPS URL ending at `/webhooks/nowpayments`. */
@@ -82,8 +84,8 @@ export type NowPaymentsProductionOptions = Readonly<{
   simulatedSandboxCollection?: never;
   /** IPN endpoint identity and the production account's IPN secret. */
   webhook: Readonly<{ endpointId: string; secret: string }>;
-  /** Tests inject a bounded transport; deployments use the built-in fetch by default. */
-  transport?: typeof fetch;
+  /** Not accepted: no option can carry the production key to another destination. */
+  transport?: never;
 }>;
 
 export type NowPaymentsProvider = PaymentProvider &
@@ -415,12 +417,16 @@ export function createNowPaymentsSandboxProvider(
 
 /**
  * createNowPaymentsProductionProvider uses the documented direct-payment API at the fixed
- * production origin only. It requires the production NOWPayments scope and refuses every
- * sandbox-only setting, so a sandbox configuration cannot become production through a flag.
- * Collection follows the same fixed-rate quote rule as the sandbox, without any simulation.
+ * production origin only, through the runtime's `fetch`. It requires the production NOWPayments
+ * scope and refuses every sandbox-only setting and any injected transport, so a sandbox
+ * configuration cannot become production through a flag. Collection follows the same fixed-rate
+ * quote rule as the sandbox, without any simulation.
  */
 export function createNowPaymentsProductionProvider(
   options: NowPaymentsProductionOptions,
 ): NowPaymentsProvider {
+  if (options.simulatedSandboxCollection !== undefined || options.transport !== undefined) {
+    throw new TypeError("Explicit NOWPayments merchant production configuration required");
+  }
   return createMerchantProvider(options, "production");
 }

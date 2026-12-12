@@ -3,26 +3,27 @@
 ## Unreleased - NOWPayments production factory (source candidate)
 
 Nothing changes for the four release packages. The private NOWPayments candidate only adds
-to its public API; existing sandbox and synthetic factory calls keep working unchanged.
+to its public API. Sandbox and synthetic behavior and receipt identities stay the same;
+the only new refusal is a `transport` that is not a function, and IPN verification error
+messages no longer say "sandbox" (they never contained the secret).
 
 - NOWPayments: add `createNowPaymentsProductionProvider` and `NowPaymentsProductionOptions`.
   It is a separate contract from the sandbox factory: it requires the production
-  NOWPayments scope, refuses sandbox scope and any `simulatedSandboxCollection` value, and
-  has no URL option. Both merchant factories take their API base from one typed environment
-  table (`https://api-sandbox.nowpayments.io/v1` and `https://api.nowpayments.io/v1`), so
-  a key for one environment cannot reach the other. Payments are still created at a fixed
-  rate with `is_fee_paid_by_user` defaulting to `true`, and the collection rules
-  (`actually_paid` against `pay_amount`, `underpaymentToleranceBps`, surplus not credited)
-  are the same in both environments, without simulation in production.
-- NOWPayments: a `failed` payment with `actually_paid` exactly 0 is now marked
-  `adverseUnfunded` like an unpaid expiry, under the new receipt profile
-  `nowpayments-direct-failed-unpaid-v1`, so a consumer gating on `unfunded_terminal` can
-  release the order without an operator. Any later input naming the payment withdraws the
-  mark for good, as before.
-- NOWPayments: an expired or failed payment that names a `payin_hash` is no longer marked
-  unfunded, because the provider saw an incoming transaction. It stays held for review.
-- NOWPayments: the merchant factories now refuse a `transport` that is not a function.
-  IPN verification errors no longer say "sandbox"; they never contained the secret.
+  NOWPayments scope, refuses sandbox scope, any `simulatedSandboxCollection` value and any
+  `transport`, and has no URL option. Both merchant factories take their API base from one
+  typed environment table (`https://api-sandbox.nowpayments.io/v1` and
+  `https://api.nowpayments.io/v1`), so no configuration value can point one factory at the
+  other origin. The SDK cannot tell which account a key belongs to, so consumers keep
+  separate secrets per environment. Payments are still created at a fixed rate with
+  `is_fee_paid_by_user` defaulting to `true`, and the collection rules (`actually_paid`
+  against `pay_amount`, `underpaymentToleranceBps`, surplus not credited, only an expired
+  payment with `actually_paid` 0 marked unfunded) are the same in both environments,
+  without simulation in production.
+- NOWPayments: production receipts use decoder version `nowpayments-direct-v1`; sandbox and
+  synthetic receipts keep `nowpayments-direct-synthetic-v1`.
+- NOWPayments: a `failed` payment stays held for an operator even with `actually_paid` 0.
+  The provider documents `failed` only as an error of some kind and does not say whether
+  funds arrived, so it is not proof of an unpaid payment.
 - The packed-consumer check runs the production suite against the installed archive too.
 
 ## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
