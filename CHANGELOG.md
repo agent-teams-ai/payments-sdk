@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 - Paddle SDK upgrade and simulator custody (source candidate)
+
+- Upgrade the official Paddle Node SDK to 3.13.0 with decoder profile 3.
+- Retain signed simulator notifications as unsupported diagnostics without payment,
+  subscription or adverse routes in sandbox and production. Replay preserves that
+  disposition and never treats simulated payment or refund data as financial evidence.
+- Preserve exact raw presence checks, mapped nullable-field provenance and historical
+  receipt custody. This source candidate is not a published release.
+
 ## 0.5.0 — explicit buyer authority and bounded mutation execution
 
 - Require an explicit buyer-scoped operation query; move privileged inspection to the

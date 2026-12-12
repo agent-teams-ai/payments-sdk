@@ -54,6 +54,10 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   await mkdir(target);
   const core = tarballs.get("@agent-teams/payments-core");
   assert.ok(core !== undefined && core !== "", "Missing matching Core archive");
+  const coreVersion = packages.find(
+    (candidate) => candidate.name === "@agent-teams/payments-core",
+  )?.version;
+  assert.ok(coreVersion !== undefined, "Missing packed Core version");
   await writeFile(
     join(target, "package.json"),
     JSON.stringify({
@@ -73,10 +77,17 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
   );
   const installed = JSON.parse(
     await readFile(join(target, "node_modules", name, "package.json"), "utf8"),
-  ) as { name: string; private: boolean; dependencies?: unknown; peerDependencies?: unknown };
+  ) as {
+    name: string;
+    version: string;
+    private: boolean;
+    dependencies?: unknown;
+    peerDependencies?: unknown;
+  };
   assert.equal(installed.name, name);
   assert.equal(installed.private, true, "Unqualified candidate cannot be released");
-  assert.deepEqual(installed.dependencies ?? {}, { "@agent-teams/payments-core": "0.5.0" });
+  assert.equal(installed.version, coreVersion);
+  assert.deepEqual(installed.dependencies ?? {}, { "@agent-teams/payments-core": coreVersion });
   assert.deepEqual(installed.peerDependencies ?? {}, {});
   const lock = JSON.parse(await readFile(join(target, "package-lock.json"), "utf8")) as {
     packages: Record<string, { link?: boolean }>;

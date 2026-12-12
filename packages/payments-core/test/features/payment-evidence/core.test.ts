@@ -639,12 +639,13 @@ void test("adverse T1 admission invalidates an already prepared completion reduc
   const aggregate = (await context.payments.readPurchase("buyer", checkout.intentId))
     ?.transactions[0];
   assert.deepEqual(aggregate?.pendingAdverse, ["refund"]);
+  assert.ok(aggregate.flags.includes("pending_adverse"));
   await context.payments.processInbox("refund");
-  assert.deepEqual(
-    (await context.payments.readPurchase("buyer", checkout.intentId))?.transactions[0]
-      ?.pendingAdverse,
-    [],
-  );
+  const cleared = (await context.payments.readPurchase("buyer", checkout.intentId))
+    ?.transactions[0];
+  assert.ok(cleared);
+  assert.deepEqual(cleared.pendingAdverse, []);
+  assert.ok(!cleared.flags.includes("pending_adverse"));
 });
 
 void test("bounded evidence overflow publishes held control with original facts retained", async () => {

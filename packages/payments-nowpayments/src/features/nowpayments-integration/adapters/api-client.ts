@@ -53,8 +53,8 @@ function validateConnection(input: SandboxConnection): void {
   if (!sandboxOrigins.has(input.base)) {
     throw new Error("Sandbox origin required");
   }
-  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
-    throw new Error("Use a synthetic a0- merchant scope label");
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(input.merchantScope)) {
+    throw new Error("Invalid canonical merchant scope");
   }
   if (input.apiKey.trim() === "") {
     throw new Error("Sandbox API key required");
@@ -163,6 +163,9 @@ export async function createSandboxPaymentCase(
   if (!operations.has(input.operation)) {
     throw new Error("Invalid sandbox operation");
   }
+  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
+    throw new Error("Use a synthetic a0- merchant scope label");
+  }
   if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.orderId)) {
     throw new Error("Use a unique synthetic a0- order ID");
   }
@@ -202,6 +205,9 @@ export async function createSyntheticDirectPayment(
   transport: typeof fetch,
 ): Promise<SandboxReceipt> {
   const { orderId, priceUsd, asset } = input;
+  if (!/^a0-[A-Za-z0-9_-]{1,60}$/u.test(input.merchantScope)) {
+    throw new Error("Synthetic direct payment requires an a0- merchant scope");
+  }
   if (
     !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
     !/^(?:0|[1-9][0-9]{0,9})\.[0-9]{2}$/u.test(priceUsd) ||
@@ -218,6 +224,47 @@ export async function createSyntheticDirectPayment(
     is_fixed_rate: true,
     is_fee_paid_by_user: true,
     case: "success",
+  });
+  return requestReceipt(input, { method: "POST", path: "/payment", body }, transport);
+}
+
+/** Real sandbox-only direct checkout. The provider mutation is never retried automatically. */
+export async function createSandboxDirectPayment(
+  input: SandboxConnection &
+    Readonly<{
+      orderId: string;
+      priceUsd: string;
+      asset: string;
+      callbackUrl: string;
+      feePaidByUser: boolean;
+    }>,
+  transport: typeof fetch = fetch,
+): Promise<SandboxReceipt> {
+  const { orderId, priceUsd, asset, callbackUrl, feePaidByUser } = input;
+  const callback = new URL(callbackUrl);
+  if (
+    !/^[A-Za-z0-9_-]{1,64}$/u.test(orderId) ||
+    !/^(?:0|[1-9][0-9]{0,9})\.[0-9]{2}$/u.test(priceUsd) ||
+    !/[1-9]/u.test(priceUsd) ||
+    asset !== "usdttrc20" ||
+    typeof feePaidByUser !== "boolean" ||
+    callback.protocol !== "https:" ||
+    callback.username !== "" ||
+    callback.password !== "" ||
+    callback.pathname !== "/webhooks/nowpayments" ||
+    callback.search !== "" ||
+    callback.hash !== ""
+  ) {
+    throw new Error("Unsupported sandbox direct-payment request");
+  }
+  const body = JSON.stringify({
+    price_amount: priceUsd,
+    price_currency: "usd",
+    pay_currency: asset,
+    order_id: orderId,
+    ipn_callback_url: callback.toString(),
+    is_fixed_rate: true,
+    is_fee_paid_by_user: feePaidByUser,
   });
   return requestReceipt(input, { method: "POST", path: "/payment", body }, transport);
 }

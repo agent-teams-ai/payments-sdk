@@ -88,7 +88,9 @@ function envelope(
   value: unknown,
 ): Readonly<{ eventId: string; eventType: string; occurredAt: string; data: unknown }> {
   const result = object(value),
-    eventId = providerId(result["event_id"], "evt"),
+    candidateId = string(result["event_id"]),
+    simulated = candidateId.startsWith("ntfsimevt_"),
+    eventId = providerId(candidateId, simulated ? "ntfsimevt" : "evt"),
     eventType = string(result["event_type"]),
     occurredAt = string(result["occurred_at"]);
   if (!/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/u.test(eventType) || eventType.length > 128) {
@@ -433,6 +435,17 @@ export class PaddlePaymentProvider implements PaymentProvider {
     event: ReturnType<typeof envelope>,
     source: EvidenceSource,
   ): VerifiedInput {
+    // Paddle simulations can target live destinations and name real entities. Retain
+    // authenticated diagnostics without routing a simulated payment or adverse barrier.
+    if (event.eventId.startsWith("ntfsimevt_")) {
+      return {
+        scope: this.scope,
+        inputId: source.receiptId,
+        source,
+        observation: { kind: "unsupported", reason: "simulated_event", source },
+        retainedRepresentation: { rawBody: body },
+      };
+    }
     const observation = normalizeObservation(
       event.data,
       event.eventType,
