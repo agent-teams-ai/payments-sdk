@@ -85,6 +85,15 @@ void test("official SDK rate hints are absolute and never turn unknown mutations
       assert.equal(result.kind, "outcome_unknown");
       assert.equal("retryAt" in result, false);
     });
+    await t.test("inherited object keys are never documented rejections", async () => {
+      for (const code of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+        api
+          .intercept({ path: /^\/transactions\??$/u, method: "POST" })
+          .reply(400, error(code));
+        const result = await create();
+        assert.equal(result.kind, "outcome_unknown", code);
+      }
+    });
     await t.test(
       "invalid retry timings are omitted rather than propagated or throwing",
       async () => {
