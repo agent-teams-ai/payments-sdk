@@ -47,6 +47,9 @@ export const NOWPAYMENTS_QUOTED_PROFILE = "nowpayments-direct-quoted-v1";
 export const NOWPAYMENTS_OVERPAID_PROFILE = "nowpayments-direct-quoted-overpaid-v1";
 export const NOWPAYMENTS_TOLERATED_PROFILE = "nowpayments-direct-quoted-underpaid-tolerated-v1";
 export const NOWPAYMENTS_SANDBOX_SIMULATED_PROFILE = "nowpayments-direct-sandbox-simulated-v1";
+/** An `expired` payment that received nothing. Its adverse receipt is marked unfunded, so the
+ * consumer can release the order; a later deposit still stays adverse and never completes it. */
+export const NOWPAYMENTS_EXPIRED_UNPAID_PROFILE = "nowpayments-direct-expired-unpaid-v1";
 
 /** Collection compares the received crypto amount with the quoted one. */
 type Collection = "exact" | "overpaid" | "tolerated" | "short" | "simulated" | "unproven";
@@ -253,6 +256,12 @@ function adverseDirectPaymentRef(
   return terminalOrUnqualified || contradictory ? transactionRef : undefined;
 }
 
+/** unpaidExpiry reports a payment the provider expired with exactly zero crypto received.
+ * A missing or non-zero `actually_paid` is not proof that nothing arrived. */
+function unpaidExpiry(payload: Record<string, unknown>): boolean {
+  return payload["payment_status"] === "expired" && decimal(payload["actually_paid"]) === "0";
+}
+
 /** A valid signed notification only wakes authenticated acquisition.
  * Explicit contradictions and terminal states are retained as adverse evidence.
  */
@@ -284,6 +293,9 @@ function collectionProfile(
   payload: Record<string, unknown>,
   policy: DirectCollectionPolicy,
 ): string {
+  if (unpaidExpiry(payload)) {
+    return NOWPAYMENTS_EXPIRED_UNPAID_PROFILE;
+  }
   const settledStatus =
     payload["payment_status"] === "finished" || payload["payment_status"] === "partially_paid";
   switch (settledStatus ? collection(payload, policy) : "unproven") {
@@ -363,5 +375,6 @@ export function directReceipt(
     observation,
     retainedRepresentation,
     ...(adverseRef === undefined ? {} : { adverseTransactionRef: adverseRef }),
+    ...(adverseRef !== undefined && unpaidExpiry(payload) ? { adverseUnfunded: true } : {}),
   };
 }

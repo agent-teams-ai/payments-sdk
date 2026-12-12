@@ -14,8 +14,11 @@ A fixed-rate payment is created for `price_amount` USD at a frozen crypto amount
 | `finished`, `actually_paid` above `pay_amount` | Completes the quote; the surplus is not credited | `nowpayments-direct-quoted-overpaid-v1` | Review the surplus in the provider dashboard |
 | `finished` or `partially_paid`, shortfall within `underpaymentToleranceBps` | Completes the quote | `nowpayments-direct-quoted-underpaid-tolerated-v1` | Review the shortfall |
 | `finished` or `partially_paid`, shorter than the tolerance | Held as adverse evidence; a later read cannot clear it | none | Decide manually: refund, top-up or manual grant |
-| `failed`, `expired`, `refunded`, wrong asset or network | Held as adverse evidence | none | Release or refund manually |
+| `expired` with `actually_paid` exactly 0 | Held as adverse evidence, marked `adverseUnfunded`; the transaction publishes `unfunded_terminal` | `nowpayments-direct-expired-unpaid-v1` | None; the consumer can release the order. A later deposit is funded adverse evidence and clears the flag for good |
+| `failed`, `refunded`, `expired` with funds or without `actually_paid`, wrong asset or network | Held as adverse evidence | none | Release or refund manually |
 | Sandbox `finished` with `actually_paid` 0, factory opted into `simulatedSandboxCollection` | Completes the quote | `nowpayments-direct-sandbox-simulated-v1` | Sandbox only; the consumer must opt in separately |
+
+A signed IPN is accepted only when each number lexeme denotes exactly the value its signature covers. The provider signs Node's number form, so a re-encoded amount such as `13.0311469999999999999` would keep a genuine signature while changing the exact amount; it is refused.
 
 `actually_paid_at_fiat` is never used. The authenticated GET does not return it, and the provider's documented IPN example and every observed sandbox IPN report 0 for a `finished` payment. It is a valuation at an unspecified rate, not proof of the quoted price. Net `outcome_amount` is not used either. The collection policy is part of the receipt identity, so changing the tolerance or the sandbox simulation creates a new evaluation instead of reusing an earlier receipt.
 

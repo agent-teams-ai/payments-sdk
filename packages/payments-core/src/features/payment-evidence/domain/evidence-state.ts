@@ -39,6 +39,35 @@ export function setCurrentProfileFlags(target: FlaggedEvidence, flags: EvidenceF
   target.flags = [...new Set([...target.retainedFlags, ...target.currentProfileFlags])];
 }
 
+/** retainAdverseFunding keeps `unfunded_terminal` only while every adverse fact retained for a
+ * transaction says the provider collected nothing. The first funded or unqualified adverse fact
+ * clears it for good. */
+export function retainAdverseFunding(
+  aggregate: TransactionAggregate,
+  input: Readonly<{ adverseUnfunded?: true }>,
+): void {
+  const first = aggregate.pendingAdverse.length === 0;
+  if (input.adverseUnfunded === true && (first || aggregate.flags.includes("unfunded_terminal"))) {
+    flag(aggregate, "unfunded_terminal");
+  } else {
+    removeFlag(aggregate, "unfunded_terminal");
+  }
+}
+
+/** transactionFlags lists the flags a transaction publishes. A completion or adjustment proves
+ * collected funds, so `unfunded_terminal` is never published next to one. */
+export function transactionFlags(aggregate: TransactionAggregate): EvidenceFlag[] {
+  const flags = [...aggregate.flags];
+  if (aggregate.pendingAdverse.length > 0 && !flags.includes("pending_adverse")) {
+    flags.push("pending_adverse");
+  }
+  const funded =
+    aggregate.completion !== undefined || Object.keys(aggregate.adjustments).length > 0;
+  return funded || aggregate.pendingAdverse.length === 0
+    ? flags.filter((item) => item !== "unfunded_terminal")
+    : flags;
+}
+
 export function transactionAggregate(state: PaymentState, ref: string): TransactionAggregate {
   return (state.transactions[ref] ??= {
     transactionRef: ref,

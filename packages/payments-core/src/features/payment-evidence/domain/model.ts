@@ -173,6 +173,10 @@ export type VerifiedInput = Readonly<{
   observation: Observation;
   retainedRepresentation: JsonValue;
   adverseTransactionRef?: string;
+  /** The adapter asserts that this adverse fact is a terminal provider state that collected no
+   * funds, for example a payment that expired with nothing received. It never completes or
+   * clears anything; it only lets a consumer release an order that can no longer be paid. */
+  adverseUnfunded?: true;
 }>;
 export type ObservationProjection =
   | Omit<TransactionObservation, "source">
@@ -346,7 +350,8 @@ export type EvidenceFlag =
   | "duplicate_payment"
   | "catalog_mismatch"
   | "ownership_mismatch"
-  | "incomplete_history";
+  | "incomplete_history"
+  | "unfunded_terminal";
 export type AggregateIdentity = Readonly<{
   type: "transaction" | "subscription";
   id: string;

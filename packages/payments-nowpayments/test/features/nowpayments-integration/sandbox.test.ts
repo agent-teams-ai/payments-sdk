@@ -1283,3 +1283,114 @@ void test("a real sandbox collection under the simulation option keeps its quote
     assert.equal(completion.source.apiProfile, profile, paid);
   }
 });
+
+// A captured genuine IPN re-encoded with a longer amount lexeme of the same double value keeps
+// the HMAC (it signs Node's number form) but would read as a different exact amount.
+void test("a signed IPN whose number lexeme is not its shortest form is refused", () => {
+  const secret = "ipn-secret-for-lexeme-test";
+  const genuine =
+    '{"payment_id":6180314270,"payment_status":"finished","price_amount":10.5,"price_currency":"usd","pay_amount":13.031147,"actually_paid":13.031147,"pay_currency":"usdttrc20","order_id":"intent-1","updated_at":1797017181927}';
+  const signature = createHmac("sha512", secret)
+    .update(JSON.stringify(sortKeys(JSON.parse(genuine))))
+    .digest("hex");
+  assert.equal(verifySandboxIpn(Buffer.from(genuine), signature, secret).signatureMatched, true);
+  for (const lexeme of ["13.0311469999999999999", "13.03114700000000000001"]) {
+    assert.equal(Number(lexeme), 13.031147);
+    const tampered = genuine.replace('"actually_paid":13.031147', `"actually_paid":${lexeme}`);
+    assert.throws(() => verifySandboxIpn(Buffer.from(tampered), signature, secret), lexeme);
+  }
+  // Trailing zeros and exponent forms denote the same exact value and still verify.
+  for (const [from, to] of [
+    ['"price_amount":10.5', '"price_amount":10.50'],
+    ['"pay_amount":13.031147', '"pay_amount":13031147e-6'],
+  ] as const) {
+    const equivalent = genuine.replace(from, to);
+    assert.equal(
+      verifySandboxIpn(Buffer.from(equivalent), signature, secret).signatureMatched,
+      true,
+      to,
+    );
+  }
+});
+
+void test("an expired payment that received nothing is marked unfunded until funds appear", async () => {
+  const { payments, provider, set } = syntheticDirect();
+  try {
+    const checkout = await payments.startPurchase({
+      buyerId: "buyer",
+      offerId: "fixed",
+      requestKey: "unpaid-expiry",
+    });
+    assert.equal(checkout.kind, "succeeded");
+    const expired = set({
+      payment_status: "expired",
+      updated_at: "2026-12-06T10:01:00Z",
+      actually_paid: "0",
+    });
+    const verified = provider.verifyWebhook(Buffer.from(expired), signed(expired));
+    assert.equal(verified.kind, "succeeded");
+    assert.equal(verified.value.adverseUnfunded, true);
+    assert.equal(verified.value.source.apiProfile, "nowpayments-direct-expired-unpaid-v1");
+    assert.equal((await payments.ingestVerifiedInput(verified.value)).kind, "succeeded");
+    assert.equal(await payments.processInbox(verified.value.inputId), "quarantined");
+    let transaction = (await payments.readPurchase("buyer", checkout.value.intentId))
+      ?.transactions[0];
+    assert.ok(transaction);
+    assert.ok(transaction.flags.includes("unfunded_terminal"));
+    assert.ok(transaction.flags.includes("pending_adverse"));
+
+    // A later deposit is funded adverse evidence: the transaction is no longer unfunded.
+    const late = set({
+      payment_status: "partially_paid",
+      updated_at: "2026-12-06T10:05:00Z",
+      actually_paid: "4",
+    });
+    const deposit = provider.verifyWebhook(Buffer.from(late), signed(late));
+    assert.equal(deposit.kind, "succeeded");
+    assert.equal(deposit.value.adverseUnfunded, undefined);
+    assert.equal((await payments.ingestVerifiedInput(deposit.value)).kind, "succeeded");
+    assert.equal(await payments.processInbox(deposit.value.inputId), "quarantined");
+    transaction = (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0];
+    assert.ok(transaction);
+    assert.ok(transaction.flags.includes("pending_adverse"));
+    assert.ok(!transaction.flags.includes("unfunded_terminal"));
+
+    // The flag never comes back once funds were seen.
+    const again = set({
+      payment_status: "expired",
+      updated_at: "2026-12-06T10:06:00Z",
+      actually_paid: "0",
+    });
+    const replayed = provider.verifyWebhook(Buffer.from(again), signed(again));
+    assert.equal(replayed.kind, "succeeded");
+    assert.equal((await payments.ingestVerifiedInput(replayed.value)).kind, "succeeded");
+    await payments.processInbox(replayed.value.inputId);
+    transaction = (await payments.readPurchase("buyer", checkout.value.intentId))?.transactions[0];
+    assert.ok(transaction);
+    assert.ok(!transaction.flags.includes("unfunded_terminal"));
+  } finally {
+    payments.stop();
+    await payments.drain();
+  }
+  for (const changes of [
+    { actually_paid: "0.01" },
+    {},
+    { payment_status: "failed", actually_paid: "0" },
+  ]) {
+    const body = JSON.stringify({
+      payment_id: "p-1050",
+      payment_status: "expired",
+      updated_at: "2026-12-06T10:01:00Z",
+      ...changes,
+    });
+    const verified = createNowPaymentsProvider({
+      scope: paymentScope,
+      apiKey: "synthetic-provider",
+      transport: unexpected,
+      webhook: { endpointId: "destination", secret: ipnSecret },
+    }).verifyWebhook(Buffer.from(body), signed(body));
+    assert.equal(verified.kind, "succeeded");
+    assert.notEqual(verified.value.adverseTransactionRef, undefined, JSON.stringify(changes));
+    assert.equal(verified.value.adverseUnfunded, undefined, JSON.stringify(changes));
+  }
+});

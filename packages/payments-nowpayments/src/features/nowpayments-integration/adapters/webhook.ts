@@ -10,6 +10,23 @@ import { digest, NumberToken, parseExactObject } from "./receipt.js";
 // unsupported keys, excessive nesting, and non-finite numbers remain unqualified until authentic sandbox samples
 // establish their serialization.
 
+/** exactDecimal renders a JSON number lexeme as sign, significant digits and a power of ten, so two
+ * lexemes compare equal exactly when they denote the same decimal value. */
+function exactDecimal(source: string): string | undefined {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(source);
+  if (match === null) {
+    return;
+  }
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] = match;
+  const digits = `${whole}${fraction}`.replace(/^0+/u, "");
+  const significant = digits.replace(/0+$/u, "");
+  if (significant === "") {
+    return "0";
+  }
+  const power = Number(exponent) - fraction.length + (digits.length - significant.length);
+  return `${sign}${significant}e${power}`;
+}
+
 /**
  * canonicalIpnValue converts the exact parser's nested receipt into the value used by the provider's
  * JSON.stringify/HMAC profile. It normalizes numeric tokens through Node's Number representation and
@@ -22,6 +39,12 @@ function canonicalIpnValue(value: unknown): unknown {
     const numeric = Number(value.source);
     if (!Number.isFinite(numeric)) {
       throw new Error("Unsupported non-finite sandbox IPN number");
+    }
+    // The signature covers Node's number form, while amounts are read from the exact lexeme. A
+    // lexeme with more precision than that form would keep a genuine signature but change the
+    // amount, so only lexemes that denote exactly the signed value are accepted.
+    if (exactDecimal(value.source) !== exactDecimal(String(numeric))) {
+      throw new Error("Sandbox IPN number does not match its signed value");
     }
     return numeric;
   }
