@@ -57,7 +57,8 @@ pnpm add @agent-teams/payments-core@0.7.0 @agent-teams/payments-paddle@0.7.0 \
   @agent-teams/payments-postgres@0.7.0 pg@8.23.1
 ```
 
-For Get Modular, add the SDK package and its exact peers:
+TypeScript hosts also add `@types/pg@8.20.0`, and `pg-boss@12.38.0` is only needed for its
+worker transport. For Get Modular, add the SDK package and its exact peers:
 
 ```sh
 pnpm add @agent-teams/payments-get-modular@0.7.0 \
@@ -66,8 +67,10 @@ pnpm add @agent-teams/payments-get-modular@0.7.0 \
 
 Add `@get-modular/observation@0.2.0` for the optional `/observation` entrypoint. The SDK
 packages depend on each other at exact versions, so upgrade them together; no overrides
-are needed. Use the GitHub prerelease tarballs below for a candidate before its npm run,
-or to install exactly the bytes named by a release manifest.
+are needed. If an earlier install used the tarball overrides below, remove those
+`@agent-teams/payments-*` overrides first, or they keep pointing the internal dependencies
+at the old tarballs. Use the GitHub prerelease tarballs below for a candidate before its
+npm run, or to install exactly the bytes named by a release manifest.
 
 ## Verify and consume artifacts
 
@@ -82,7 +85,7 @@ cd ..
 
 The manifest binds the tarball hashes to the exact reviewed commit and CI run. SHA-256 detects byte changes relative to that manifest; it is not a detached signing or npm provenance attestation. Obtain assets from the authoritative GitHub release and confirm the expected tag/commit and successful CI.
 
-Install the matching package set from local tarballs. Before npm publication,
+Install the matching package set from local tarballs. When installing from tarballs,
 pnpm also needs explicit overrides for the SDK packages' transitive dependencies.
 Adding all tarballs in one command does not make their internal versioned
 dependencies resolve locally.
@@ -136,7 +139,7 @@ explicit local-package overrides for strict isolated consumers, while
 `test:observation` exercises the optional published integration.
 
 For npm, use the matching four tarballs as direct dependencies and exact `$`
-overrides for their internal edges before registry publication. For a host using
+overrides for their internal edges when installing from tarballs. For a host using
 the optional Get Modular observation entrypoint, merge the following into the
 application's `package.json` after downloading the matching release assets:
 
