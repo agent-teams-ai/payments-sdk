@@ -8,6 +8,20 @@
   disposition and never treats simulated payment or refund data as financial evidence.
 - Preserve exact raw presence checks, mapped nullable-field provenance and historical
   receipt custody. This source candidate is not a published release.
+- Treat the SDK's synthetic non-JSON HTTP 429 on a mutation as `outcome_unknown`. A
+  structured rate-limit body keeps its `rate_limited` rejection, and each mutation still
+  sends exactly one request.
+- Resolve documented Paddle rejection codes from own keys only, so an inherited name such
+  as `constructor` in an error body stays `outcome_unknown` instead of a known rejection.
+- `readPurchase` transactions now carry the derived `pending_adverse` flag while an
+  adverse input is pending, matching the published evidence. Get Modular purchase
+  projections copy it. Consumers that gate fulfillment on flags should treat it as a hold.
+- Authenticated provider reads can now carry adverse facts, and those stay as durable as
+  the same facts from a signed notification.
+- NOWPayments (private workspace package, sandbox only): add
+  `createNowPaymentsSandboxProvider` with a fixed sandbox origin and an owned HTTPS
+  `/webhooks/nowpayments` callback; production scope is refused. A later clean read never
+  erases an earlier failed, expired, partial, refunded or wrong-asset observation.
 - Add the `unfunded_terminal` transaction flag and the optional
   `VerifiedInput.adverseUnfunded`. An adapter marks an adverse terminal fact that
   collected nothing; the flag is published only while every retained adverse fact is
