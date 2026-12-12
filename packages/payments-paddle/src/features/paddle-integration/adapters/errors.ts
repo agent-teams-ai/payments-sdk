@@ -86,7 +86,9 @@ export function translatePaddleError(error: unknown, mutation: boolean): Provide
     ) {
       return { kind: "outcome_unknown", diagnostic };
     }
-    const code = rejections[error.code];
+    // Own keys only: a body code such as `constructor` must not resolve through the prototype
+    // and turn an uncertain mutation into a known rejection.
+    const code = Object.hasOwn(rejections, error.code) ? rejections[error.code] : undefined;
     if (code !== undefined) {
       return { kind: "rejected", code, diagnostic, ...retryAdvice(error, code) };
     }
