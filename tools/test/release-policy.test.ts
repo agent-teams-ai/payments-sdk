@@ -112,6 +112,7 @@ void test("npm publication keeps OIDC in the pinned shared publisher and promote
       assert.ok(!(step.run?.includes("npm publish") === true));
     }
   }
+  assert.equal(publish?.uses, promote?.uses, "Both phases must call the same immutable publisher");
   for (const bypass of ["always()", "continue-on-error", "secrets."]) {
     assert.ok(!text.includes(bypass), `Publication must not use ${bypass}`);
   }

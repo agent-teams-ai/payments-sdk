@@ -43,21 +43,41 @@ const identity = (manifest: CandidateManifest) => ({
 });
 
 /** Turn the audited candidate into the shared publisher's archive set. The bytes come from the
- * exact main-push Checks artifact and must match the published GitHub prerelease, so npm and the
- * GitHub release always carry the same archives. Core is listed first, before its dependents. */
+ * exact main-push Checks artifact and must equal the published GitHub prerelease assets byte for
+ * byte, so npm and the GitHub release carry the same archives. Core is listed first. */
 async function prepare(): Promise<void> {
   assert.equal(required("GITHUB_REPOSITORY"), releaseRepository);
   const tag = required("RELEASE_TAG"),
     commit = required("RELEASE_COMMIT"),
     version = npmReleaseVersion(tag);
   assertReleaseCommit(commit);
+  // Release candidate creates the tag; publication never does.
+  assert.equal(
+    (await command("git", ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`])).trim(),
+    commit,
+    "The release tag must already exist at this commit",
+  );
   const candidate = resolve(repository, ".artifacts/release"),
     target = resolve(repository, ".artifacts/npm");
   const local = JSON.parse(
     await readFile(join(candidate, "release-manifest.json"), "utf8"),
   ) as CandidateManifest;
+  assert.equal(local.commit, commit);
+  assert.equal(local.tag, tag);
   const download = await mkdtemp(join(tmpdir(), "payments-github-release-"));
   try {
+    const release = JSON.parse(
+      await command("gh", [
+        "release",
+        "view",
+        tag,
+        "--repo",
+        releaseRepository,
+        "--json",
+        "isDraft,tagName",
+      ]),
+    ) as Readonly<{ isDraft: boolean; tagName: string }>;
+    assert.deepEqual(release, { isDraft: false, tagName: tag }, "Publish the GitHub release first");
     await command("gh", [
       "release",
       "download",
@@ -66,6 +86,8 @@ async function prepare(): Promise<void> {
       releaseRepository,
       "--pattern",
       "release-manifest.json",
+      "--pattern",
+      "*.tgz",
       "--dir",
       download,
     ]);
@@ -77,11 +99,17 @@ async function prepare(): Promise<void> {
       identity(published),
       "The GitHub prerelease must carry exactly the audited archives of this commit",
     );
+    for (const item of local.packages) {
+      assert.ok(
+        (await readFile(join(download, item.filename))).equals(
+          await readFile(join(candidate, item.filename)),
+        ),
+        `${item.name}: GitHub release asset differs from the audited archive`,
+      );
+    }
   } finally {
     await rm(download, { recursive: true, force: true });
   }
-  assert.equal(local.commit, commit);
-  assert.equal(local.tag, tag);
   await mkdir(target, { recursive: true });
   const packages = [];
   for (const short of packageNames) {

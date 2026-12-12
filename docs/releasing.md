@@ -154,7 +154,7 @@ The [getting-started guide](getting-started.md) and [adapter guides](../README.m
 
 ## npm publication
 
-The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the four archives of an existing GitHub prerelease to npm. It calls the organization's shared trusted publisher, `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit. That workflow owns archive admission, registry writes, provenance and dist-tags; its contract is [npm publication through GitHub OIDC](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md). This repository stores no npm token. Until the first run succeeds, nothing is on npm and GitHub prerelease tarballs stay the delivery channel above.
+The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the four archives of an existing GitHub prerelease to npm. It calls the organization's shared trusted publisher, `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit. That workflow owns archive admission, registry writes, provenance and dist-tags; its contract is [npm publication through GitHub OIDC](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md). This repository stores no npm token. Until the first release run succeeds, npm holds at most the empty name placeholders from the one-time setup, and GitHub prerelease tarballs stay the delivery channel above.
 
 ### Publish a release
 
@@ -165,16 +165,16 @@ The [Publish npm workflow](../.github/workflows/publish-npm.yaml) publishes the 
    gh workflow run publish-npm.yaml --ref main -f tag=v<version>
    ```
 
-   The shared publisher re-reads `main` before every registry write and stops once `main` has moved. It admits stable `major.minor.patch` versions only.
+   The shared publisher re-reads `main` before every registry write, including the final `latest` move, and stops once `main` has moved. Hold merges to `main` until the run has finished promotion. It admits stable `major.minor.patch` versions only.
 
 The run has four jobs, each needing the previous one to succeed:
 
-- **prepare** repeats the Release candidate admission for the current `main` commit: tag, successful Required checks and the unexpired `release-dry-run` artifact. It re-audits the archives, requires the GitHub prerelease manifest to name the same archive digests and writes `release.json` with Core first. It has no write permission.
+- **prepare** repeats the Release candidate admission for the current `main` commit: existing tag, successful Required checks and the unexpired `release-dry-run` artifact. It re-audits the archives, requires the published (not draft) GitHub prerelease to carry the same manifest and byte-identical archives, and writes `release.json` with Core first. It has no write permission.
 - **publish** uploads each absent version once, with provenance, under the `candidate-run-<run id>` dist-tag and reads the bytes back from the registry.
 - **consumer** installs those registry bytes on both supported Node versions in the same strict npm consumers that Checks runs on the packed archives, including the PostgreSQL financial oracle.
 - **promote** moves `latest` to the version only after both consumers pass.
 
-A failed or interrupted run keeps its evidence artifacts. A rerun attempt reconciles versions that already exist with identical bytes but never uploads an absent version; follow the recovery section of the shared contract instead. Never repack or bump a version to hide an uncertain write.
+A failed or interrupted run keeps its evidence artifacts, including each consumer's reports. Artifact names include the run attempt, so recover with **Re-run all jobs**, not **Re-run failed jobs**, while the release commit is still the head of `main` and its `release-dry-run` artifact has not expired. A rerun attempt reconciles versions that already exist with identical bytes but never uploads an absent version; follow the recovery section of the shared contract for that case. If `main` moved after publish, the versions stay under their `candidate-run-<run id>` tag: an npm owner reconciles them by hand from the run's evidence. Never repack or bump a version to hide an uncertain write.
 
 ### One-time setup
 
@@ -190,7 +190,9 @@ npm can only attach a trusted publisher to a package that already exists. An own
    done
    ```
 
-2. In each package's npm settings, add a GitHub Actions trusted publisher: organization `agent-teams-ai`, repository `payments-sdk`, workflow `publish-npm.yaml`, environment `npm`. Allow both `npm publish` and `npm dist-tag`; promotion needs the second, and it is off by default. A new configuration expires unless it completes a publish within two days, so run the first publication soon after.
-3. Restrict the repository's `npm` environment to the `main` branch. GitHub creates the environment on the first run if it does not exist yet.
+   Until the first promotion, `latest` may point at the placeholder.
+
+2. Create the repository's `npm` environment and restrict its deployments to the `main` branch before the first run.
+3. In each package's npm settings, add a GitHub Actions trusted publisher: organization `agent-teams-ai`, repository `payments-sdk`, workflow `publish-npm.yaml`, environment `npm`. Explicitly allow both direct `npm publish` and `npm dist-tag`; promotion needs the second, and neither should be assumed on by default. A new configuration expires unless it completes a publish within two days, so run the first publication soon after.
 
 After the first publication, update the installation guidance above with the verified registry evidence.
