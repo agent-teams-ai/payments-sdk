@@ -648,6 +648,39 @@ void test("adverse T1 admission invalidates an already prepared completion reduc
   assert.ok(!cleared.flags.includes("pending_adverse"));
 });
 
+void test("unfunded terminal evidence is published only while no funds were seen", async () => {
+  const unfunded = (ref: string, id: string): VerifiedInput => {
+    const unsupported: Observation = {
+      kind: "unsupported",
+      reason: "adverse_provider_evidence",
+      transactionRef: ref,
+      source: source(id),
+    };
+    return { ...input(unsupported, ref), adverseUnfunded: true };
+  };
+  const context = setup(),
+    checkout = await purchase(context);
+  await context.payments.ingestVerifiedInput(unfunded(checkout.transactionRef, "expired-unpaid"));
+  await context.payments.processInbox("expired-unpaid");
+  const expired = (await context.payments.readPurchase("buyer", checkout.intentId))
+    ?.transactions[0];
+  assert.ok(expired);
+  assert.ok(expired.flags.includes("unfunded_terminal"));
+
+  // A completion proves collected funds, so the same unfunded fact is not published next to it.
+  const paid = setup(),
+    settled = await purchase(paid),
+    observation = transaction(settled.transactionRef, "paid");
+  await paid.payments.ingestVerifiedInput(input(observation));
+  await paid.payments.processInbox("paid");
+  await paid.payments.ingestVerifiedInput(unfunded(settled.transactionRef, "late-expiry"));
+  await paid.payments.processInbox("late-expiry");
+  const completed = (await paid.payments.readPurchase("buyer", settled.intentId))?.transactions[0];
+  assert.ok(completed?.completion);
+  assert.ok(completed.flags.includes("pending_adverse"));
+  assert.ok(!completed.flags.includes("unfunded_terminal"));
+});
+
 void test("bounded evidence overflow publishes held control with original facts retained", async () => {
   const context = setup(),
     checkout = await purchase(context);

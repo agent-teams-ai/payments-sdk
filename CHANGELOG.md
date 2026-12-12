@@ -8,6 +8,14 @@
   disposition and never treats simulated payment or refund data as financial evidence.
 - Preserve exact raw presence checks, mapped nullable-field provenance and historical
   receipt custody. This source candidate is not a published release.
+- Add the `unfunded_terminal` transaction flag and the optional
+  `VerifiedInput.adverseUnfunded`. An adapter marks an adverse terminal fact that
+  collected nothing; the flag is published only while every retained adverse fact is
+  unfunded and no completion or adjustment exists, so a consumer can release an order
+  that can no longer be paid. Code that switches over `EvidenceFlag` exhaustively must
+  handle the new value.
+- NOWPayments refuses a signed IPN whose number lexeme denotes a different value than
+  the number form its signature covers.
 
 ## 0.5.0 — explicit buyer authority and bounded mutation execution
 

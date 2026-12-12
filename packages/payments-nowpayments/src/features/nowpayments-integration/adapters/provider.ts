@@ -18,6 +18,7 @@ import {
   decimal,
   directAsset,
   directReceipt,
+  maxUnderpaymentToleranceBps,
   usd,
   usdPrice,
   wireId,
@@ -31,6 +32,8 @@ export type NowPaymentsSyntheticOptions = Readonly<{
   transport: typeof fetch;
   apiKey: string;
   webhook: Readonly<{ endpointId: string; secret: string }>;
+  /** Accepted crypto shortfall in basis points of the quoted amount; defaults to 0. */
+  underpaymentToleranceBps?: number;
 }>;
 
 export type NowPaymentsSandboxOptions = Readonly<{
@@ -38,7 +41,14 @@ export type NowPaymentsSandboxOptions = Readonly<{
   /** Real merchant sandbox API key; no production origin or credential is accepted. */
   apiKey: string;
   ipnCallbackUrl: string;
-  feePaidByUser: boolean;
+  /** The buyer pays the NOWPayments fee on top of the quote unless this is set to false. */
+  feePaidByUser?: boolean;
+  /**
+   * Accepted crypto shortfall in basis points of the quoted amount, from 0 (the default)
+   * through 500. A `finished` or `partially_paid` payment that received at least the quoted
+   * amount minus this share completes the full quote; a shorter one is held for an operator.
+   */
+  underpaymentToleranceBps?: number;
   /**
    * Sandbox only: treat a `finished` payment that the sandbox reports with zero collected
    * value as the full fixed quote. The NOWPayments sandbox simulates completion without a
@@ -213,6 +223,26 @@ function composeProvider(options: ProviderComposition): NowPaymentsProvider {
   };
 }
 
+/** collectionPolicy validates the optional collection settings shared by both factories. */
+function collectionPolicy(
+  underpaymentToleranceBps: unknown,
+  simulatedSandboxCollection?: unknown,
+): DirectCollectionPolicy {
+  const tolerance = underpaymentToleranceBps ?? 0;
+  if (
+    !Number.isSafeInteger(tolerance) ||
+    (tolerance as number) < 0 ||
+    (tolerance as number) > maxUnderpaymentToleranceBps ||
+    (simulatedSandboxCollection !== undefined && typeof simulatedSandboxCollection !== "boolean")
+  ) {
+    throw new TypeError("Invalid NOWPayments collection policy");
+  }
+  return Object.freeze({
+    underpaymentToleranceBps: tolerance as number,
+    simulatedSandboxCollection: simulatedSandboxCollection === true,
+  });
+}
+
 /** createNowPaymentsProvider composes only an explicit synthetic test transport and synthetic credential. */
 export function createNowPaymentsProvider(
   options: NowPaymentsSyntheticOptions,
@@ -228,6 +258,7 @@ export function createNowPaymentsProvider(
   ) {
     throw new TypeError("Explicit synthetic NOWPayments sandbox configuration required");
   }
+  const collection = collectionPolicy(options.underpaymentToleranceBps);
   const scope = Object.freeze({ ...options.scope });
   const connection = {
     base: "https://api-sandbox.nowpayments.io/v1",
@@ -239,7 +270,7 @@ export function createNowPaymentsProvider(
     transport: options.transport,
     connection,
     webhook: options.webhook,
-    collection: "exact",
+    collection,
     createPayment: (orderId, priceUsd) =>
       createSyntheticDirectPayment(
         { ...connection, orderId, priceUsd, asset: directAsset },
@@ -276,9 +307,7 @@ export function createNowPaymentsSandboxProvider(
     options.apiKey.trim() === "" ||
     options.apiKey.trim() !== options.apiKey ||
     options.apiKey.length > 4096 ||
-    typeof options.feePaidByUser !== "boolean" ||
-    (options.simulatedSandboxCollection !== undefined &&
-      typeof options.simulatedSandboxCollection !== "boolean") ||
+    (options.feePaidByUser !== undefined && typeof options.feePaidByUser !== "boolean") ||
     /[\r\n]/u.test(options.apiKey) ||
     options.webhook.secret.trim() === "" ||
     /[\r\n]/u.test(options.webhook.secret) ||
@@ -287,6 +316,10 @@ export function createNowPaymentsSandboxProvider(
   ) {
     throw new TypeError("Explicit NOWPayments merchant sandbox configuration required");
   }
+  const collection = collectionPolicy(
+    options.underpaymentToleranceBps,
+    options.simulatedSandboxCollection,
+  );
   const ipnCallbackUrl = validateIpnCallbackUrl(options.ipnCallbackUrl);
   const transport = options.transport ?? fetch;
   const scope = Object.freeze({ ...options.scope });
@@ -300,7 +333,7 @@ export function createNowPaymentsSandboxProvider(
     transport,
     connection,
     webhook: options.webhook,
-    collection: options.simulatedSandboxCollection === true ? "sandbox_simulated" : "exact",
+    collection,
     createPayment: (orderId, priceUsd) =>
       createSandboxDirectPayment(
         {
@@ -309,7 +342,7 @@ export function createNowPaymentsSandboxProvider(
           priceUsd,
           asset: directAsset,
           callbackUrl: ipnCallbackUrl,
-          feePaidByUser: options.feePaidByUser,
+          feePaidByUser: options.feePaidByUser ?? true,
         },
         transport,
       ),
