@@ -23,6 +23,9 @@
   `/webhooks/nowpayments` callback and an explicit `feePaidByUser`; production scope is
   refused. A later clean read never erases an earlier failed, expired, partial, refunded
   or wrong-asset observation.
+- Export `rawSha256` from `@agent-teams/payments-core` for hashing raw provider bytes, next
+  to the canonical JSON `digest`. Paddle and NOWPayments use it instead of private copies;
+  the algorithm, encoding and existing digests are unchanged.
 
 ## 0.5.0 — explicit buyer authority and bounded mutation execution
 
