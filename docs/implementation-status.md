@@ -78,8 +78,10 @@ Automated tests use the actual SDK with network-disabled synthetic HTTP response
 and real PostgreSQL; logical independent-owner restore tests do not prove a
 physical restore. See [deployment gates](qualification.md#deployment-and-credential-gates).
 
-GitHub prerelease archives are the configured delivery channel. Manifest version
-0.4.0 and a successful dry run do not establish npm publication; registry
-ownership and trusted publishing remain the separately documented future setup.
+GitHub prerelease archives are the configured delivery channel. A manifest version
+and a successful dry run do not establish npm publication. The npm route through
+the shared trusted publisher and its one-time owner setup are in
+[npm publication](releasing.md#npm-publication); nothing counts as published until
+that run's registry evidence exists.
 
-The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures in SDK 0.5.1. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.
+The private NOWPayments workspace candidate includes a fixed-origin, sandbox-only direct-payment provider plus synthetic fixtures in SDK 0.6.0. Its local fixtures cover the fixed USD quote proven from the USDT-TRC20 crypto amount, signed-notification acquisition followed by authenticated read, durable adverse evidence, lost-response no-retry and replay. The sandbox factory defaults `feePaidByUser` to `true` (the buyer pays the provider fee on top of the quote); a merchant can pass `false`. Authentic NOWPayments A0 account/sandbox behavior remains NOT RUN / NOT QUALIFIED; the private package is not published and no production collection is enabled.

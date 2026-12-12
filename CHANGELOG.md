@@ -1,13 +1,22 @@
 # Changelog
 
-## 0.5.1 - Paddle SDK upgrade and simulator custody (source candidate)
+## 0.6.0 - unfunded release flag, Paddle SDK upgrade and npm-ready packages
 
+This release is breaking for code that switches over `EvidenceFlag` and for Get Modular
+bindings. The [0.6 migration guide](docs/migrations/0.6.md) lists every step.
+
+- Get Modular `Configuration` advances to revision 3, `Read` and `Processing` to revision 4
+  and `Delivery` to revision 2, because the evidence flag union and `VerifiedInput`
+  changed and the provider and store ports carry them. The observation `reader`, `view`,
+  `renderer` and `display` contracts advance to revision 2.
+- Package manifests name their source repository and directory, which npm provenance
+  needs. The archive audit rejects an archive without them.
 - Upgrade the official Paddle Node SDK to 3.13.0 with decoder profile 3.
 - Retain signed simulator notifications as unsupported diagnostics without payment,
   subscription or adverse routes in sandbox and production. Replay preserves that
   disposition and never treats simulated payment or refund data as financial evidence.
 - Preserve exact raw presence checks, mapped nullable-field provenance and historical
-  receipt custody. This source candidate is not a published release.
+  receipt custody.
 - Treat the SDK's synthetic non-JSON HTTP 429 on a mutation as `outcome_unknown`. A
   structured rate-limit body keeps its `rate_limited` rejection, and each mutation still
   sends exactly one request.

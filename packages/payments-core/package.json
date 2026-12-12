@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/payments-core",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "description": "Provider-neutral payment evidence and durable operation core",
   "license": "Apache-2.0",

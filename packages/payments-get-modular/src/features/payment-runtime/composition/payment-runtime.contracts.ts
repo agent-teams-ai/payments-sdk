@@ -8,14 +8,15 @@ import type {
 } from "@agent-teams/payments-core";
 import { defineContract, type Contract, type CapabilitiesOf } from "@get-modular/assembly";
 
-/** Per-run, trusted Host configuration. Provider, store and pool ownership stays with the Host. */
+/** Per-run, trusted Host configuration. Provider, store and pool ownership stays with the Host.
+ * Revision 3: the provider and store ports carry the 0.6 `VerifiedInput` and evidence flags. */
 export const PaymentsConfiguration: Contract<
   "agent-teams/payments/configuration",
   PaymentRuntimeOptions,
-  2
+  3
 > = defineContract<PaymentRuntimeOptions>()({
   id: "agent-teams/payments/configuration",
-  revision: 2,
+  revision: 3,
 });
 export type {
   PaymentsCheckout,
@@ -29,9 +30,10 @@ export const Checkout = defineContract<PaymentsCheckout>()({
   id: "agent-teams/payments/checkout",
   revision: 2,
 });
+// Read, Processing and Delivery carry the evidence flag union or VerifiedInput, which changed in 0.6.
 export const Read = defineContract<PaymentsRead>()({
   id: "agent-teams/payments/read",
-  revision: 3,
+  revision: 4,
 });
 export const Management = defineContract<PaymentsManagement>()({
   id: "agent-teams/payments/management",
@@ -39,11 +41,11 @@ export const Management = defineContract<PaymentsManagement>()({
 });
 export const Processing = defineContract<PaymentsProcessing>()({
   id: "agent-teams/payments/processing",
-  revision: 3,
+  revision: 4,
 });
 export const Delivery = defineContract<PaymentsDelivery>()({
   id: "agent-teams/payments/delivery",
-  revision: 1,
+  revision: 2,
 });
 export interface PaymentsCapabilities extends CapabilitiesOf<
   | typeof PaymentsConfiguration
