@@ -27,6 +27,28 @@ export type ConsumerPackage = Readonly<{
 const digest = (value: Uint8Array | string) => createHash("sha256").update(value).digest("hex");
 const forbiddenTypePath = /(?:^|[/\\])(?:drizzle-orm|mysql2|mysql)(?:[/\\]|$)/u;
 
+/** Describe one package archive for the consumer gates: exact version, digest and public entrypoints. */
+export async function consumerPackage(name: string, tarball: string): Promise<ConsumerPackage> {
+  const manifest = JSON.parse(await command("tar", ["-xOf", tarball, "package/package.json"])) as {
+    version: string;
+    exports: Record<string, unknown>;
+  };
+  const entrypoints = Object.keys(manifest.exports).map((path) => {
+    assert.ok(
+      path === "." || /^\.\/[a-z-]+$/u.test(path),
+      `Unsupported public export ${name}${path}`,
+    );
+    return path === "." ? name : `${name}${path.slice(1)}`;
+  });
+  return {
+    name,
+    version: manifest.version,
+    tarball,
+    entrypoints,
+    sha256: digest(await readFile(tarball)),
+  };
+}
+
 /** A fresh npm installation proves the maintainer-only declaration repair is not a consumer input. */
 export async function qualifyNpmConsumer(
   target: string,
