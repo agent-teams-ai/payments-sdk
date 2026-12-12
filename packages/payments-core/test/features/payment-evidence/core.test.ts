@@ -693,27 +693,33 @@ void test("a later input naming the transaction withdraws unfunded release, even
     stableEnvelopeDigest,
     verification: { verifiedAt: at, endpointId: "endpoint", rawBodyDigest: digest(receiptId) },
   });
-  const cases: ReadonlyArray<(ref: string) => Readonly<{ later: VerifiedInput[]; outcome: string }>> =
-    [
-      (ref) => ({
-        later: [
-          input({
-            kind: "unsupported",
-            reason: "unqualified_observation",
-            transactionRef: ref,
-            source: source("late-unsupported"),
+  const cases: ReadonlyArray<
+    (ref: string) => Readonly<{ later: VerifiedInput[]; outcome: string }>
+  > = [
+    (ref) => ({
+      later: [
+        input({
+          kind: "unsupported",
+          reason: "unqualified_observation",
+          transactionRef: ref,
+          source: source("late-unsupported"),
+        }),
+      ],
+      outcome: "late-unsupported",
+    }),
+    (ref) => ({
+      later: [
+        input(
+          transaction("other-transaction", "late-a", "one_time", {
+            ...pending,
+            source: raw("late-a", "a"),
           }),
-        ],
-        outcome: "late-unsupported",
-      }),
-      (ref) => ({
-        later: [
-          input(transaction("other-transaction", "late-a", "one_time", { ...pending, source: raw("late-a", "a") })),
-          input(transaction(ref, "late-b", "one_time", { ...pending, source: raw("late-b", "b") })),
-        ],
-        outcome: "late-b",
-      }),
-    ];
+        ),
+        input(transaction(ref, "late-b", "one_time", { ...pending, source: raw("late-b", "b") })),
+      ],
+      outcome: "late-b",
+    }),
+  ];
   for (const later of cases) {
     const context = setup(),
       checkout = await purchase(context);

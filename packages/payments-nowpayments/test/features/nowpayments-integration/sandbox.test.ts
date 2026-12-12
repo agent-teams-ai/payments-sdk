@@ -1111,10 +1111,15 @@ void test("opt-in sandbox simulation keeps every quote binding and the finished 
   const zeroFinished = (order: string) => sandboxObserved(order, "finished", "0");
   for (const read of [
     (order: string) => zeroFinished(order).replace('"usdttrc20"', '"usdterc20"'),
-    (order: string) => zeroFinished(order).replace('"price_currency":"usd"', '"price_currency":"eur"'),
+    (order: string) =>
+      zeroFinished(order).replace('"price_currency":"usd"', '"price_currency":"eur"'),
     (order: string) => zeroFinished(order).replace('"price_amount":10.5', '"price_amount":10.49'),
     (order: string) => zeroFinished(order).replace('"type":', '"network":"eth","type":'),
-    (order: string) => zeroFinished(order).replace('"actually_paid":0', '"actually_paid":0,"actually_paid_at_fiat":10.5'),
+    (order: string) =>
+      zeroFinished(order).replace(
+        '"actually_paid":0',
+        '"actually_paid":0,"actually_paid_at_fiat":10.5',
+      ),
     (order: string) => sandboxObserved(order, "expired", "0"),
     (order: string) => sandboxObserved(order, "failed", "0"),
     (order: string) => sandboxObserved(order, "confirmed", "0"),

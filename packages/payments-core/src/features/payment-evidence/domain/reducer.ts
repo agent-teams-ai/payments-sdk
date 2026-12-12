@@ -159,7 +159,8 @@ function withdrawUnfundedOnActivity(state: PaymentState, input: VerifiedInput): 
   if (input.adverseUnfunded === true) {
     return;
   }
-  const named = "transactionRef" in input.observation ? input.observation.transactionRef : undefined;
+  const named =
+    "transactionRef" in input.observation ? input.observation.transactionRef : undefined;
   for (const ref of new Set([named, input.adverseTransactionRef])) {
     if (typeof ref === "string" && ref.length > 0) {
       releaseUnfundedHold(state, ref);
