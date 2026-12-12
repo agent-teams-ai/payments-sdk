@@ -572,14 +572,14 @@ void test("an answered plan change is never charged later by the job runner", as
   assert.equal(context.commands.length, 0);
 
   // A command a lost race leaves prepared is sent only within its dispatch window.
-  const loseDispatchRace = () => {
+  const failDispatchMarker = (kind: "conflict" | "recovery_fenced") => {
     const begin = context.store.beginExternalDispatch.bind(context.store);
     context.store.beginExternalDispatch = async () => {
       context.store.beginExternalDispatch = begin;
-      return { kind: "conflict" };
+      return { kind };
     };
   };
-  loseDispatchRace();
+  failDispatchMarker("conflict");
   const late = await context.change("late", "pro", "prorated_now");
   assert.ok(late.kind === "pending");
   context.setClock("2026-01-16T12:15:01Z");
@@ -589,11 +589,44 @@ void test("an answered plan change is never charged later by the job runner", as
     kind: "rejected",
     code: "unavailable",
   });
-  loseDispatchRace();
-  assert.equal((await context.change("prompt", "pro", "prorated_now")).kind, "pending");
+  // A fenced dispatch marker also leaves the change prepared, so the Host hears `pending`, not
+  // an `unavailable` that would look like a refusal while the job runner may still send it.
+  failDispatchMarker("recovery_fenced");
+  const prompt = await context.change("prompt", "pro", "prorated_now");
+  assert.ok(prompt.kind === "pending");
+  failDispatchMarker("recovery_fenced");
+  assert.deepEqual(await context.payments.executeOperation(prompt.operationId), prompt);
   context.setClock("2026-01-16T12:29:00Z");
   await context.payments.repair(10);
   assert.equal(context.commands.length, 1);
+
+  // A runtime that stops right after admission leaves the change unsent but prepared.
+  const admit = context.store.admitOperation.bind(context.store);
+  context.store.admitOperation = async (...args) => {
+    const admitted = await admit(...args);
+    context.payments.stop();
+    return admitted;
+  };
+  assert.equal((await context.change("stopping", "pro", "next_renewal")).kind, "pending");
+  assert.equal((await context.store.findRequest(scope, "buyer", "stopping"))?.state, "prepared");
+});
+
+void test("a change the provider declined stays recorded only until the next one is sent", async () => {
+  const context = await subscribed("basic");
+  context.respond(async () => ({ kind: "rejected", code: "payment_declined" }));
+  assert.deepEqual(await context.change("declined", "pro", "prorated_now"), {
+    kind: "rejected",
+    code: "payment_declined",
+  });
+  const declined = (await context.binding())?.planChanges ?? [];
+  assert.equal(declined.length, 1);
+  assert.equal(declined[0]?.confirmedVersion, undefined);
+  // The fresh read before the retry still shows basic, so the declined change never applied.
+  context.respond(async (command) => context.apply(command));
+  assert.equal((await context.change("retry", "pro", "prorated_now")).kind, "succeeded");
+  const retried = (await context.binding())?.planChanges ?? [];
+  assert.equal(retried.length, 1);
+  assert.notEqual(retried[0]?.operationId, declined[0]?.operationId);
 });
 
 void test("a renewal billing a pending change completes before the subscription update confirms it", async () => {

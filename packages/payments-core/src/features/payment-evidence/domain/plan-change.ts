@@ -217,9 +217,18 @@ function authorityRefusal(
     return { kind: "refused", code: "unclassified_external_state" };
   }
   // The job runner may pick a deferred command up long after the buyer asked for it.
-  return within(terms.requestedAt, now, DISPATCH_WINDOW_SECONDS)
+  return dispatchable(terms.requestedAt, now)
     ? undefined
     : { kind: "refused", code: "unavailable" };
+}
+
+/** A command without a valid admission time is refused rather than failing every repair run. */
+function dispatchable(requestedAt: unknown, now: string): boolean {
+  try {
+    return typeof requestedAt === "string" && within(requestedAt, now, DISPATCH_WINDOW_SECONDS);
+  } catch {
+    return false;
+  }
 }
 
 /** The single-item profile Paddle can change: active, nothing scheduled, automatic collection

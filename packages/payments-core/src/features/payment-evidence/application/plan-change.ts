@@ -52,6 +52,23 @@ function unsupportedBilling(ctx: PaymentRuntimeContext, billing: unknown): Refus
   return;
 }
 
+/** `unavailable` is a refusal only once it is stored. A runtime that stops between admission and
+ * execution leaves the change prepared, and the job runner may still send it within its
+ * dispatch window, so that answer is `pending`, as a replay of the key would say. */
+async function storedAnswer(
+  ctx: PaymentRuntimeContext,
+  command: ChangePlan,
+  result: OperationResult<PlanChangeOutcome>,
+): Promise<OperationResult<PlanChangeOutcome>> {
+  if (result.kind !== "rejected" || result.code !== "unavailable") {
+    return result;
+  }
+  const stored = await ctx.store.findRequest(ctx.scope, command.buyerId, command.requestKey);
+  return stored?.kind === "plan_change" && stored.state === "prepared"
+    ? { kind: "pending", operationId: stored.operationId }
+    : result;
+}
+
 /** Admits one idempotent plan change for the buyer's own binding. The request key returns the
  * original operation; a different command under the same key conflicts. Provider preconditions
  * are checked again on fresh authority right before the dispatch marker. */
@@ -118,5 +135,9 @@ export async function changePlan(
     attempts: [],
     audits: [],
   };
-  return (await admitAndExecute(ctx, operation)) as OperationResult<PlanChangeOutcome>;
+  return storedAnswer(
+    ctx,
+    command,
+    (await admitAndExecute(ctx, operation)) as OperationResult<PlanChangeOutcome>,
+  );
 }

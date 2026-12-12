@@ -7,7 +7,6 @@ import type {
 } from "./models/payment-models.js";
 import { planChangeDispatch, type PlanChangeDispatch } from "../domain/plan-change.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
-import { unavailable } from "./runtime-context.js";
 import { subscriptionAuthority } from "./authority.js";
 import { operationCommit, toResult } from "./outcomes.js";
 
@@ -57,11 +56,9 @@ async function refusePrepared(
         };
   operation.revision += 1;
   const committed = await ctx.store.commitOperation(ctx.scope, operationCommit(input, operation));
-  if (committed.kind === "committed") {
-    return toResult(operation);
-  }
-  return committed.kind === "recovery_fenced"
-    ? unavailable
+  // An unstored refusal leaves the change prepared, so the answer is `pending`, never a refusal.
+  return committed.kind === "committed"
+    ? toResult(operation)
     : { kind: "pending", operationId: operation.operationId };
 }
 

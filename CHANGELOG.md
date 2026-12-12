@@ -22,8 +22,9 @@
   still bills a different price; an immediate change is also refused while a renewal-time
   change is pending, and a fourth change in one period is `rate_limited` until the
   renewal. Every refusal before the provider call is stored, including a failed
-  subscription read, so the job runner never sends it later, and a change still unsent 15
-  minutes after the request is refused rather than sent late.
+  subscription read, so the job runner never sends it later; a change left unsent by a
+  stopping runtime or a fenced store answers `pending`, not `unavailable`, and a change
+  still unsent 15 minutes after the request is refused rather than sent late.
 - A completed `subscription_update` transaction becomes a `plan_change` completion when it
   matches a change this SDK dispatched for the same subscription: one charge line for the
   target price, at most one credit line for the old price with the same rate and period
@@ -39,8 +40,8 @@
   observed, so an upgrade scheduled for the renewal grants nothing before it is paid.
   The binding's `planChanges`, also published in `subscription_complete` evidence, stays
   bounded: a change the provider never applied is dropped when the next one is sent, and
-  from twelve changes on those of ended periods are compacted when that leaves the held,
-  paid and renewing plan unchanged.
+  from twelve changes on each new change sheds the oldest ones of ended periods when that
+  leaves the held, paid and renewing plan unchanged.
 - Paddle: `changePlan` sends one target item with `prorated_immediately` and
   `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
   Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.

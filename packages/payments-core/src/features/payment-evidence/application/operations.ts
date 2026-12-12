@@ -132,7 +132,10 @@ export async function executeOperation(
       ...dispatch.marker,
     });
     if (marked.kind !== "committed") {
-      return marked.kind === "recovery_fenced" ? unavailable : { kind: "pending", operationId };
+      // A plan change answers `unavailable` only as a stored refusal; this one stays prepared.
+      return marked.kind === "recovery_fenced" && operation.kind !== "plan_change"
+        ? unavailable
+        : { kind: "pending", operationId };
     }
     // This is the only mutation dispatch site. No retry catches surround provider calls.
     const invoke = async (): Promise<ProviderResult<JsonValue>> => {
