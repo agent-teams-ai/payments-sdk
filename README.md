@@ -13,6 +13,10 @@ The SDK keeps payment state separate from commercial access, credit accounting a
 
 Trials, mixed baskets/seats, plan-change/proration commands, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the supported command profile. Unsupported external changes remain observable and can hold fulfillment; they are not silently accepted. See [architecture and guarantees](docs/architecture.md).
 
+## Universal SDK profile
+
+Payments SDK follows the **E — embedded library** profile in the [organization Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md). Its local package/consumer evidence and current toolchain limitations are recorded in [qualification](docs/qualification.md#universal-sdk-embedded-profile).
+
 ## Choose your packages
 
 | Package | Use it for |
