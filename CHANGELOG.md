@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-13) - mid-period plan changes through Paddle
 
 Mid-period plan changes are breaking for code that switches over SDK unions and for Get
-Modular bindings, so the next release is a minor one. The
+Modular bindings, so this is a minor release. The
 [0.8 migration guide](docs/migrations/0.8.md) lists every step. There is no database
-schema change.
+schema change, and evidence, receipts and operations written by 0.7 load unchanged.
 
 - Add `changePlan` to move a monthly binding to another monthly catalog price mid-period.
   `prorated_now` bills the prorated difference at once; `next_renewal` switches without
@@ -63,6 +63,9 @@ schema change.
   full read and the projection's completion summary carry the classification. Rebuild
   bindings against the new revisions; a Host that hands in its own `PaymentProvider` or
   `PaymentStore` recompiles it.
+- All four public packages and the private NOWPayments candidate advance to `0.8.0`; the
+  candidate stays private and is not published. Dependencies and peers are unchanged
+  from 0.7.
 
 ## 0.7.0 - Paddle line tax split and NOWPayments production factory
 

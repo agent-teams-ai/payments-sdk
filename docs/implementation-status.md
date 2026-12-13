@@ -23,8 +23,8 @@ owner later accepted mid-period plan changes for GetTok's Upgrade and Downgrade 
 one monthly item, `prorated_now` for an upgrade and `next_renewal` for a downgrade,
 delivered in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) on top of
 the line tax split that 0.7 released from
-[PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41). The
-[0.8 migration guide](migrations/0.8.md) describes the contract. Quantity, multi-item
+[PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41), and released in 0.8.0.
+The [0.8 migration guide](migrations/0.8.md) describes the contract. Quantity, multi-item
 and trial changes stay outside the supported profile.
 
 ## Plan traceability
@@ -90,8 +90,8 @@ and real PostgreSQL; logical independent-owner restore tests do not prove a
 physical restore. See [deployment gates](qualification.md#deployment-and-credential-gates).
 
 npm is the default install route and GitHub prerelease archives are the verified
-candidate channel. The shared trusted publisher published `0.6.0` on 2026-12-12
-with provenance and moved `latest` to it; see
+candidate channel. The shared trusted publisher published `0.6.0` and `0.7.0` on
+2026-12-12 with provenance and moved `latest` to `0.7.0`; see
 [npm publication](releasing.md#npm-publication). A manifest version and a
 successful dry run still do not establish npm publication: a later version counts
 as published only once its own run's registry evidence exists.

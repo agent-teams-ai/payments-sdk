@@ -28,14 +28,14 @@ export type {
   PaymentsDelivery,
 } from "@agent-teams/payments-core";
 
-// Checkout and Management results carry `ErrorCode`, which gained `payment_declined` after 0.7;
+// Checkout and Management results carry `ErrorCode`, which gained `payment_declined` in 0.8;
 // Management also gained `changePlan`.
 export const Checkout = defineContract<PaymentsCheckout>()({
   id: "agent-teams/payments/checkout",
   revision: 3,
 });
 // Read, Processing and Delivery carry provider lines or completion facts, which gained the
-// optional line tax split in 0.7 and the `plan_change` classification after 0.7.
+// optional line tax split in 0.7 and the `plan_change` classification in 0.8.
 export const Read = defineContract<PaymentsRead>()({
   id: "agent-teams/payments/read",
   revision: 6,
