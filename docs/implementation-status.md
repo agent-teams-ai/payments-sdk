@@ -21,9 +21,9 @@ to the reconstructed source, not inherited from the preserved distributions.
 The frozen plan lists plan change and proration as outside the v1 public commands. The
 owner later accepted mid-period plan changes for GetTok's Upgrade and Downgrade buttons:
 one monthly item, `prorated_now` for an upgrade and `next_renewal` for a downgrade,
-delivered in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) on top of
-the line tax split that 0.7 released from
-[PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41), and released in 0.8.0.
+delivered for 0.8.0 in [PR #43](https://github.com/agent-teams-ai/payments-sdk/pull/43) on
+top of the line tax split that 0.7 released from
+[PR #41](https://github.com/agent-teams-ai/payments-sdk/pull/41).
 The [0.8 migration guide](migrations/0.8.md) describes the contract. Quantity, multi-item
 and trial changes stay outside the supported profile.
 

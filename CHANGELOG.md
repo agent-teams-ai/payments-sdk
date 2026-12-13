@@ -48,6 +48,8 @@ schema change, and evidence, receipts and operations written by 0.7 load unchang
 - Paddle: `changePlan` sends one target item with `prorated_immediately` and
   `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
   Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.
+  As with decoder 4, the first authenticated read of an object after the upgrade is a new
+  receipt and can publish one more evidence revision.
 - `ErrorCode` gains `payment_declined`; `OperationKind` and `CommercialClassification`
   gain `plan_change`; `CapabilityProfile` gains optional `planChange`; `PaymentProvider`
   gains optional `changePlan`; operations, bindings, read models and completion facts gain
