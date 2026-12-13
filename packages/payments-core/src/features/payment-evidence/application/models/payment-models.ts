@@ -4,6 +4,7 @@ import type {
   ErrorCode,
   ProviderResult,
   PaymentOperation,
+  PlanChangeBilling,
   PurchaseIntent,
   TransactionBinding,
   SubscriptionBinding,
@@ -64,12 +65,21 @@ export type CancellationOutcome =
       kind: "applied";
       observedStatus: string;
     }>;
+/** The provider accepted the item change; `providerPriceRef` is the price it now holds.
+ * Evidence confirms it: the binding moves to the target offer once a certified subscription
+ * observation shows that price, and a `prorated_now` charge completes as a `plan_change` fact. */
+export type PlanChangeOutcome = Readonly<{
+  billing: PlanChangeBilling;
+  providerPriceRef: string;
+}>;
 export type CapabilityProfile = Readonly<{
   checkout: true;
   transactionRead: true;
   subscriptionRead: boolean;
   fixedQuote?: true;
   cancellation: readonly ("now" | "period_end")[];
+  /** Absent means no plan change support. */
+  planChange?: readonly PlanChangeBilling[];
   paymentUpdate: boolean;
   customerManagement: boolean;
 }>;

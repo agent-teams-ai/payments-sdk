@@ -3,6 +3,7 @@ import type {
   JsonValue,
   ProviderResult,
   OfferSnapshot,
+  PlanChangeBilling,
   TransactionObservation,
   SubscriptionObservation,
   VerifiedInput,
@@ -16,6 +17,7 @@ import type {
   PaymentUpdateReady,
   CancellationOutcome,
   CapabilityProfile,
+  PlanChangeOutcome,
   ReductionInput,
   ReductionCommit,
   IntentAdmission,
@@ -52,6 +54,16 @@ export interface PaymentProvider {
       attemptId: string;
     }>,
   ) => Promise<ProviderResult<CancellationOutcome>>;
+  /** Replaces the subscription's single item with the target price. `prorated_now` bills the
+   * prorated difference at once and must not apply the change when that payment fails. */
+  changePlan?: (
+    input: Readonly<{
+      subscriptionRef: string;
+      billing: PlanChangeBilling;
+      targetOffer: OfferSnapshot;
+      attemptId: string;
+    }>,
+  ) => Promise<ProviderResult<PlanChangeOutcome>>;
   openPaymentUpdate?: (
     input: Readonly<{
       subscriptionRef: string;

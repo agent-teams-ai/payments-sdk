@@ -30,6 +30,14 @@ void test("every command identity field is independently guarded before an opera
     { subscriptionBindingId: "another-binding" },
     { providerSubscriptionRef: "another-subscription" },
     { timing: "period_end" },
+    {
+      planChange: {
+        billing: "prorated_now",
+        sourceOffer: offer,
+        targetOffer: { ...offer, offerId: "another-offer" },
+        requestedAt: at,
+      },
+    },
   ];
   try {
     assert.equal(

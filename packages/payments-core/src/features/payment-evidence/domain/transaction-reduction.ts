@@ -25,7 +25,11 @@ import {
   reduceSubscription,
 } from "./subscription-reduction.js";
 
-function bindRenewal(state: PaymentState, observation: TransactionObservation): void {
+/** Provider-created renewals and plan-change charges belong to the stream's only binding. */
+function bindSubscriptionTransaction(
+  state: PaymentState,
+  observation: TransactionObservation,
+): void {
   if (
     state.bindings[observation.transactionRef] ||
     !known(observation.subscriptionRef) ||
@@ -34,7 +38,9 @@ function bindRenewal(state: PaymentState, observation: TransactionObservation): 
       observation.subscriptionRef.value.length > 0
     ) ||
     !known(observation.origin) ||
-    transactionOriginMeaning(observation.origin.value) !== "recurring_subscription"
+    !["recurring_subscription", "plan_change"].includes(
+      transactionOriginMeaning(observation.origin.value),
+    )
   ) {
     return;
   }
@@ -185,7 +191,7 @@ export function reduceTransaction(
     aggregate.current = effective;
     setCurrentProfileFlags(aggregate, transactionStatusFlags(effective));
   }
-  bindRenewal(state, effective);
+  bindSubscriptionTransaction(state, effective);
   const classification = classifyCurrentTransaction(state, scope, aggregate, effective);
   if (classification.kind === "commercial") {
     if (aggregate.completion) {

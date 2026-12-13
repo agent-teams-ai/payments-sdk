@@ -98,7 +98,15 @@ export async function admitSubscriptionCommand(
     attempts: [],
     audits: [],
   };
-  const admitted = await store.admitOperation(scope, operation);
+  return admitAndExecute(ctx, operation);
+}
+
+/** Admits a buyer-bound subscription command once and executes it when newly created. */
+export async function admitAndExecute(
+  ctx: PaymentRuntimeContext,
+  operation: PaymentOperation,
+): Promise<OperationResult<JsonValue>> {
+  const admitted = await ctx.store.admitOperation(ctx.scope, operation);
   if (admitted.kind === "conflict") {
     return { kind: "rejected", code: "conflict" };
   }

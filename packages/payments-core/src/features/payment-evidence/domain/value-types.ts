@@ -31,6 +31,7 @@ export type ErrorCode =
   | "unauthorized_configuration"
   | "permission_denied"
   | "conflict"
+  | "payment_declined"
   | "rate_limited"
   | "unavailable"
   | "ownership_mismatch"

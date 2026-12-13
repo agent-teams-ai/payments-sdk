@@ -1,5 +1,69 @@
 # Changelog
 
+## Unreleased
+
+Mid-period plan changes are breaking for code that switches over SDK unions and for Get
+Modular bindings, so the next release is a minor one. The
+[0.8 migration guide](docs/migrations/0.8.md) lists every step. There is no database
+schema change.
+
+- Add `changePlan` to move a monthly binding to another monthly catalog price mid-period.
+  `prorated_now` bills the prorated difference at once; `next_renewal` switches without
+  billing, so the next renewal bills the new price. The new optional
+  `OfferSnapshot.planRank` orders the catalog, and core enforces the direction against the
+  plan paid for now: `prorated_now` only to a higher rank, `next_renewal` only to the same
+  or a lower rank, which also cancels a pending downgrade. The wrong combination is
+  `validation`, a missing rank `catalog_mismatch`, and the rule is applied again right
+  before dispatch, where a changed answer is `conflict` and an unreadable catalog a stored
+  `unavailable`. Ranks come from the current
+  catalog by `offerId`, so subscriptions bought before 0.8 need no data migration. The
+  request key is the idempotency key. Core re-reads the
+  subscription right before dispatch and refuses, without calling the provider, a
+  subscription that is not active, has a scheduled change, renews within 30 minutes or
+  still bills a different price; an immediate change is also refused while a renewal-time
+  change is pending, and a fourth change in one period is `rate_limited` until the
+  renewal. Refusals of the request itself (`unsupported`, `ownership_mismatch`,
+  `catalog_mismatch`, `validation`) come before any operation exists and are not stored;
+  from the fresh subscription read on, every refusal before the provider call is stored,
+  including a failed read, so the job runner never sends it later; a change left unsent by a
+  stopping runtime or a fenced store answers `pending`, not `unavailable`, and a change
+  still unsent 15 minutes after the request is refused rather than sent late.
+- A completed `subscription_update` transaction becomes a `plan_change` completion when it
+  matches a change this SDK dispatched for the same subscription: one charge line for the
+  target price, at most one credit line for the old price with the same rate and period
+  end, consistent signed splits and a total equal to their sum. Anything else, including a
+  change made in the Paddle dashboard, is held. The fact names the target offer, the
+  charge line with its tax split and `planChange` with the source offer, the rate and the
+  optional credit. A renewal bills the plan of the last confirmed change whose period
+  ended by its start, so a late copy of an earlier renewal keeps its own plan, or the
+  target of the latest change when it bills exactly that price before the subscription
+  update confirming the change arrives. The binding `offer` stays the plan the current
+  period is paid for: an immediate change moves it once the provider shows the new price,
+  a renewal-time change only once the next period is observed, so a change scheduled for
+  the renewal grants nothing before it is paid. The binding's `planChanges`, also
+  published in `subscription_complete` evidence, stays bounded: a change the provider
+  never applied is dropped when the next one is sent, and from twelve changes on each new
+  change sheds the oldest ones of ended periods when that leaves the held, paid and
+  renewing plan unchanged.
+- Paddle: `changePlan` sends one target item with `prorated_immediately` and
+  `prevent_change`, or `do_not_bill`, and maps the documented item-change refusals.
+  Decoder profile 5 reads negative-quantity credit lines and each line's `prorationTerms`.
+- `ErrorCode` gains `payment_declined`; `OperationKind` and `CommercialClassification`
+  gain `plan_change`; `CapabilityProfile` gains optional `planChange`; `PaymentProvider`
+  gains optional `changePlan`; operations, bindings, read models and completion facts gain
+  optional plan-change fields. `ChangePlan`, `PlanChangeOutcome`, `PlanChangeBilling`,
+  `PlanChangeTerms`, `BindingPlanChange`, `PlanChangeCompletion` and `ProrationTerms` are
+  exported, and so is `paidOffer` (with `PaidPlanSource`), which gives a Host the plan a
+  binding is paid for at a moment, the one core judges the direction against.
+- Get Modular: `Configuration` advances to revision 5, `Read` and `Processing` to revision
+  6 and `Delivery` to revision 4, because their ports carry plan-change records or
+  `CompletionFact`. `Checkout` and `Management` advance to revision 3 because their
+  results carry `ErrorCode`, and `Management` gains `changePlan`. The observation `reader`
+  advances to revision 4 and `view`, `renderer` and `display` to revision 3, because the
+  full read and the projection's completion summary carry the classification. Rebuild
+  bindings against the new revisions; a Host that hands in its own `PaymentProvider` or
+  `PaymentStore` recompiles it.
+
 ## 0.7.0 - Paddle line tax split and NOWPayments production factory
 
 The Paddle line tax split is breaking for Get Modular bindings, so this is a minor

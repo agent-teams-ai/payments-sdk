@@ -50,6 +50,7 @@ export function operationSnapshot(operation: PaymentOperation): PaymentOperation
       ? {}
       : { providerSubscriptionRef: operation.providerSubscriptionRef }),
     ...(operation.timing === undefined ? {} : { timing: operation.timing }),
+    ...(operation.planChange === undefined ? {} : { planChange: operation.planChange }),
     revision: operation.revision,
     state: operation.state,
     attempts: operation.attempts.map((attempt) => ({
@@ -91,6 +92,7 @@ export function bindingSnapshot(binding: SubscriptionBinding): SubscriptionBindi
       : { selectedSubscriptionRef: binding.selectedSubscriptionRef }),
     ...(binding.streamSelection === undefined ? {} : { streamSelection: binding.streamSelection }),
     customerRef: binding.customerRef,
+    ...(binding.planChanges === undefined ? {} : { planChanges: binding.planChanges }),
   });
 }
 function transactionSnapshot(transaction: TransactionAggregate): PurchaseTransactionRead {

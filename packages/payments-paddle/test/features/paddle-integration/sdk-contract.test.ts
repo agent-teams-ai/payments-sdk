@@ -435,7 +435,7 @@ void test("official SDK contract probes with synthetic API1 fixtures and no netw
         };
         const projection = provider.normalizeVerifiedWebhook(priorDecoder);
         assert.equal(priorDecoder.source.decoderVersion, "paddle-supported-profile/2");
-        assert.equal(projection.source.decoderVersion, "paddle-supported-profile/4");
+        assert.equal(projection.source.decoderVersion, "paddle-supported-profile/5");
         assert.equal(projection.source.sdkVersion, "3.10.0");
         assert.equal(projection.inputId, priorDecoder.inputId);
         assert.deepEqual(projection.retainedRepresentation, priorDecoder.retainedRepresentation);

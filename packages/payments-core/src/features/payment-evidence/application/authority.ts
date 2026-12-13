@@ -1,9 +1,5 @@
 import type { ProviderResult, VerifiedInput, PaymentOperation } from "../domain/model.js";
-import type {
-  OperationResult,
-  PaymentReadVersion,
-  ReductionInput,
-} from "./models/payment-models.js";
+import type { OperationResult, ReductionInput } from "./models/payment-models.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { unavailable } from "./runtime-context.js";
 import { acquireAndProcess } from "./evidence.js";
@@ -28,7 +24,7 @@ function confirmedAuthority(
   operation: PaymentOperation,
   ref: string,
   bindingId: string,
-): OperationResult<readonly PaymentReadVersion[]> {
+): OperationResult<ReductionInput> {
   if (
     !authority ||
     (typeof authority.incompleteReason === "string" && authority.incompleteReason.length > 0)
@@ -50,13 +46,14 @@ function confirmedAuthority(
   if (customer.value !== binding.customerRef) {
     return { kind: "rejected", code: "ownership_mismatch" };
   }
-  return { kind: "succeeded", value: authority.expected };
+  return { kind: "succeeded", value: authority };
 }
 
+/** Returns the freshly acquired working set; its read set guards the dispatch marker. */
 export async function subscriptionAuthority(
   ctx: PaymentRuntimeContext,
   operation: PaymentOperation,
-): Promise<OperationResult<readonly PaymentReadVersion[]>> {
+): Promise<OperationResult<ReductionInput>> {
   const { provider, store, scope } = ctx;
   const ref = operation.providerSubscriptionRef;
   if (

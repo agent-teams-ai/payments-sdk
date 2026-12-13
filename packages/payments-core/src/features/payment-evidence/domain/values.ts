@@ -46,6 +46,16 @@ export function scopeKey(scope: PaymentScope): string {
     scope.environment,
   ]);
 }
+/** One completion per provider transaction, whatever classifies it. */
+export function completionFactId(scope: PaymentScope, transactionRef: string): string {
+  return digest([
+    scope.provider,
+    scope.paymentAccountId,
+    scope.environment,
+    transactionRef,
+    "completion",
+  ]);
+}
 export function sameScope(a: PaymentScope, b: PaymentScope): boolean {
   return scopeKey(a) === scopeKey(b);
 }
@@ -183,6 +193,7 @@ function operationCommand(operation: PaymentOperation) {
     subscriptionBindingId: operation.subscriptionBindingId,
     providerSubscriptionRef: operation.providerSubscriptionRef,
     timing: operation.timing,
+    planChange: operation.planChange,
   };
 }
 /** Mutable lifecycle commits cannot change the immutable command or its external subject. */

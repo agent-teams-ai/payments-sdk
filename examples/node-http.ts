@@ -26,6 +26,7 @@ export type HostedPayments = Pick<
   | "readDeliveries"
   | "acknowledgeDelivery"
   | "requestCancellation"
+  | "changePlan"
   | "openPaymentUpdate"
   | "createManagementLink"
 >;

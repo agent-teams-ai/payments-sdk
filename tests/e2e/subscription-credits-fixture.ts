@@ -187,6 +187,14 @@ export async function subscriptionContext(
     profile: "one_time",
     lines: [{ providerPriceRef: paddleIds.price, benefitSlotId: "purchased", quantity: 1 }],
   };
+  // Plan changes need the catalog order: pro ranks above the monthly plan.
+  const monthly: OfferSnapshot = { ...offer, planRank: 1 };
+  const pro: OfferSnapshot = {
+    ...offer,
+    offerId: "pro",
+    lines: [{ providerPriceRef: paddleIds.targetPrice, benefitSlotId: "included", quantity: 1 }],
+    planRank: 2,
+  };
   async function open(): Promise<void> {
     const store = await createPostgresPaymentStore({ database, schema, scope });
     const options = {
@@ -196,7 +204,7 @@ export async function subscriptionContext(
       store,
       catalog: {
         resolveOffer: async (_scope: unknown, offerId: string) =>
-          ({ monthly: offer, topup } as Record<string, OfferSnapshot>)[offerId],
+          ({ monthly, topup, pro } as Record<string, OfferSnapshot>)[offerId],
       },
       now: () => now,
     };

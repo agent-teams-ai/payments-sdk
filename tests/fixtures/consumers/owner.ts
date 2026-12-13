@@ -146,6 +146,20 @@ function offer(value: unknown, applicationId: string): boolean {
     )
   );
 }
+/** A plan change grants no new period: its one line is the prorated charge of the target, and
+ * only that classification carries the change. */
+function planChangeValid(completion: Record<string, unknown>, applicationId: string): boolean {
+  const change = completion["planChange"];
+  if (!isObject(change)) {
+    return change === undefined && completion["classification"] !== "plan_change";
+  }
+  return (
+    completion["classification"] === "plan_change" &&
+    bounded(change["operationId"]) &&
+    offer(change["sourceOffer"], applicationId) &&
+    typeof change["rate"] === "string"
+  );
+}
 function payloadValid(message: Record<string, unknown>): boolean {
   const aggregate = message["aggregate"],
     scope = message["scope"],
@@ -179,9 +193,15 @@ function payloadValid(message: Record<string, unknown>): boolean {
         !bounded(completion["buyerId"]) ||
         !offer(completion["offer"], scope["applicationId"]) ||
         typeof classification !== "string" ||
-        !["initial", "renewal", "recovery", "one_time", "held", "management"].includes(
-          classification,
-        ) ||
+        ![
+          "initial",
+          "renewal",
+          "recovery",
+          "one_time",
+          "held",
+          "management",
+          "plan_change",
+        ].includes(classification) ||
         !exactAmount(completion["total"]) ||
         !Array.isArray(lines) ||
         lines.length !== 1 ||
@@ -198,11 +218,14 @@ function payloadValid(message: Record<string, unknown>): boolean {
         return false;
       }
       if (
-        ["initial", "renewal", "recovery"].includes(classification) &&
+        ["initial", "renewal", "recovery", "plan_change"].includes(classification) &&
         (!bounded(completion["subscriptionBasisId"]) ||
           !bounded(completion["providerSubscriptionRef"]) ||
           !lines.every((line) => isObject(line) && period(line["period"])))
       ) {
+        return false;
+      }
+      if (!planChangeValid(completion, scope["applicationId"])) {
         return false;
       }
     }

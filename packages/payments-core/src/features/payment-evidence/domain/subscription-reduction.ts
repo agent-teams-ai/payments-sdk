@@ -8,6 +8,7 @@ import type {
 import { canonicalJson, compareTime, exactTime } from "./values.js";
 import { known, semantic, compatible, mergeFields } from "./observation-fields.js";
 import { subscriptionProfileFlags } from "./subscription-profile.js";
+import { confirmPlanChange, heldOffer } from "./plan-change.js";
 import {
   flag,
   removeFlag,
@@ -123,11 +124,18 @@ function applySubscriptionBindings(
     ) {
       flag(aggregate, "ownership_mismatch");
     }
+    if (binding) {
+      confirmPlanChange(binding, observation);
+    }
     if (
       binding &&
       profileFields.items?.presence === "known" &&
       canonicalJson(profileFields.items.value.map((item) => item.providerPriceRef).toSorted()) !==
-        canonicalJson(binding.offer.lines.map((line) => line.providerPriceRef).toSorted())
+        canonicalJson(
+          heldOffer(binding)
+            .lines.map((line) => line.providerPriceRef)
+            .toSorted(),
+        )
     ) {
       profileFlags.push("catalog_mismatch");
     }

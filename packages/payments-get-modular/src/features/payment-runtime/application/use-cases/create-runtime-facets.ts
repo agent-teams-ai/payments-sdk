@@ -33,6 +33,7 @@ export function createRuntimeFacets(
   const management = Object.freeze({
     requestCancellation: track(runtime.requestCancellation),
     openPaymentUpdate: track(runtime.openPaymentUpdate),
+    changePlan: track(runtime.changePlan),
     createManagementLink: track(runtime.createManagementLink),
   });
   const processing = Object.freeze({

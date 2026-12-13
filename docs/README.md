@@ -17,7 +17,7 @@ Start with the smallest route that answers your task. The [agent instructions](.
 
 ## Document organization
 
-- [Migrations](migrations/): version-specific instructions, including [0.4](migrations/0.4.md), [0.5](migrations/0.5.md), [0.6](migrations/0.6.md) and [0.7](migrations/0.7.md).
+- [Migrations](migrations/): version-specific instructions, including [0.4](migrations/0.4.md), [0.5](migrations/0.5.md), [0.6](migrations/0.6.md), [0.7](migrations/0.7.md) and the unreleased [0.8](migrations/0.8.md).
 - [Reviews and qualification evidence](reviews/): historical reviews, receipts and experiments. Read the relevant dated evidence only; a past result does not qualify a new version.
 - [Changelog](../CHANGELOG.md): release history.
 

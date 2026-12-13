@@ -3,6 +3,7 @@ import type {
   EvidenceMessage,
   JsonValue,
   PaymentScope,
+  PlanChangeBilling,
   VerifiedInput,
 } from "../domain/model.js";
 import type {
@@ -10,6 +11,7 @@ import type {
   CheckoutReady,
   OperationResult,
   PaymentUpdateReady,
+  PlanChangeOutcome,
   ResolveUnknown,
   StartPurchase,
   VerifiedInputAdmission,
@@ -25,6 +27,16 @@ export type RequestCancellation = Readonly<{
   bindingId: string;
   requestKey: string;
   timing: "now" | "period_end";
+}>;
+/** Moves a monthly binding to another catalog offer. Core resolves `offerId` through the Host
+ * catalog and accepts `prorated_now` only for a higher `planRank` than the paid plan, and
+ * `next_renewal` only for the same or a lower one. */
+export type ChangePlan = Readonly<{
+  buyerId: string;
+  bindingId: string;
+  requestKey: string;
+  offerId: string;
+  billing: PlanChangeBilling;
 }>;
 export type OpenPaymentUpdate = Readonly<{
   buyerId: string;
@@ -109,6 +121,7 @@ export type PaymentsManagement = {
     command: RequestCancellation,
   ) => Promise<OperationResult<CancellationOutcome>>;
   openPaymentUpdate: (command: OpenPaymentUpdate) => Promise<OperationResult<PaymentUpdateReady>>;
+  changePlan: (command: ChangePlan) => Promise<OperationResult<PlanChangeOutcome>>;
   createManagementLink: (command: CreateManagementLink) => Promise<OperationResult<ManagementLink>>;
 };
 export type PaymentsProcessing = {

@@ -1,4 +1,6 @@
 import type { PaymentScope, JsonValue, Money, Period, ProviderResult } from "./value-types.js";
+import type { ScanCheckpoint } from "./scan-model.js";
+export type { ReconciliationQuery, ScanReadFailure, ScanCheckpoint } from "./scan-model.js";
 export type {
   PaymentScope,
   JsonValue,
@@ -24,6 +26,10 @@ export type OfferSnapshot = Readonly<{
   lines: readonly OfferLine[];
   /** Local fixed quote, never an externally observed provider price or line. */
   fixedQuote?: Readonly<{ quoteId: string; benefitSlotId: string; amount: Money }>;
+  /** Position of a monthly plan in the Host catalog, a non-negative integer: a higher rank costs
+   * more. A plan change needs it on the target and on the plan the period is paid for, because
+   * core holds no prices: an upgrade must be charged now and a downgrade waits for the renewal. */
+  planRank?: number;
 }>;
 export type Field<T> =
   | Readonly<{
@@ -109,8 +115,11 @@ export type ProviderLine = Readonly<{
   billingCycle: Field<BillingCycle | null>;
   trial: Field<boolean>;
   proration: Field<boolean>;
+  /** Paddle's proration of this line: the rate it charged and the interval it prorated. */
+  prorationTerms?: ProrationTerms;
   period: Field<Period | null>;
 }>;
+export type ProrationTerms = Readonly<{ rate: string; period: Period }>;
 export type TransactionObservation = Readonly<{
   kind: "transaction";
   transactionRef: string;
@@ -228,7 +237,28 @@ export type EventIdentityEvidence = Readonly<{
   projection: ObservationProjection;
   routes: readonly AggregateIdentity[];
 }>;
-export type OperationKind = "purchase" | "cancellation" | "payment_update";
+export type OperationKind = "purchase" | "cancellation" | "payment_update" | "plan_change";
+/** `prorated_now` charges the prorated difference at once and switches the plan now.
+ * `next_renewal` switches the provider item without billing, so the next renewal bills it. */
+export type PlanChangeBilling = "prorated_now" | "next_renewal";
+/** `requestedAt` is when the command was admitted; a change still unsent 15 minutes later is
+ * refused instead of being sent late. */
+export type PlanChangeTerms = Readonly<{
+  billing: PlanChangeBilling;
+  sourceOffer: OfferSnapshot;
+  targetOffer: OfferSnapshot;
+  requestedAt: string;
+}>;
+/** A plan change dispatched for a binding. `period` is the paid period it was requested in; its
+ * end is where the target offer starts to renew. `confirmedVersion` is the first certified
+ * subscription version that showed the target price. */
+export type BindingPlanChange = PlanChangeTerms &
+  Readonly<{
+    operationId: string;
+    providerSubscriptionRef: string;
+    period: Period;
+    confirmedVersion?: string;
+  }>;
 export type OperationState =
   | "prepared"
   | "dispatch_started"
@@ -260,6 +290,7 @@ export type PaymentOperation = {
   subscriptionBindingId?: string;
   providerSubscriptionRef?: string;
   timing?: "now" | "period_end";
+  planChange?: PlanChangeTerms;
   revision: number;
   state: OperationState;
   attempts: Attempt[];
@@ -302,8 +333,10 @@ export type SubscriptionBinding = {
     at: string;
   }>;
   customerRef: string | null;
+  planChanges?: BindingPlanChange[];
 };
-/** Immutable Published Language leaf. Its serialized v1 event shape is unchanged. */
+/** Immutable Published Language leaf. Schema v1 gains only the optional `planChanges`, the
+ * binding's plan-change history; every other field keeps its serialized shape. */
 export type SubscriptionBindingEvidence = Readonly<{
   bindingId: string;
   buyerId: string;
@@ -322,6 +355,7 @@ export type SubscriptionBindingEvidence = Readonly<{
     at: string;
   }>;
   customerRef: string | null;
+  planChanges?: readonly BindingPlanChange[];
 }>;
 export type CommercialClassification =
   | "one_time"
@@ -329,6 +363,7 @@ export type CommercialClassification =
   | "renewal"
   | "recovery"
   | "management"
+  | "plan_change"
   | "held";
 export type CompletionFact = Readonly<{
   factId: string;
@@ -349,7 +384,21 @@ export type CompletionFact = Readonly<{
     quantity: 1;
     period?: Period;
   }>[];
+  /** Present only on `plan_change`: `offer` is the target and `lines` hold its prorated charge. */
+  planChange?: PlanChangeCompletion;
   source: EvidenceSource;
+}>;
+/** `credit` is the provider line that refunds the unused source plan in the same transaction. */
+export type PlanChangeCompletion = Readonly<{
+  operationId: string;
+  sourceOffer: OfferSnapshot;
+  rate: string;
+  credit?: Readonly<{
+    providerLineRef: string;
+    benefitSlotId: string;
+    amount: Money;
+    breakdown: LineBreakdown;
+  }>;
 }>;
 export type EvidenceFlag =
   | "pending_adverse"
@@ -453,41 +502,6 @@ export type Delivery = {
   messageId: string;
   acknowledged: boolean;
   attempts: number;
-};
-/** Fixed event windows are exclusive and must overlap; each required type has its own scan. */
-export type ReconciliationQuery =
-  | Readonly<{
-      kind: "events";
-      from: string;
-      to: string;
-      eventType?: string;
-      perPage: number;
-      purpose: "catch_up" | "retention_sweep";
-      queryVersion: string;
-    }>
-  | Readonly<{
-      kind: "adjustments";
-      transactionRef: string;
-      queryVersion: string;
-    }>;
-export type ScanReadFailure = Readonly<{
-  at: string;
-  reason: string;
-  after?: string;
-  sdkVersion?: string;
-  code?: string;
-}>;
-/** query is optional only for legacy checkpoints, which cannot be resumed without explicit migration. */
-export type ScanCheckpoint = {
-  scanId: string;
-  epoch: string;
-  queryFingerprint: string;
-  query?: ReconciliationQuery;
-  after?: string;
-  status: "running" | "complete" | "gap";
-  issue?: string;
-  failureCount?: number;
-  lastFailure?: ScanReadFailure;
 };
 /** A core decision changes independently of provider evidence. Cursor processing only wakes bounded
  * structural dependents; their ordinary publication reduction applies the current decision. */

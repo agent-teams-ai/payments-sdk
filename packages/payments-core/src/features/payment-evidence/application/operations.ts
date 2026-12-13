@@ -10,7 +10,7 @@ import { validateOffer } from "../domain/reducer.js";
 import { assertIdentifier, digest } from "../domain/values.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { unavailable } from "./runtime-context.js";
-import { subscriptionAuthority } from "./authority.js";
+import { subscriptionDispatch } from "./plan-change-dispatch.js";
 import { reserveMutation } from "./mutation-admission.js";
 import {
   jsonResult,
@@ -103,12 +103,9 @@ export async function executeOperation(
   if (input.operation.state !== "prepared") {
     return toResult(input.operation);
   }
-  const authority =
-    input.operation.kind === "purchase"
-      ? undefined
-      : await subscriptionAuthority(ctx, input.operation);
-  if (authority && authority.kind !== "succeeded") {
-    return authority;
+  const dispatch = await subscriptionDispatch(ctx, input);
+  if (!("marker" in dispatch)) {
+    return dispatch;
   }
   const release = reserveMutation(ctx);
   if (release === undefined) {
@@ -132,10 +129,13 @@ export async function executeOperation(
     });
     const marked = await store.beginExternalDispatch(scope, {
       ...operationCommit(input, operation),
-      ...(authority?.kind === "succeeded" ? { expectedReadSet: authority.value } : {}),
+      ...dispatch.marker,
     });
     if (marked.kind !== "committed") {
-      return marked.kind === "recovery_fenced" ? unavailable : { kind: "pending", operationId };
+      // A plan change answers `unavailable` only as a stored refusal; this one stays prepared.
+      return marked.kind === "recovery_fenced" && operation.kind !== "plan_change"
+        ? unavailable
+        : { kind: "pending", operationId };
     }
     // This is the only mutation dispatch site. No retry catches surround provider calls.
     const invoke = async (): Promise<ProviderResult<JsonValue>> => {
@@ -159,6 +159,16 @@ export async function executeOperation(
             await provider.cancelSubscription({
               subscriptionRef,
               timing: operation.timing,
+              attemptId,
+            }),
+          );
+        }
+        if (operation.kind === "plan_change" && operation.planChange && provider.changePlan) {
+          return jsonResult(
+            await provider.changePlan({
+              subscriptionRef,
+              billing: operation.planChange.billing,
+              targetOffer: operation.planChange.targetOffer,
               attemptId,
             }),
           );

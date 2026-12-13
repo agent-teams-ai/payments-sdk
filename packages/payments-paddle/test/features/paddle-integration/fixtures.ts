@@ -6,6 +6,7 @@ export {
   priceFixture,
   transactionFixture,
   subscriptionFixture,
+  planChangeTransactionFixture,
   adjustmentFixture,
   eventFixture,
   responseFixture,

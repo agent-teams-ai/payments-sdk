@@ -30,7 +30,7 @@ flowchart TD
 
 These remain independent owners even on one PostgreSQL server. No shared Unit of Work, cross-owner SQL, repository reuse or distributed payment-plus-credit transaction is exposed. Financial evidence crosses the boundary through the durable public delivery protocol. An access success cannot establish a credit effect, and a payment subscription projection cannot authorize product use.
 
-The first provider/profile supports one monthly recurring price, quantity one, no trial, plus independent one-time purchases. Trial, mixed baskets/seats, proration plan-change commands, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the public command profile. Their external observations are retained and classified as unsupported/held when necessary. `unsupported` is an observable result, never a successful no-op.
+The first provider/profile supports one monthly recurring price, quantity one, no trial, plus independent one-time purchases. A monthly binding can move to another monthly catalog price with `changePlan`: `prorated_now` bills the prorated difference at once and completes as a `plan_change` fact, while `next_renewal` switches without billing so the next renewal bills the new price. Core records each dispatched change on the binding and confirms it only from certified provider evidence. Trial, mixed baskets/seats, pause/resume, manual invoices, off-session charging, provider usage billing and refund initiation are outside the public command profile. Their external observations are retained and classified as unsupported/held when necessary. `unsupported` is an observable result, never a successful no-op.
 
 ## Three local commit boundaries
 
@@ -130,7 +130,7 @@ Scope comes from trusted endpoint/connection configuration. Buyer identity comes
 
 Management portal sessions require explicit authorization over the entire provider customer. Subscription links only affect navigation. URLs are ephemeral sensitive data and should not be logged or retained as durable evidence. A capability facet limits exposed methods but is not a tenant/security sandbox.
 
-Verified webhooks retain original bytes and authentication context. Authenticated API evidence is the official SDK's mapped representation. API1/SDK3.13.0/decoder4 permits documented required nullable fields to have `schema_assumed_null` provenance; optional/dropped fields remain unknown. This is a declared trust assumption, not original-wire custody. The [Paddle guide](../packages/payments-paddle/README.md) owns the detailed decoder and pagination contract.
+Verified webhooks retain original bytes and authentication context. Authenticated API evidence is the official SDK's mapped representation. API1/SDK3.13.0/decoder5 permits documented required nullable fields to have `schema_assumed_null` provenance; optional/dropped fields remain unknown. This is a declared trust assumption, not original-wire custody. The [Paddle guide](../packages/payments-paddle/README.md) owns the detailed decoder and pagination contract.
 
 ## Provider observation vocabulary
 

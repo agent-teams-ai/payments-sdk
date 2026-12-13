@@ -3,6 +3,7 @@ export type {
   CheckoutReady,
   PaymentUpdateReady,
   CancellationOutcome,
+  PlanChangeOutcome,
   VerifiedInputAdmission,
   StartPurchase,
   ResolveUnknown,
@@ -11,6 +12,7 @@ export type {
 export type {
   RequestCancellation,
   OpenPaymentUpdate,
+  ChangePlan,
   CreateManagementLink,
   ManagementLink,
   SubscriptionSelection,
@@ -56,6 +58,7 @@ export type {
   CollectionMethod,
   SubscriptionItem,
   LineBreakdown,
+  ProrationTerms,
   ProviderLine,
   TransactionObservation,
   SubscriptionObservation,
@@ -66,9 +69,13 @@ export type {
   OperationKind,
   OperationState,
   ResolutionAudit,
+  PlanChangeBilling,
+  PlanChangeTerms,
+  BindingPlanChange,
   SubscriptionBindingEvidence,
   CommercialClassification,
   CompletionFact,
+  PlanChangeCompletion,
   EvidenceFlag,
   AggregateIdentity,
   EvidenceEnvelope,
@@ -112,6 +119,8 @@ export type {
   CanonicalAdjustmentStatus,
 } from "../domain/vocabulary.js";
 export { createPaymentReconciler } from "./reconciliation.js";
+export { paidOffer } from "../domain/plan-change.js";
+export type { PaidPlanSource } from "../domain/plan-change.js";
 export type {
   PaymentOperationRead,
   PaymentAttemptRead,
