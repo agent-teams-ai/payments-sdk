@@ -28,8 +28,9 @@ export type RequestCancellation = Readonly<{
   requestKey: string;
   timing: "now" | "period_end";
 }>;
-/** Moves a monthly binding to another catalog offer. The Host resolves `offerId` through its
- * own catalog and chooses `prorated_now` for an upgrade and `next_renewal` for a downgrade. */
+/** Moves a monthly binding to another catalog offer. Core resolves `offerId` through the Host
+ * catalog and accepts `prorated_now` only for a higher `planRank` than the paid plan, and
+ * `next_renewal` only for the same or a lower one. */
 export type ChangePlan = Readonly<{
   buyerId: string;
   bindingId: string;

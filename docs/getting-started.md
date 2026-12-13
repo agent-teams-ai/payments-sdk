@@ -29,6 +29,7 @@ export function catalogFor(scope: PaymentScope, monthlyPriceRef: string, topupPr
       applicationId: scope.applicationId, offerId: 'monthly', version: 'catalog-1',
       policyVersion: 'benefit-policy-1', profile: 'monthly', currency: 'USD', allowZeroTotal: false,
       lines: [{ providerPriceRef: monthlyPriceRef, benefitSlotId: 'included-quota', quantity: 1 }],
+      planRank: 1, // needed only for plan changes: a higher rank costs more
     },
     topup: {
       applicationId: scope.applicationId, offerId: 'topup', version: 'catalog-1',

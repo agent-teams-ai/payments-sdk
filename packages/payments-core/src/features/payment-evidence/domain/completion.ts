@@ -46,6 +46,10 @@ export function validateOffer(offer: OfferSnapshot, scope: PaymentScope): void {
     throw new TypeError("Unsupported or foreign offer");
   }
   money(offer.currency, "0");
+  const rank: unknown = offer.planRank;
+  if (rank !== undefined && !(Number.isSafeInteger(rank) && (rank as number) >= 0)) {
+    throw new TypeError("Invalid plan rank");
+  }
   if (offer.fixedQuote !== undefined) {
     const quote = offer.fixedQuote;
     assertIdentifier(quote.quoteId);

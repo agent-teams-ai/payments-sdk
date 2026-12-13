@@ -12,6 +12,7 @@ import {
   planChangeTransactionFixture,
   responseFixture,
   subscriptionFixture,
+  type FixtureObject,
 } from "./fixtures.ts";
 
 const scope: PaymentScope = {
@@ -116,12 +117,24 @@ void test("Paddle plan change sends one target item and decodes the prorated cha
     });
 
     await t.test("only the requested single item proves the change", async () => {
-      pool
-        .intercept({ path: subscriptionPath, method: "PATCH" })
-        .reply(200, responseFixture(subscriptionFixture()));
-      assert.deepEqual(await change("prorated_now", "attempt-old-item"), {
-        kind: "outcome_unknown",
-      });
+      const applied = subscriptionFixture({ priceRef: paddleIds.targetPrice });
+      const unproven: readonly (readonly [string, FixtureObject])[] = [
+        ["old-item", subscriptionFixture()],
+        ["other-subscription", { ...applied, id: "sub_01j00000000000000000000099" }],
+        ["two-seats", subscriptionFixture({ priceRef: paddleIds.targetPrice, quantity: 2 })],
+      ];
+      for (const [name, body] of unproven) {
+        pool
+          .intercept({ path: subscriptionPath, method: "PATCH" })
+          .reply(200, responseFixture(body));
+        assert.deepEqual(
+          await change("prorated_now", `attempt-${name}`),
+          {
+            kind: "outcome_unknown",
+          },
+          name,
+        );
+      }
       pool
         .intercept({ path: subscriptionPath, method: "PATCH" })
         .replyWithError(new Error("simulated response loss after provider effect"));

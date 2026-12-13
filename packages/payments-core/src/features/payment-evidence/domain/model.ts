@@ -26,6 +26,10 @@ export type OfferSnapshot = Readonly<{
   lines: readonly OfferLine[];
   /** Local fixed quote, never an externally observed provider price or line. */
   fixedQuote?: Readonly<{ quoteId: string; benefitSlotId: string; amount: Money }>;
+  /** Position of a monthly plan in the Host catalog, a non-negative integer: a higher rank costs
+   * more. A plan change needs it on the target and on the plan the period is paid for, because
+   * core holds no prices: an upgrade must be charged now and a downgrade waits for the renewal. */
+  planRank?: number;
 }>;
 export type Field<T> =
   | Readonly<{

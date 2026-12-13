@@ -5,6 +5,7 @@ import type {
   PaymentOperation,
   Period,
   PaymentState,
+  PlanChangeBilling,
   PurchaseIntent,
   SubscriptionAggregate,
   SubscriptionBinding,
@@ -28,6 +29,21 @@ const HISTORY_LIMIT = 12;
 export type PlanChangeDispatch =
   | Readonly<{ kind: "refused"; code: ErrorCode; retryAt?: string }>
   | Readonly<{ kind: "dispatch"; binding: SubscriptionBinding }>;
+
+/** The owner's rule, measured against the plan the current period is paid for: an upgrade is
+ * charged now, while a downgrade or a switch at the same rank waits for the renewal, which also
+ * covers changing back to the paid plan to cancel a pending downgrade. */
+export function directionRefusal(
+  billing: PlanChangeBilling,
+  paidRank: number | undefined,
+  targetRank: number | undefined,
+): ErrorCode | undefined {
+  if (paidRank === undefined || targetRank === undefined) {
+    return "catalog_mismatch";
+  }
+  const allowed = billing === "prorated_now" ? targetRank > paidRank : targetRank <= paidRank;
+  return allowed ? undefined : "validation";
+}
 
 export function offerPrices(offer: OfferSnapshot): string {
   return canonicalJson(offer.lines.map((line) => line.providerPriceRef).toSorted());

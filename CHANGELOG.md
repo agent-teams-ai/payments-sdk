@@ -8,9 +8,14 @@ Modular bindings, so the next release is a minor one. The
 schema change.
 
 - Add `changePlan` to move a monthly binding to another monthly catalog price mid-period.
-  `prorated_now` bills the prorated difference at once and is meant for upgrades;
-  `next_renewal` switches without billing, so the next renewal bills the new price, and is
-  meant for downgrades. The request key is the idempotency key. Core re-reads the
+  `prorated_now` bills the prorated difference at once; `next_renewal` switches without
+  billing, so the next renewal bills the new price. The new optional
+  `OfferSnapshot.planRank` orders the catalog, and core enforces the direction against the
+  plan the current period is paid for: `prorated_now` only to a higher rank,
+  `next_renewal` only to the same or a lower rank, which also cancels a pending downgrade.
+  The wrong combination is `validation`, a missing rank `catalog_mismatch`. The paid
+  plan's rank comes from the current catalog, so subscriptions bought before 0.8 need no
+  data migration. The request key is the idempotency key. Core re-reads the
   subscription right before dispatch and refuses, without calling the provider, a
   subscription that is not active, has a scheduled change, renews within 30 minutes or
   still bills a different price; an immediate change is also refused while a renewal-time

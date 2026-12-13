@@ -2,7 +2,7 @@ import type { OfferSnapshot, PaymentOperation } from "../domain/model.js";
 import type { OperationResult, PlanChangeOutcome } from "./models/payment-models.js";
 import type { ChangePlan } from "./payments-api.js";
 import { validateOffer } from "../domain/reducer.js";
-import { heldOffer, offerPrices } from "../domain/plan-change.js";
+import { directionRefusal, heldOffer, offerPrices } from "../domain/plan-change.js";
 import { assertIdentifier, digest } from "../domain/values.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { unavailable } from "./runtime-context.js";
@@ -35,6 +35,23 @@ function targetRefusal(
   return offerPrices(target) === offerPrices(source)
     ? { kind: "rejected", code: "validation" }
     : undefined;
+}
+
+/** The catalog's current rank of the plan the period is paid for, or its snapshot's rank when the
+ * catalog no longer offers it. */
+async function paidRank(
+  ctx: PaymentRuntimeContext,
+  paid: OfferSnapshot,
+): Promise<number | undefined> {
+  const current = await ctx.catalog.resolveOffer(ctx.scope, paid.offerId);
+  try {
+    if (current) {
+      validateOffer(current, ctx.scope);
+    }
+  } catch {
+    return undefined;
+  }
+  return current?.planRank ?? paid.planRank;
 }
 
 function unsupportedBilling(ctx: PaymentRuntimeContext, billing: unknown): Refusal | undefined {
@@ -116,6 +133,14 @@ export async function changePlan(
   const refusal = targetRefusal(ctx, source, target);
   if (refusal || !target) {
     return refusal ?? { kind: "rejected", code: "catalog_mismatch" };
+  }
+  const direction = directionRefusal(
+    command.billing,
+    await paidRank(ctx, subscription.binding.offer),
+    target.planRank,
+  );
+  if (direction !== undefined) {
+    return { kind: "rejected", code: direction };
   }
   const operation: PaymentOperation = {
     operationId: newId(),
