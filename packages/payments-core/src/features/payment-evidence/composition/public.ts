@@ -119,6 +119,8 @@ export type {
   CanonicalAdjustmentStatus,
 } from "../domain/vocabulary.js";
 export { createPaymentReconciler } from "./reconciliation.js";
+export { paidOffer } from "../domain/plan-change.js";
+export type { PaidPlanSource } from "../domain/plan-change.js";
 export type {
   PaymentOperationRead,
   PaymentAttemptRead,

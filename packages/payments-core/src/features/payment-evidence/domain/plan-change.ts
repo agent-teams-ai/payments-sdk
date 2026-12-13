@@ -78,10 +78,17 @@ export function heldOffer(binding: SubscriptionBinding): OfferSnapshot {
   );
 }
 
+/** What `paidOffer` reads from a binding, so a Host can pass the binding it read. */
+export type PaidPlanSource = Readonly<{
+  offer: OfferSnapshot;
+  planChanges?: readonly BindingPlanChange[];
+}>;
+
 /** The offer paid for at `at`: an immediate change applies at once, a renewal-time change only
  * from the end of the period it was requested in. Without `at` no renewal-time change applies.
- * Unlike `binding.offer`, it does not wait for the next period to be observed. */
-export function paidOffer(binding: SubscriptionBinding, at: string | undefined): OfferSnapshot {
+ * Unlike `binding.offer`, it does not wait for the next period to be observed, so it is the plan
+ * a plan change is judged against. */
+export function paidOffer(binding: PaidPlanSource, at: string | undefined): OfferSnapshot {
   const changes = binding.planChanges ?? [];
   let offer = changes[0]?.sourceOffer ?? binding.offer;
   for (const change of changes) {
@@ -184,7 +191,7 @@ export function billedOffer(
     : intent.offer;
 }
 
-type Refusal = Extract<PlanChangeDispatch, { kind: "refused" }>;
+export type PlanChangeRefusal = Extract<PlanChangeDispatch, { kind: "refused" }>;
 
 /** The history a new change is appended to. The fresh read just showed the held price, so an
  * unconfirmed latest change never took effect and is dropped. A long history sheds the changes
@@ -223,13 +230,21 @@ function retainedHistory(
     : live;
 }
 
-/** Facts the fresh authority must show before a plan change is considered at all. */
-function authorityRefusal(
+/** The moment the paid plan is judged at: now, or the start of the period the fresh read shows
+ * when the runtime clock is behind the provider's. */
+export function paidMoment(now: string, current: SubscriptionObservation | undefined): string {
+  const period = current && known(current.currentPeriod) ? current.currentPeriod.value : null;
+  return period !== null && compareTime(period.startsAt, now) > 0 ? period.startsAt : now;
+}
+
+/** Facts the fresh authority must show before a plan change is considered at all, including
+ * its dispatch window. Nothing else, not even the catalog, is read for a change refused here. */
+export function authorityRefusal(
   binding: SubscriptionBinding | undefined,
   aggregate: SubscriptionAggregate | undefined,
   operation: PaymentOperation,
   now: string,
-): Refusal | undefined {
+): PlanChangeRefusal | undefined {
   const terms = operation.planChange;
   if (
     !binding ||
@@ -265,7 +280,7 @@ function dispatchable(requestedAt: unknown, now: string): boolean {
 function changeablePeriod(
   current: SubscriptionObservation,
   source: OfferSnapshot,
-): Refusal | Period {
+): PlanChangeRefusal | Period {
   const { status, scheduledChange, collection, items, currentPeriod } = current;
   if (
     !known(status) ||
@@ -292,8 +307,8 @@ function changeablePeriod(
   return currentPeriod.value;
 }
 
-/** Current catalog ranks of `paidOffer(binding, now)` and of the target, read right before
- * dispatch. */
+/** Current catalog ranks of the plan paid for at `paidMoment` and of the target, read right
+ * before dispatch. */
 export type PlanChangeRanks = Readonly<{ paid: number | undefined; target: number | undefined }>;
 
 /** Checks a plan change against the freshly acquired authority and records it on the binding.
@@ -330,7 +345,10 @@ export function planChangeDispatch(
   }
   // A scheduled renewal change means the provider already holds a price the buyer has not paid
   // for this period; prorating from it would bill the wrong difference.
-  if (terms.billing === "prorated_now" && !samePlan(paidOffer(binding, now), held)) {
+  if (
+    terms.billing === "prorated_now" &&
+    !samePlan(paidOffer(binding, paidMoment(now, current)), held)
+  ) {
     return { kind: "refused", code: "conflict" };
   }
   const history = retainedHistory(binding, period, now);

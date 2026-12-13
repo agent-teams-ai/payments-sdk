@@ -184,7 +184,9 @@ function setup(operationTimeoutMs = 1000) {
     period,
   };
   const commands: ChangeCommand[] = [];
-  let readFault: ProviderResult<VerifiedInput> | undefined;
+  let readFault: ProviderResult<VerifiedInput> | undefined,
+    catalogFault: Error | undefined,
+    catalogReads = 0;
   const apply = (command: ChangeCommand): ProviderResult<PlanChangeOutcome> => {
     remote.price = command.targetOffer.lines[0]?.providerPriceRef ?? "";
     remote.version = `${clock.replace(/Z$/u, "")}.${String(commands.length).padStart(6, "0")}Z`;
@@ -245,7 +247,15 @@ function setup(operationTimeoutMs = 1000) {
     producerNamespace: "payments",
     provider,
     store,
-    catalog: { resolveOffer: async (_scope, offerId) => offers[offerId] },
+    catalog: {
+      resolveOffer: async (_scope, offerId) => {
+        catalogReads += 1;
+        if (catalogFault) {
+          throw catalogFault;
+        }
+        return offers[offerId];
+      },
+    },
     now: () => clock,
     newId: () => `id-${++counter}`,
     operationTimeoutMs,
@@ -267,6 +277,10 @@ function setup(operationTimeoutMs = 1000) {
     respond: (handler: (command: ChangeCommand) => Promise<ProviderResult<PlanChangeOutcome>>) => {
       respond = handler;
     },
+    failCatalog: (fault?: Error) => {
+      catalogFault = fault;
+    },
+    catalogReads: () => catalogReads,
     replaceCheckout: (handler: Checkout) => {
       checkout = handler;
     },
@@ -643,13 +657,18 @@ void test("the paid plan takes its rank from the current catalog, then from its 
   context.offers["basic"] = offer("basic");
   assert.equal((await context.change("ranked", "pro", "prorated_now")).kind, "succeeded");
 
-  // The catalog's rank wins over the one the snapshot was bought with.
+  // The catalog's rank wins over the one the snapshot was bought with, and a catalog entry
+  // without a rank is not filled in from the snapshot.
   const reranked = await subscribed("basic");
   reranked.offers["basic"] = { ...offer("basic"), planRank: 3 };
   assert.deepEqual(await reranked.change("reranked", "pro", "prorated_now"), {
     kind: "rejected",
     code: "validation",
   });
+  const unrankedEntry: Record<string, unknown> = { ...offer("basic") };
+  Reflect.deleteProperty(unrankedEntry, "planRank");
+  reranked.offers["basic"] = unrankedEntry as OfferSnapshot;
+  assert.deepEqual(await reranked.change("unranked-entry", "pro", "prorated_now"), mismatch);
   assert.equal(reranked.commands.length, 0);
 
   // A plan the catalog no longer offers keeps the rank its snapshot was bought with.
@@ -720,6 +739,17 @@ void test("what moves between admission and dispatch is checked again before any
   assert.deepEqual(await renewed.change("pro-later", "pro", "next_renewal"), conflict);
   assert.equal(renewed.commands.length, 1);
 
+  // The runtime clock is behind the provider, which already shows the next period: the plan
+  // paid for is judged from that period's start, not from the runtime's now.
+  const skewed = await subscribed("ultra");
+  assert.equal((await skewed.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+  await observe(skewed, skewed.subscription("downgraded"));
+  skewed.setClock("2026-01-31T23:50:00Z");
+  skewed.remote.period = nextPeriod;
+  skewed.remote.version = "2026-02-01T00:00:05Z";
+  assert.deepEqual(await skewed.change("pro-later", "pro", "next_renewal"), conflict);
+  assert.equal(skewed.commands.length, 1);
+
   // A pending downgrade is confirmed between admission and dispatch, and the provider is back
   // at the old price: the change was built from a plan the provider no longer holds for it.
   const moved = await subscribed("pro");
@@ -731,6 +761,62 @@ void test("what moves between admission and dispatch is checked again before any
   });
   assert.deepEqual(await moved.change("team-later", "team", "next_renewal"), conflict);
   assert.equal(moved.commands.length, 1);
+});
+
+void test("dispatch reads the catalog only inside the window and stores a refusal when it cannot", async () => {
+  const context = await subscribed("basic");
+  // A lost dispatch race leaves the change prepared until after its window.
+  const begin = context.store.beginExternalDispatch.bind(context.store);
+  context.store.beginExternalDispatch = async () => {
+    context.store.beginExternalDispatch = begin;
+    return { kind: "conflict" };
+  };
+  assert.equal((await context.change("late", "pro", "prorated_now")).kind, "pending");
+  context.setClock("2026-01-16T12:15:01Z");
+  context.failCatalog(new Error("catalog down"));
+  const reads = context.catalogReads();
+  await context.payments.repair(10);
+  assert.equal(context.catalogReads(), reads, "the window refuses it before the catalog");
+  assert.equal((await context.store.findRequest(scope, "buyer", "late"))?.state, "rejected");
+
+  // Inside the window a catalog that throws is a stored refusal, so repair has nothing to send.
+  context.failCatalog();
+  afterAdmission(context, async () => {
+    context.failCatalog(new Error("catalog down"));
+  });
+  assert.deepEqual(await context.change("catalog-down", "pro", "prorated_now"), {
+    kind: "rejected",
+    code: "unavailable",
+  });
+  context.failCatalog();
+  assert.equal(
+    (await context.store.findRequest(scope, "buyer", "catalog-down"))?.state,
+    "rejected",
+  );
+  assert.equal((await context.payments.repair(10)).prepared, 0);
+  assert.equal(context.commands.length, 0);
+});
+
+void test("a repriced plan is another plan at the provider until a renewal pays for it", async () => {
+  const context = await subscribed("pro");
+  assert.equal((await context.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+  await observe(context, context.subscription("downgraded"));
+  // The catalog moves pro to a new price, so canceling the downgrade moves to that price.
+  context.offers["pro"] = {
+    ...offer("pro"),
+    version: "v2",
+    lines: [{ providerPriceRef: "price-pro-v2", benefitSlotId: "benefit-pro", quantity: 1 }],
+  };
+  assert.equal((await context.change("cancel", "pro", "next_renewal")).kind, "succeeded");
+  assert.equal(context.commands.at(-1)?.targetOffer.lines[0]?.providerPriceRef, "price-pro-v2");
+  await observe(context, context.subscription("repriced"));
+  // This period was paid at the old pro price; prorating from the new one would bill the wrong
+  // difference, so an upgrade waits for the renewal.
+  assert.deepEqual(await context.change("upgrade", "ultra", "prorated_now"), {
+    kind: "rejected",
+    code: "conflict",
+  });
+  assert.equal(context.commands.length, 2);
 });
 
 void test("an upgrade right after canceling a downgrade starts from the same plan, however snapshotted", async () => {

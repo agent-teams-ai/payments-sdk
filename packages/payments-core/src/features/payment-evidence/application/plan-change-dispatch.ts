@@ -6,7 +6,14 @@ import type {
   ReductionInput,
 } from "./models/payment-models.js";
 import { validateOffer } from "../domain/reducer.js";
-import { paidOffer, planChangeDispatch, type PlanChangeDispatch } from "../domain/plan-change.js";
+import {
+  authorityRefusal,
+  paidMoment,
+  paidOffer,
+  planChangeDispatch,
+  type PlanChangeDispatch,
+  type PlanChangeRanks,
+} from "../domain/plan-change.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { subscriptionAuthority } from "./authority.js";
 import { operationCommit, toResult } from "./outcomes.js";
@@ -16,25 +23,42 @@ export type DispatchMarker = Readonly<{
   marker: Pick<OperationCommit, "expectedReadSet" | "subscriptionBinding">;
 }>;
 
-/** The catalog's current rank of an offer, or its snapshot's rank when the catalog no longer
- * offers it. A catalog entry that is not a valid offer has no rank. */
+/** The catalog's current rank of an offer. The snapshot's rank stands in only when the catalog
+ * no longer has the offer; a catalog entry without a rank, or that is not a valid offer, has
+ * none. */
 export async function catalogRank(
   ctx: PaymentRuntimeContext,
   offer: OfferSnapshot,
 ): Promise<number | undefined> {
   const current = await ctx.catalog.resolveOffer(ctx.scope, offer.offerId);
+  if (!current) {
+    return offer.planRank;
+  }
   try {
-    if (current) {
-      validateOffer(current, ctx.scope);
-    }
+    validateOffer(current, ctx.scope);
   } catch {
     return undefined;
   }
-  return current?.planRank ?? offer.planRank;
+  return current.planRank;
 }
 
-/** Plan-change preconditions read the freshly acquired authority working set and the current
- * catalog ranks of the plan paid for now and of the target. */
+/** Ranks for dispatch, or `undefined` when the catalog cannot be read. That is answered like a
+ * failed subscription read: refused and stored, so a repair run moves on and never sends it. */
+async function dispatchRanks(
+  ctx: PaymentRuntimeContext,
+  paid: OfferSnapshot,
+  target: OfferSnapshot,
+): Promise<PlanChangeRanks | undefined> {
+  try {
+    return { paid: await catalogRank(ctx, paid), target: await catalogRank(ctx, target) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Plan-change preconditions read the freshly acquired authority working set and, once it and
+ * the dispatch window allow the change, the current catalog ranks of the plan paid for and of
+ * the target. */
 async function preparePlanChange(
   ctx: PaymentRuntimeContext,
   authority: ReductionInput,
@@ -47,12 +71,17 @@ async function preparePlanChange(
   const bindingId = operation.subscriptionBindingId ?? "",
     ref = operation.providerSubscriptionRef ?? "",
     binding = authority.state.subscriptionBindings[bindingId],
+    aggregate = authority.state.subscriptions[ref],
     target = operation.planChange?.targetOffer;
-  const ranks = {
-    paid: binding ? await catalogRank(ctx, paidOffer(binding, now)) : undefined,
-    target: target ? await catalogRank(ctx, target) : undefined,
-  };
-  return planChangeDispatch(binding, authority.state.subscriptions[ref], operation, now, ranks);
+  const refusal = authorityRefusal(binding, aggregate, operation, now);
+  if (refusal || !binding || !target) {
+    return refusal ?? { kind: "refused", code: "unclassified_external_state" };
+  }
+  const paid = paidOffer(binding, paidMoment(now, aggregate?.current)),
+    ranks = await dispatchRanks(ctx, paid, target);
+  return ranks
+    ? planChangeDispatch(binding, aggregate, operation, now, ranks)
+    : { kind: "refused", code: "unavailable" };
 }
 
 type Refusal = Extract<OperationResult<never>, { kind: "rejected" | "unsupported" }>;

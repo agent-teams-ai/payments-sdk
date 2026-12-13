@@ -24,6 +24,7 @@ export {
   isSupportedSubscriptionStatus,
   isSupportedAdjustmentAction,
   isSupportedAdjustmentStatus,
+  paidOffer,
 } from "./features/payment-evidence/composition/public.js";
 export type {
   OperationResult,
@@ -88,6 +89,7 @@ export type {
   PlanChangeBilling,
   PlanChangeTerms,
   BindingPlanChange,
+  PaidPlanSource,
   SubscriptionBindingEvidence,
   CommercialClassification,
   CompletionFact,

@@ -14,7 +14,8 @@ schema change.
   plan paid for now: `prorated_now` only to a higher rank, `next_renewal` only to the same
   or a lower rank, which also cancels a pending downgrade. The wrong combination is
   `validation`, a missing rank `catalog_mismatch`, and the rule is applied again right
-  before dispatch, where a changed answer is `conflict`. Ranks come from the current
+  before dispatch, where a changed answer is `conflict` and an unreadable catalog a stored
+  `unavailable`. Ranks come from the current
   catalog by `offerId`, so subscriptions bought before 0.8 need no data migration. The
   request key is the idempotency key. Core re-reads the
   subscription right before dispatch and refuses, without calling the provider, a
@@ -52,7 +53,8 @@ schema change.
   gains optional `changePlan`; operations, bindings, read models and completion facts gain
   optional plan-change fields. `ChangePlan`, `PlanChangeOutcome`, `PlanChangeBilling`,
   `PlanChangeTerms`, `BindingPlanChange`, `PlanChangeCompletion` and `ProrationTerms` are
-  exported.
+  exported, and so is `paidOffer` (with `PaidPlanSource`), which gives a Host the plan a
+  binding is paid for at a moment, the one core judges the direction against.
 - Get Modular: `Configuration` advances to revision 5, `Read` and `Processing` to revision
   6 and `Delivery` to revision 4, because their ports carry plan-change records or
   `CompletionFact`. `Checkout` and `Management` advance to revision 3 because their
