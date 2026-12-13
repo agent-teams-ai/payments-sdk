@@ -121,8 +121,8 @@ Public reads are detached, readonly snapshots, and audited stream selection
 exchanges a target-bound opaque `version`. `Read` and `Processing` are
 contract revision 6, `Configuration` revision 5 and `Delivery` revision 4:
 0.6 changed the evidence flag union and `VerifiedInput`, 0.7 added the
-optional line tax split to `ProviderLine` and completion lines, and the next
-release adds the `plan_change` completion classification and plan-change
+optional line tax split to `ProviderLine` and completion lines, and 0.8
+added the `plan_change` completion classification and plan-change
 records. The provider and store ports carry these types. `Checkout` and
 `Management` are revision 3: their results carry `ErrorCode`, which gained
 `payment_declined`, and `Management` gained `changePlan`. The observation
