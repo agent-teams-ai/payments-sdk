@@ -11,17 +11,20 @@ schema change.
   `prorated_now` bills the prorated difference at once; `next_renewal` switches without
   billing, so the next renewal bills the new price. The new optional
   `OfferSnapshot.planRank` orders the catalog, and core enforces the direction against the
-  plan the current period is paid for: `prorated_now` only to a higher rank,
-  `next_renewal` only to the same or a lower rank, which also cancels a pending downgrade.
-  The wrong combination is `validation`, a missing rank `catalog_mismatch`. The paid
-  plan's rank comes from the current catalog, so subscriptions bought before 0.8 need no
-  data migration. The request key is the idempotency key. Core re-reads the
+  plan paid for now: `prorated_now` only to a higher rank, `next_renewal` only to the same
+  or a lower rank, which also cancels a pending downgrade. The wrong combination is
+  `validation`, a missing rank `catalog_mismatch`, and the rule is applied again right
+  before dispatch, where a changed answer is `conflict`. Ranks come from the current
+  catalog by `offerId`, so subscriptions bought before 0.8 need no data migration. The
+  request key is the idempotency key. Core re-reads the
   subscription right before dispatch and refuses, without calling the provider, a
   subscription that is not active, has a scheduled change, renews within 30 minutes or
   still bills a different price; an immediate change is also refused while a renewal-time
   change is pending, and a fourth change in one period is `rate_limited` until the
-  renewal. Every refusal before the provider call is stored, including a failed
-  subscription read, so the job runner never sends it later; a change left unsent by a
+  renewal. Refusals of the request itself (`unsupported`, `ownership_mismatch`,
+  `catalog_mismatch`, `validation`) come before any operation exists and are not stored;
+  from the fresh subscription read on, every refusal before the provider call is stored,
+  including a failed read, so the job runner never sends it later; a change left unsent by a
   stopping runtime or a fenced store answers `pending`, not `unavailable`, and a change
   still unsent 15 minutes after the request is refused rather than sent late.
 - A completed `subscription_update` transaction becomes a `plan_change` completion when it
@@ -35,8 +38,8 @@ schema change.
   target of the latest change when it bills exactly that price before the subscription
   update confirming the change arrives. The binding `offer` stays the plan the current
   period is paid for: an immediate change moves it once the provider shows the new price,
-  a renewal-time change only once the next period is observed, so an upgrade scheduled
-  for the renewal grants nothing before it is paid. The binding's `planChanges`, also
+  a renewal-time change only once the next period is observed, so a change scheduled for
+  the renewal grants nothing before it is paid. The binding's `planChanges`, also
   published in `subscription_complete` evidence, stays bounded: a change the provider
   never applied is dropped when the next one is sent, and from twelve changes on each new
   change sheds the oldest ones of ended periods when that leaves the held, paid and

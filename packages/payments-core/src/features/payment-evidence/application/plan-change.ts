@@ -2,12 +2,13 @@ import type { OfferSnapshot, PaymentOperation } from "../domain/model.js";
 import type { OperationResult, PlanChangeOutcome } from "./models/payment-models.js";
 import type { ChangePlan } from "./payments-api.js";
 import { validateOffer } from "../domain/reducer.js";
-import { directionRefusal, heldOffer, offerPrices } from "../domain/plan-change.js";
+import { directionRefusal, heldOffer, offerPrices, paidOffer } from "../domain/plan-change.js";
 import { assertIdentifier, digest } from "../domain/values.js";
 import type { PaymentRuntimeContext } from "./runtime-context.js";
 import { unavailable } from "./runtime-context.js";
 import { toResult } from "./outcomes.js";
 import { admitAndExecute } from "./subscriptions.js";
+import { catalogRank } from "./plan-change-dispatch.js";
 
 type Refusal = Extract<OperationResult<never>, { kind: "rejected" | "unsupported" }>;
 
@@ -35,23 +36,6 @@ function targetRefusal(
   return offerPrices(target) === offerPrices(source)
     ? { kind: "rejected", code: "validation" }
     : undefined;
-}
-
-/** The catalog's current rank of the plan the period is paid for, or its snapshot's rank when the
- * catalog no longer offers it. */
-async function paidRank(
-  ctx: PaymentRuntimeContext,
-  paid: OfferSnapshot,
-): Promise<number | undefined> {
-  const current = await ctx.catalog.resolveOffer(ctx.scope, paid.offerId);
-  try {
-    if (current) {
-      validateOffer(current, ctx.scope);
-    }
-  } catch {
-    return undefined;
-  }
-  return current?.planRank ?? paid.planRank;
 }
 
 function unsupportedBilling(ctx: PaymentRuntimeContext, billing: unknown): Refusal | undefined {
@@ -134,9 +118,11 @@ export async function changePlan(
   if (refusal || !target) {
     return refusal ?? { kind: "rejected", code: "catalog_mismatch" };
   }
+  // `binding.offer` waits for the next period to be observed; the paid plan does not.
+  const requestedAt = now();
   const direction = directionRefusal(
     command.billing,
-    await paidRank(ctx, subscription.binding.offer),
+    await catalogRank(ctx, paidOffer(subscription.binding, requestedAt)),
     target.planRank,
   );
   if (direction !== undefined) {
@@ -161,7 +147,7 @@ export async function changePlan(
       billing: command.billing,
       sourceOffer: structuredClone(source),
       targetOffer: structuredClone(target),
-      requestedAt: now(),
+      requestedAt,
     },
     revision: 1,
     state: "prepared",

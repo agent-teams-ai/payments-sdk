@@ -53,6 +53,13 @@ function sameOffer(a: OfferSnapshot, b: OfferSnapshot): boolean {
   return canonicalJson(a) === canonicalJson(b);
 }
 
+/** The same plan at the provider, whatever catalog version or rank each snapshot was taken
+ * with: a subscription bought before 0.8 has no rank, and a later change targets the catalog's
+ * current snapshot of the same plan. */
+function samePlan(a: OfferSnapshot, b: OfferSnapshot): boolean {
+  return a.offerId === b.offerId && offerPrices(a) === offerPrices(b);
+}
+
 /** Whether `to` is at most `limit` seconds after `from`. */
 function within(from: string, to: string, limit: bigint): boolean {
   const start = exactTime(from),
@@ -72,8 +79,9 @@ export function heldOffer(binding: SubscriptionBinding): OfferSnapshot {
 }
 
 /** The offer paid for at `at`: an immediate change applies at once, a renewal-time change only
- * from the end of the period it was requested in. Without `at` no renewal-time change applies. */
-function paidOffer(binding: SubscriptionBinding, at: string | undefined): OfferSnapshot {
+ * from the end of the period it was requested in. Without `at` no renewal-time change applies.
+ * Unlike `binding.offer`, it does not wait for the next period to be observed. */
+export function paidOffer(binding: SubscriptionBinding, at: string | undefined): OfferSnapshot {
   const changes = binding.planChanges ?? [];
   let offer = changes[0]?.sourceOffer ?? binding.offer;
   for (const change of changes) {
@@ -108,7 +116,7 @@ export function confirmPlanChange(
     known(observation.items) &&
     canonicalJson(observation.items.value.map((item) => item.providerPriceRef).toSorted()) ===
       offerPrices(last.targetOffer) &&
-    sameOffer(last.sourceOffer, heldOffer(binding));
+    samePlan(last.sourceOffer, heldOffer(binding));
   if (confirms) {
     changes[changes.length - 1] = { ...last, confirmedVersion: observation.version };
   }
@@ -147,7 +155,7 @@ export function renewalOffer(
     compareTime(last.period.endsAt, startsAt) <= 0 &&
     billed?.subscriptionRef === last.providerSubscriptionRef &&
     billed.prices === offerPrices(last.targetOffer) &&
-    sameOffer(last.sourceOffer, offer)
+    samePlan(last.sourceOffer, offer)
     ? last.targetOffer
     : offer;
 }
@@ -284,6 +292,10 @@ function changeablePeriod(
   return currentPeriod.value;
 }
 
+/** Current catalog ranks of `paidOffer(binding, now)` and of the target, read right before
+ * dispatch. */
+export type PlanChangeRanks = Readonly<{ paid: number | undefined; target: number | undefined }>;
+
 /** Checks a plan change against the freshly acquired authority and records it on the binding.
  * The caller commits that binding with the dispatch marker under the same read set. */
 export function planChangeDispatch(
@@ -291,6 +303,7 @@ export function planChangeDispatch(
   aggregate: SubscriptionAggregate | undefined,
   operation: PaymentOperation,
   now: string,
+  ranks: PlanChangeRanks,
 ): PlanChangeDispatch {
   const refusal = authorityRefusal(binding, aggregate, operation, now),
     terms = operation.planChange,
@@ -299,7 +312,13 @@ export function planChangeDispatch(
     return refusal ?? { kind: "refused", code: "unclassified_external_state" };
   }
   const held = heldOffer(binding);
-  if (!sameOffer(held, terms.sourceOffer)) {
+  if (!samePlan(held, terms.sourceOffer)) {
+    return { kind: "refused", code: "conflict" };
+  }
+  // Admission judged the direction on the stored binding. A renewal that moved the paid plan
+  // before its webhook arrived, or a catalog that reordered plans since, can turn a downgrade
+  // into an upgrade, so the rule is applied again to what is paid and ranked now.
+  if (directionRefusal(terms.billing, ranks.paid, ranks.target) !== undefined) {
     return { kind: "refused", code: "conflict" };
   }
   const period = changeablePeriod(current, terms.sourceOffer);
@@ -311,7 +330,7 @@ export function planChangeDispatch(
   }
   // A scheduled renewal change means the provider already holds a price the buyer has not paid
   // for this period; prorating from it would bill the wrong difference.
-  if (terms.billing === "prorated_now" && !sameOffer(paidOffer(binding, now), held)) {
+  if (terms.billing === "prorated_now" && !samePlan(paidOffer(binding, now), held)) {
     return { kind: "refused", code: "conflict" };
   }
   const history = retainedHistory(binding, period, now);

@@ -632,6 +632,8 @@ void test("the paid plan takes its rank from the current catalog, then from its 
   assert.deepEqual(await context.change("unranked", "pro", "prorated_now"), mismatch);
   context.offers["basic"] = { ...offer("basic"), planRank: 1.5 };
   assert.deepEqual(await context.change("invalid-rank", "pro", "prorated_now"), mismatch);
+  context.offers["basic"] = { ...offer("basic"), planRank: -1 };
+  assert.deepEqual(await context.change("negative-rank", "pro", "prorated_now"), mismatch);
   context.offers["basic"] = { ...offer("basic"), planRank: 2 };
   assert.deepEqual(await context.change("same-rank", "pro", "prorated_now"), {
     kind: "rejected",
@@ -641,10 +643,119 @@ void test("the paid plan takes its rank from the current catalog, then from its 
   context.offers["basic"] = offer("basic");
   assert.equal((await context.change("ranked", "pro", "prorated_now")).kind, "succeeded");
 
+  // The catalog's rank wins over the one the snapshot was bought with.
+  const reranked = await subscribed("basic");
+  reranked.offers["basic"] = { ...offer("basic"), planRank: 3 };
+  assert.deepEqual(await reranked.change("reranked", "pro", "prorated_now"), {
+    kind: "rejected",
+    code: "validation",
+  });
+  assert.equal(reranked.commands.length, 0);
+
   // A plan the catalog no longer offers keeps the rank its snapshot was bought with.
   const retired = await subscribed("basic");
   Reflect.deleteProperty(retired.offers, "basic");
   assert.equal((await retired.change("retired", "pro", "prorated_now")).kind, "succeeded");
+});
+
+void test("the direction is judged against the plan paid now, at admission and at dispatch", async () => {
+  // Paddle already renewed into a confirmed downgrade, but the renewal webhook is not here yet.
+  const context = await subscribed("ultra");
+  assert.equal((await context.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+  await observe(context, context.subscription("downgraded"));
+  context.setClock("2026-02-01T00:40:00Z");
+  context.remote.period = nextPeriod;
+  context.remote.version = "2026-02-01T00:00:05Z";
+  assert.equal((await context.binding())?.offer.offerId, "ultra");
+  // pro ranks above the basic plan paid for now, so it is an upgrade and is charged now.
+  assert.deepEqual(await context.change("stale-downgrade", "pro", "next_renewal"), {
+    kind: "rejected",
+    code: "validation",
+  });
+  assert.equal(context.commands.length, 1);
+  assert.equal((await context.change("upgrade", "pro", "prorated_now")).kind, "succeeded");
+  assert.equal(context.commands.length, 2);
+
+  // A catalog that reorders plans between admission and dispatch is caught at dispatch.
+  const reordered = await subscribed("pro");
+  const admit = reordered.store.admitOperation.bind(reordered.store);
+  reordered.store.admitOperation = async (...args) => {
+    const admitted = await admit(...args);
+    reordered.offers["basic"] = { ...offer("basic"), planRank: 5 };
+    return admitted;
+  };
+  assert.deepEqual(await reordered.change("downgrade", "basic", "next_renewal"), {
+    kind: "rejected",
+    code: "conflict",
+  });
+  assert.equal(reordered.commands.length, 0);
+  assert.equal((await reordered.store.findRequest(scope, "buyer", "downgrade"))?.state, "rejected");
+});
+
+/** Runs `between` once, right after the next operation is admitted and before it is dispatched. */
+function afterAdmission(context: Subscribed, between: () => Promise<void>) {
+  const admit = context.store.admitOperation.bind(context.store);
+  context.store.admitOperation = async (...args) => {
+    const admitted = await admit(...args);
+    context.store.admitOperation = admit;
+    await between();
+    return admitted;
+  };
+}
+
+void test("what moves between admission and dispatch is checked again before anything is sent", async () => {
+  const conflict = { kind: "rejected", code: "conflict" };
+
+  // The period ends between admission and dispatch, and with it the paid plan becomes the
+  // confirmed downgrade, so pro is now above it.
+  const renewed = await subscribed("ultra");
+  assert.equal((await renewed.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+  await observe(renewed, renewed.subscription("downgraded"));
+  renewed.setClock("2026-01-31T23:55:00Z");
+  afterAdmission(renewed, async () => {
+    renewed.setClock("2026-02-01T00:05:00Z");
+    renewed.remote.period = nextPeriod;
+    renewed.remote.version = "2026-02-01T00:00:05Z";
+  });
+  assert.deepEqual(await renewed.change("pro-later", "pro", "next_renewal"), conflict);
+  assert.equal(renewed.commands.length, 1);
+
+  // A pending downgrade is confirmed between admission and dispatch, and the provider is back
+  // at the old price: the change was built from a plan the provider no longer holds for it.
+  const moved = await subscribed("pro");
+  assert.equal((await moved.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+  afterAdmission(moved, async () => {
+    await observe(moved, moved.subscription("downgraded"));
+    moved.remote.price = "price-pro";
+    moved.remote.version = "2026-01-16T12:00:00.500000Z";
+  });
+  assert.deepEqual(await moved.change("team-later", "team", "next_renewal"), conflict);
+  assert.equal(moved.commands.length, 1);
+});
+
+void test("an upgrade right after canceling a downgrade starts from the same plan, however snapshotted", async () => {
+  const unranked = (fresh: Context) => {
+    const legacy: Record<string, unknown> = { ...offer("pro") };
+    Reflect.deleteProperty(legacy, "planRank");
+    fresh.offers["pro"] = legacy as OfferSnapshot;
+  };
+  // The same snapshot, a newer catalog version, and a snapshot bought before plans had a rank.
+  const variants = [
+    { name: "stable", prepare: undefined, catalog: offer("pro") },
+    { name: "new-version", prepare: undefined, catalog: { ...offer("pro"), version: "v2" } },
+    { name: "unranked", prepare: unranked, catalog: offer("pro") },
+  ];
+  for (const { name, prepare, catalog } of variants) {
+    const context = await subscribed("pro", prepare);
+    context.offers["pro"] = catalog;
+    assert.equal((await context.change("downgrade", "basic", "next_renewal")).kind, "succeeded");
+    await observe(context, context.subscription("downgraded"));
+    assert.equal((await context.change("cancel", "pro", "next_renewal")).kind, "succeeded");
+    await observe(context, context.subscription("canceled"));
+    const upgraded = await context.change("upgrade", "ultra", "prorated_now");
+    assert.equal(upgraded.kind, "succeeded", name);
+    assert.equal(context.commands.length, 3, name);
+  }
 });
 
 void test("a change on one subscription stream is never confirmed or billed through another", async () => {
