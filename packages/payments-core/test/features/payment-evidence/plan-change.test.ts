@@ -1361,3 +1361,55 @@ void test("a plan-change charge is held unless its owner, lines, rate, period an
     assert.ok(held.flags.includes(reason), `${ref}: ${held.flags.join(",")}`);
   }
 });
+
+void test("a pair of full-price units completes only for the whole bound period", async () => {
+  const context = await subscribed("basic");
+  context.setClock("2026-01-01T00:00:10Z");
+  assert.equal((await context.change("upgrade", "pro", "prorated_now")).kind, "succeeded");
+  function fullUnit(plan: "pro" | "basic", quantity: 1 | -1): ProviderLine {
+    const unit = money("USD", (BigInt(prices[plan]) * BigInt(quantity)).toString());
+    return {
+      ...line(plan, plan, period),
+      quantity,
+      amount: unit,
+      fullPeriodUnitCreatedAt: "2026-01-01T00:00:30Z",
+      breakdown: { subtotal: unit, discount: money("USD", "0"), tax: money("USD", "0") },
+    };
+  }
+  const charge = fullUnit("pro", 1),
+    credit = fullUnit("basic", -1);
+  const first = (await context.binding())?.planChanges?.[0];
+  assert.ok(first);
+  await observe(context, context.subscription("jan-updated"));
+  context.setClock("2026-01-15T00:00:00Z");
+  assert.equal((await context.change("feb-basic", "basic", "next_renewal")).kind, "succeeded");
+  await observe(context, context.subscription("jan-down"));
+  context.remote.period = nextPeriod;
+  context.remote.version = "2026-02-01T00:00:01Z";
+  context.setClock("2026-02-01T00:00:10Z");
+  assert.equal((await context.change("feb-upgrade", "pro", "prorated_now")).kind, "succeeded");
+  const beforeDispatch = [charge, credit].map((unit) => ({
+    ...unit,
+    fullPeriodUnitCreatedAt: "2026-01-01T00:00:05Z",
+  }));
+  await observe(context, upgrade("prior", "prior", beforeDispatch));
+  assert.equal((await context.purchased("prior"))?.completion, undefined);
+  await observe(context, upgrade("whole", "whole", [charge, credit]));
+  const completion = (await context.purchased("whole"))?.completion;
+  assert.equal(completion?.classification, "plan_change");
+  assert.equal(completion.planChange?.rate, "1");
+  assert.equal(completion.planChange.operationId, first.operationId);
+  assert.deepEqual(completion.lines[0]?.period, period);
+  for (const [id, lines] of [
+    ["no-credit", [charge]],
+    ["partial-period", [charge, { ...credit, period: yes(remainder) }]],
+    ["mixed", [charge, upgradeCredit()]],
+  ] as const) {
+    await observe(context, upgrade(id, id, lines));
+    assert.equal((await context.purchased(id))?.completion, undefined);
+  }
+  // An overlapping retained dispatch for the same pair cannot own the charge unambiguously.
+  corruptLastChange(context, (later) => ({ ...first, operationId: later.operationId }));
+  await observe(context, upgrade("ambiguous", "ambiguous", [charge, credit]));
+  assert.equal((await context.purchased("ambiguous"))?.completion, undefined);
+});

@@ -117,6 +117,8 @@ export type ProviderLine = Readonly<{
   proration: Field<boolean>;
   /** Paddle's proration of this line: the rate it charged and the interval it prorated. */
   prorationTerms?: ProrationTerms;
+  /** The full undiscounted unit was charged or credited at the start of the billed period. */
+  fullPeriodUnitCreatedAt?: string;
   period: Field<Period | null>;
 }>;
 export type ProrationTerms = Readonly<{ rate: string; period: Period }>;
