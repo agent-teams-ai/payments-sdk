@@ -228,6 +228,95 @@ void test("Paddle plan change sends one target item and decodes the prorated cha
       }
     });
 
+    await t.test(
+      "first-minute full units with null proration retain their observed price proof",
+      async () => {
+        // Match the sandbox API1 shape, including a credit line whose tax is also negative.
+        const data = planChangeTransactionFixture({
+          changedAt: fixturePeriod.starts_at,
+          charge: { subtotal: "2000", tax: "178" },
+          credit: { subtotal: "-1000", tax: "-89" },
+        });
+        const items = data["items"] as FixtureObject[];
+        const lines = (data["details"] as FixtureObject)["line_items"] as FixtureObject[];
+        for (const item of items) {
+          item["proration"] = null;
+          (item["price"] as FixtureObject)["tax_mode"] = "location";
+        }
+        for (const line of lines) {
+          line["proration"] = null;
+        }
+        const read = async () => {
+          const body = JSON.stringify(eventFixture("transaction.completed", data));
+          const input = succeeded(await provider.verifyWebhook(body, sign(body)));
+          assert.equal(input.observation.kind, "transaction");
+          return value(input.observation.lines);
+        };
+        assert.deepEqual(
+          (await read()).map((line) => [value(line.proration), line.fullPeriodUnitCreatedAt]),
+          [
+            [false, fixturePeriod.starts_at],
+            [false, fixturePeriod.starts_at],
+          ],
+        );
+        pool
+          .intercept({
+            path: (path) =>
+              new URL(path, "https://sandbox-api.paddle.com").pathname ===
+              `/transactions/${paddleIds.transaction}`,
+            method: "GET",
+          })
+          .reply(200, responseFixture(data));
+        const mapped = succeeded(await provider.readTransactionInput(paddleIds.transaction));
+        assert.equal(mapped.observation.kind, "transaction");
+        assert.deepEqual(
+          value(mapped.observation.lines).map((line) => line.fullPeriodUnitCreatedAt),
+          [fixturePeriod.starts_at, fixturePeriod.starts_at],
+        );
+        for (const line of lines) {
+          delete line["proration"];
+        }
+        assert.deepEqual(
+          (await read()).map((line) => [value(line.proration), line.fullPeriodUnitCreatedAt]),
+          [
+            [false, fixturePeriod.starts_at],
+            [false, fixturePeriod.starts_at],
+          ],
+        );
+        data["created_at"] = "2026-10-01T00:01:00.123456Z";
+        assert.ok((await read()).every((line) => line.fullPeriodUnitCreatedAt === undefined));
+        const originalPeriod = data["billing_period"];
+        data["billing_period"] = {
+          starts_at: "2026-10-01T00:00:59.123456789Z",
+          ends_at: fixturePeriod.ends_at,
+        };
+        for (const [createdAt, proven] of [
+          ["2026-10-01T00:00:59.123456788Z", false],
+          ["2026-10-01T00:01:00.000000001Z", true],
+          ["2026-10-01T01:01:59.123456788+01:00", true],
+          ["2026-10-01T00:01:59.123456789Z", false],
+          ["2026-10-01T00:01:59.123456790Z", false],
+        ] as const) {
+          data["created_at"] = createdAt;
+          assert.deepEqual(
+            (await read()).map((line) => line.fullPeriodUnitCreatedAt),
+            [proven ? createdAt : undefined, proven ? createdAt : undefined],
+          );
+        }
+        data["billing_period"] = originalPeriod;
+        data["created_at"] = fixturePeriod.starts_at;
+        const charge = lines[0] as FixtureObject;
+        (charge["totals"] as FixtureObject)["subtotal"] = "1999";
+        assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
+        (charge["totals"] as FixtureObject)["subtotal"] = "2000";
+        (charge["totals"] as FixtureObject)["discount"] = "1";
+        assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
+        (charge["totals"] as FixtureObject)["discount"] = "0";
+        delete (items[0] as FixtureObject)["proration"];
+        assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
+      },
+    );
+
     await t.test("a credit line with a positive amount is not decoded as a credit", async () => {
       const data = planChangeTransactionFixture({ credit: { subtotal: "500", tax: "100" } });
       const body = JSON.stringify(eventFixture("transaction.completed", data));

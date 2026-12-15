@@ -1,4 +1,4 @@
-import { transactionOrigins } from "@agent-teams/payments-core";
+import { exactTime, transactionOrigins } from "@agent-teams/payments-core";
 import type {
   AdjustmentObservation,
   CollectionMethod,
@@ -62,6 +62,52 @@ const subscriptionEvents = new Set([
   "subscription.imported",
 ]);
 
+/** Some first-minute subscription updates bill both full units with null proration. Match each
+ * unit against its price snapshot. Core still requires both signed lines and the bound period. */
+function fullPeriodUnitCreatedAt(
+  data: RecordValue,
+  mode: Mode,
+  price: RecordValue,
+  totals: RecordValue,
+  code: string,
+): string | undefined {
+  const proof = field(() => {
+    const window = period(get(data, mode, "billing_period", "billingPeriod"), mode);
+    const created = timestamp(get(data, mode, "created_at", "createdAt"));
+    const start = exactTime(window.startsAt);
+    const at = exactTime(created);
+    const elapsedNanoseconds =
+      (BigInt(at.seconds) - BigInt(start.seconds)) * 1_000_000_000n +
+      BigInt(at.fraction) -
+      BigInt(start.fraction);
+    const unit = record(get(price, mode, "unit_price", "unitPrice"));
+    const overrides = array(get(price, mode, "unit_price_overrides", "unitPriceOverrides"));
+    const amount = exactMoney(unit["amount"], code).minorUnits;
+    const subtotal = text(totals["subtotal"]).replace(/^-/, "");
+    const total = text(totals["total"]).replace(/^-/, "");
+    const taxMode = get(price, mode, "tax_mode", "taxMode");
+    const full =
+      elapsedNanoseconds >= 0n &&
+      elapsedNanoseconds < 60_000_000_000n &&
+      overrides.length === 0 &&
+      get(unit, mode, "currency_code", "currencyCode") === code &&
+      text(totals["discount"]) === "0" &&
+      amount !== "0" &&
+      (((taxMode === "external" || taxMode === "location") && subtotal === amount) ||
+        ((taxMode === "internal" || taxMode === "location") && total === amount));
+    return full ? created : undefined;
+  });
+  return proof.presence === "known" ? proof.value : undefined;
+}
+
+/** The event omits the detail copy of null proration; the API read includes it. */
+function nullUnitProration(item: RecordValue, line: RecordValue, mode: Mode): boolean {
+  return (
+    item["proration"] === null &&
+    (line["proration"] === null || (mode === "raw" && line["proration"] === undefined))
+  );
+}
+
 function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLine[] {
   const details = record(data["details"]);
   const items = array(data["items"]).map(record),
@@ -123,15 +169,24 @@ function lines(data: RecordValue, mode: Mode, code: string): readonly ProviderLi
     const terms = field(() =>
       rawTerms === null || rawTerms === undefined ? undefined : prorationTerms(rawTerms, mode),
     );
+    // API reads repeat the proration on the detail line; real webhooks may omit that copy.
+    // The matching item must explicitly state null in either representation.
+    const wholeUnitCreatedAt =
+      data["origin"] === "subscription_update" &&
+      items.length === 2 &&
+      nullUnitProration(item, line, mode)
+        ? fullPeriodUnitCreatedAt(data, mode, price, totals, code)
+        : undefined;
     return {
       providerLineRef,
       providerPriceRef,
       quantity,
       amount: lineMoney(totals["total"], code, credit),
       ...(split.presence === "known" ? { breakdown: split.value } : {}),
+      ...(wholeUnitCreatedAt === undefined ? {} : { fullPeriodUnitCreatedAt: wholeUnitCreatedAt }),
       billingCycle: cycleField,
       trial: nonTrial(get(price, mode, "trial_period", "trialPeriod"), mode),
-      proration: combinedProration,
+      proration: wholeUnitCreatedAt === undefined ? combinedProration : itemProration,
       ...(terms.presence === "known" && terms.value !== undefined
         ? { prorationTerms: terms.value }
         : {}),

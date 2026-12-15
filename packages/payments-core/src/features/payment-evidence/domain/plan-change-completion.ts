@@ -7,6 +7,7 @@ import type {
   PaymentScope,
   PaymentState,
   ProviderLine,
+  Period,
   PurchaseIntent,
   SubscriptionBinding,
   TransactionBinding,
@@ -92,6 +93,27 @@ function matchingChange(
       price(change.targetOffer) === charge.providerPriceRef &&
       (credit === undefined || price(change.sourceOffer) === credit.providerPriceRef),
   );
+  const createdAt = charge.fullPeriodUnitCreatedAt;
+  if (createdAt !== undefined) {
+    if (
+      credit?.fullPeriodUnitCreatedAt !== createdAt ||
+      !known(charge.period) ||
+      charge.period.value === null
+    ) {
+      return;
+    }
+    const billed = charge.period.value;
+    // A delayed observation can arrive after another A-to-B operation. Require a single
+    // matching dispatch in the billed period that already existed when the provider charged.
+    const eligible = candidates.filter(
+      (change) =>
+        compareTime(change.period.startsAt, billed.startsAt) === 0 &&
+        compareTime(change.period.endsAt, billed.endsAt) === 0 &&
+        change.dispatchedAt !== undefined &&
+        compareTime(change.dispatchedAt, createdAt) <= 0,
+    );
+    return eligible.length === 1 ? eligible[0] : undefined;
+  }
   const endsAt = charge.prorationTerms?.period.endsAt;
   return (
     candidates.findLast(
@@ -133,6 +155,56 @@ function prorated(line: ProviderLine): line is PricedLine {
   return line.breakdown !== undefined && line.prorationTerms !== undefined;
 }
 
+/** Normalize only a proved full-period pair. The retained provider lines still record null
+ * proration, and ordinary prorated changes continue to use the explicit provider rate. */
+function wholePeriodLine(line: ProviderLine, period: Period): PricedLine | undefined {
+  if (
+    line.fullPeriodUnitCreatedAt === undefined ||
+    line.breakdown === undefined ||
+    !known(line.proration) ||
+    line.proration.value ||
+    line.prorationTerms !== undefined ||
+    !known(line.trial) ||
+    line.trial.value ||
+    !known(line.billingCycle) ||
+    line.billingCycle.value?.interval !== "month" ||
+    line.billingCycle.value.frequency !== 1 ||
+    !known(line.period) ||
+    line.period.value === null ||
+    compareTime(line.period.value.startsAt, period.startsAt) !== 0 ||
+    compareTime(line.period.value.endsAt, period.endsAt) !== 0
+  ) {
+    return;
+  }
+  return { ...line, breakdown: line.breakdown, prorationTerms: { rate: "1", period } };
+}
+
+/** Explicit proration can charge a single line. Whole-period evidence requires both sides. */
+function pricedPair(
+  charge: ProviderLine,
+  credit: ProviderLine | undefined,
+  period: Period,
+): Pick<Matched, "charge" | "credit"> | undefined {
+  if (
+    charge.fullPeriodUnitCreatedAt !== undefined ||
+    credit?.fullPeriodUnitCreatedAt !== undefined
+  ) {
+    if (credit === undefined) {
+      return;
+    }
+    const wholeCharge = wholePeriodLine(charge, period);
+    const wholeCredit = wholePeriodLine(credit, period);
+    if (wholeCharge !== undefined && wholeCredit !== undefined) {
+      return { charge: wholeCharge, credit: wholeCredit };
+    }
+    return;
+  }
+  if (prorated(charge) && (credit === undefined || prorated(credit))) {
+    return { charge, credit };
+  }
+  return;
+}
+
 function chargeLine(line: PricedLine, offer: OfferSnapshot): boolean {
   assertIdentifier(line.providerLineRef);
   const cycle = known(line.billingCycle) ? line.billingCycle.value : null;
@@ -141,7 +213,7 @@ function chargeLine(line: PricedLine, offer: OfferSnapshot): boolean {
     known(line.trial) &&
     !line.trial.value &&
     known(line.proration) &&
-    line.proration.value &&
+    (line.proration.value || line.fullPeriodUnitCreatedAt !== undefined) &&
     cycle?.interval === "month" &&
     cycle.frequency === 1 &&
     PRORATION_RATE.test(line.prorationTerms.rate) &&
@@ -154,7 +226,7 @@ function creditLine(line: PricedLine, charge: PricedLine, offer: OfferSnapshot):
   return (
     line.quantity === -1 &&
     known(line.proration) &&
-    line.proration.value &&
+    (line.proration.value || line.fullPeriodUnitCreatedAt !== undefined) &&
     line.prorationTerms.rate === charge.prorationTerms.rate &&
     compareTime(line.prorationTerms.period.endsAt, charge.prorationTerms.period.endsAt) === 0 &&
     consistentSplit(line, offer.currency, -1n)
@@ -288,10 +360,11 @@ export function classifyPlanChange(
   if (!change) {
     return held("unsupported");
   }
-  if (!prorated(charge) || (credit !== undefined && !prorated(credit))) {
+  const priced = pricedPair(charge, credit, change.period);
+  if (priced === undefined) {
     return held("incomplete");
   }
-  const reason = chargeHold(change, fields, charge, credit);
+  const reason = chargeHold(change, fields, priced.charge, priced.credit);
   if (reason !== undefined) {
     return held(reason);
   }
@@ -302,8 +375,7 @@ export function classifyPlanChange(
       subscription,
       change,
       total: fields.total,
-      charge,
-      credit,
+      ...priced,
     }),
   };
 }

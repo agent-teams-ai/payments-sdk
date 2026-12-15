@@ -88,6 +88,19 @@ export async function markUnknown(
   }
 }
 
+/** Keep the binding's attribution timestamp equal to the attempt marker committed with it. */
+function recordPlanChangeDispatch(
+  binding: SubscriptionBinding | undefined,
+  operationId: string,
+  dispatchedAt: string,
+): void {
+  const changes = binding?.planChanges;
+  const change = changes?.at(-1);
+  if (changes !== undefined && change?.operationId === operationId) {
+    changes[changes.length - 1] = { ...change, dispatchedAt };
+  }
+}
+
 export async function executeOperation(
   ctx: PaymentRuntimeContext,
   operationId: string,
@@ -114,13 +127,15 @@ export async function executeOperation(
   let transferred = false;
   try {
     const operation = structuredClone(input.operation),
-      attemptId = newId();
+      attemptId = newId(),
+      dispatchedAt = now();
+    recordPlanChangeDispatch(dispatch.marker.subscriptionBinding, operationId, dispatchedAt);
     operation.state = "dispatch_started";
     operation.revision += 1;
     operation.attempts.push({
       attemptId,
       fingerprint: operation.fingerprint,
-      dispatchedAt: now(),
+      dispatchedAt,
       ...(typeof operation.providerSubscriptionRef === "string" &&
       operation.providerSubscriptionRef.length > 0
         ? { providerSubscriptionRef: operation.providerSubscriptionRef }
