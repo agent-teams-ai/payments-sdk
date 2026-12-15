@@ -114,13 +114,19 @@ export async function executeOperation(
   let transferred = false;
   try {
     const operation = structuredClone(input.operation),
-      attemptId = newId();
+      attemptId = newId(),
+      dispatchedAt = now();
+    const changes = dispatch.marker.subscriptionBinding?.planChanges;
+    const change = changes?.at(-1);
+    if (changes !== undefined && change?.operationId === operationId) {
+      changes[changes.length - 1] = { ...change, dispatchedAt };
+    }
     operation.state = "dispatch_started";
     operation.revision += 1;
     operation.attempts.push({
       attemptId,
       fingerprint: operation.fingerprint,
-      dispatchedAt: now(),
+      dispatchedAt,
       ...(typeof operation.providerSubscriptionRef === "string" &&
       operation.providerSubscriptionRef.length > 0
         ? { providerSubscriptionRef: operation.providerSubscriptionRef }

@@ -1365,7 +1365,16 @@ void test("a plan-change charge is held unless its owner, lines, rate, period an
 void test("a pair of full-price units completes only for the whole bound period", async () => {
   const context = await subscribed("basic");
   context.setClock("2026-01-01T00:00:10Z");
+  const loadOperation = context.store.loadOperation.bind(context.store);
+  context.store.loadOperation = async (...args) => {
+    const loaded = await loadOperation(...args);
+    if (loaded?.operation.kind === "plan_change" && loaded.operation.state === "prepared") {
+      context.setClock("2026-01-01T00:00:20Z");
+    }
+    return loaded;
+  };
   assert.equal((await context.change("upgrade", "pro", "prorated_now")).kind, "succeeded");
+  context.store.loadOperation = loadOperation;
   function fullUnit(plan: "pro" | "basic", quantity: 1 | -1): ProviderLine {
     const unit = money("USD", (BigInt(prices[plan]) * BigInt(quantity)).toString());
     return {
@@ -1380,6 +1389,8 @@ void test("a pair of full-price units completes only for the whole bound period"
     credit = fullUnit("basic", -1);
   const first = (await context.binding())?.planChanges?.[0];
   assert.ok(first);
+  assert.equal(first.requestedAt, "2026-01-01T00:00:10Z");
+  assert.equal(first.dispatchedAt, "2026-01-01T00:00:20Z");
   await observe(context, context.subscription("jan-updated"));
   context.setClock("2026-01-15T00:00:00Z");
   assert.equal((await context.change("feb-basic", "basic", "next_renewal")).kind, "succeeded");
@@ -1390,7 +1401,7 @@ void test("a pair of full-price units completes only for the whole bound period"
   assert.equal((await context.change("feb-upgrade", "pro", "prorated_now")).kind, "succeeded");
   const beforeDispatch = [charge, credit].map((unit) => ({
     ...unit,
-    fullPeriodUnitCreatedAt: "2026-01-01T00:00:05Z",
+    fullPeriodUnitCreatedAt: "2026-01-01T00:00:15Z",
   }));
   await observe(context, upgrade("prior", "prior", beforeDispatch));
   assert.equal((await context.purchased("prior"))?.completion, undefined);

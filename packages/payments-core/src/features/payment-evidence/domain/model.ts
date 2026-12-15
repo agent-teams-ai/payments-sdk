@@ -259,6 +259,8 @@ export type BindingPlanChange = PlanChangeTerms &
     operationId: string;
     providerSubscriptionRef: string;
     period: Period;
+    /** Absent in legacy histories; whole-period charges require a recorded dispatch. */
+    dispatchedAt?: string;
     confirmedVersion?: string;
   }>;
 export type OperationState =

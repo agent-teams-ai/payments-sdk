@@ -109,7 +109,8 @@ function matchingChange(
       (change) =>
         compareTime(change.period.startsAt, billed.startsAt) === 0 &&
         compareTime(change.period.endsAt, billed.endsAt) === 0 &&
-        compareTime(change.requestedAt, createdAt) <= 0,
+        change.dispatchedAt !== undefined &&
+        compareTime(change.dispatchedAt, createdAt) <= 0,
     );
     return eligible.length === 1 ? eligible[0] : undefined;
   }
