@@ -285,11 +285,33 @@ void test("Paddle plan change sends one target item and decodes the prorated cha
         );
         data["created_at"] = "2026-10-01T00:01:00.123456Z";
         assert.ok((await read()).every((line) => line.fullPeriodUnitCreatedAt === undefined));
+        const originalPeriod = data["billing_period"];
+        data["billing_period"] = {
+          starts_at: "2026-10-01T00:00:59.123456789Z",
+          ends_at: fixturePeriod.ends_at,
+        };
+        for (const [createdAt, proven] of [
+          ["2026-10-01T00:00:59.123456788Z", false],
+          ["2026-10-01T00:01:00.000000001Z", true],
+          ["2026-10-01T01:01:59.123456788+01:00", true],
+          ["2026-10-01T00:01:59.123456789Z", false],
+          ["2026-10-01T00:01:59.123456790Z", false],
+        ] as const) {
+          data["created_at"] = createdAt;
+          assert.deepEqual(
+            (await read()).map((line) => line.fullPeriodUnitCreatedAt),
+            [proven ? createdAt : undefined, proven ? createdAt : undefined],
+          );
+        }
+        data["billing_period"] = originalPeriod;
         data["created_at"] = fixturePeriod.starts_at;
         const charge = lines[0] as FixtureObject;
         (charge["totals"] as FixtureObject)["subtotal"] = "1999";
         assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
         (charge["totals"] as FixtureObject)["subtotal"] = "2000";
+        (charge["totals"] as FixtureObject)["discount"] = "1";
+        assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
+        (charge["totals"] as FixtureObject)["discount"] = "0";
         delete (items[0] as FixtureObject)["proration"];
         assert.equal((await read())[0]?.fullPeriodUnitCreatedAt, undefined);
       },

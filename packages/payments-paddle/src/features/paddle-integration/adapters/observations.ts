@@ -1,4 +1,4 @@
-import { compareTime, exactTime, transactionOrigins } from "@agent-teams/payments-core";
+import { exactTime, transactionOrigins } from "@agent-teams/payments-core";
 import type {
   AdjustmentObservation,
   CollectionMethod,
@@ -76,6 +76,10 @@ function fullPeriodUnitCreatedAt(
     const created = timestamp(get(data, mode, "created_at", "createdAt"));
     const start = exactTime(window.startsAt);
     const at = exactTime(created);
+    const elapsedNanoseconds =
+      (BigInt(at.seconds) - BigInt(start.seconds)) * 1_000_000_000n +
+      BigInt(at.fraction) -
+      BigInt(start.fraction);
     const unit = record(get(price, mode, "unit_price", "unitPrice"));
     const overrides = array(get(price, mode, "unit_price_overrides", "unitPriceOverrides"));
     const amount = exactMoney(unit["amount"], code).minorUnits;
@@ -83,11 +87,11 @@ function fullPeriodUnitCreatedAt(
     const total = text(totals["total"]).replace(/^-/, "");
     const taxMode = get(price, mode, "tax_mode", "taxMode");
     const full =
-      compareTime(created, window.startsAt) >= 0 &&
-      BigInt(at.seconds) / 60n === BigInt(start.seconds) / 60n &&
+      elapsedNanoseconds >= 0n &&
+      elapsedNanoseconds < 60_000_000_000n &&
       overrides.length === 0 &&
       get(unit, mode, "currency_code", "currencyCode") === code &&
-      totals["discount"] === "0" &&
+      text(totals["discount"]) === "0" &&
       amount !== "0" &&
       (((taxMode === "external" || taxMode === "location") && subtotal === amount) ||
         ((taxMode === "internal" || taxMode === "location") && total === amount));
