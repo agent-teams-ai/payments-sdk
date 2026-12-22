@@ -34,8 +34,8 @@ catalogs:
       specifier: 1.0.0-rc.5
       version: 1.0.0-rc.5
     mysql2:
-      specifier: 3.24.6
-      version: 3.24.6
+      specifier: 3.25.0
+      version: 3.25.0
     node-or-bun:
       specifier: 0.2.2
       version: 0.2.2
@@ -173,14 +173,14 @@ importers:
         version: link:../payments-core
       drizzle-orm:
         specifier: 'catalog:'
-        version: 1.0.0-rc.5(patch_hash=c0ac842c102d0e7a339e79a1676c02fa0dd803a11f6cc82e4b42007c8e153efb)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(mysql2@3.24.6(@types/node@24.13.3))(pg@8.23.1)
+        version: 1.0.0-rc.5(patch_hash=c0ac842c102d0e7a339e79a1676c02fa0dd803a11f6cc82e4b42007c8e153efb)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(mysql2@3.25.0(@types/node@24.13.3))(pg@8.23.1)
     devDependencies:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.20.0
       mysql2:
         specifier: 'catalog:'
-        version: 3.24.6(@types/node@24.13.3)
+        version: 3.25.0(@types/node@24.13.3)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -1169,15 +1169,11 @@ packages:
     resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
     engines: {node: '>=12'}
 
-  mysql2@3.24.6:
-    resolution: {integrity: sha512-enu73KhbAua2L3dIxjc6qg6ZJ7H3pt1BImZASWNWY5xSsmJ1ZuUPULTDGXgmJbI61vb+nJAG19IZclIq19UidQ==}
+  mysql2@3.25.0:
+    resolution: {integrity: sha512-uImBgrg4QjhwsTPT345hT0hBV55/QVX14AaO9J2H9qpVck6OCJ6w/j4tARZLdR0O0K91qtoE1C8YfTqg/I3j+A==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
-
-  named-placeholders@1.1.6:
-    resolution: {integrity: sha512-Tz09sEL2EEuv5fFowm419c1+a/jSMiBjI9gHxVLrVdbUkkNUUfjsVYs9pVZu5oCon/kmRh9TfLEObFtkVxmY0w==}
-    engines: {node: '>=8.0.0'}
 
   node-or-bun@0.2.2:
     resolution: {integrity: sha512-G9hgcgyv9eaD988TQ3DJ8p/LIvLKSFVtZQYQGLrNeDrPGinJ2QWAbfwa2G/QVvRHLx3jjRfAvUQ3z5rURUI8pg==}
@@ -1322,8 +1318,8 @@ packages:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
 
-  sql-escaper@1.5.2:
-    resolution: {integrity: sha512-6CKD38c31SENivxOADeMNLdukOnUxUcflKtzVWzace7Riv1v7cAEym5Cx9Q7gYZ3ezIJI7ZpqecQq8cqNeSSFg==}
+  sql-escaper@1.10.5:
+    resolution: {integrity: sha512-DotNgN3M23/3vqZnryYwphKRx5gzKLgc/9jVQ73ZaD3JkgTvqLJh2dc+pXH//EbLbvORU9ibedWFbKUN389EFg==}
     engines: {bun: '>=1.0.0', deno: '>=2.0.0', node: '>=12.0.0'}
 
   stack-toolchain@0.1.1:
@@ -1859,11 +1855,11 @@ snapshots:
     dependencies:
       luxon: 3.7.2
 
-  drizzle-orm@1.0.0-rc.5(patch_hash=c0ac842c102d0e7a339e79a1676c02fa0dd803a11f6cc82e4b42007c8e153efb)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(mysql2@3.24.6(@types/node@24.13.3))(pg@8.23.1):
+  drizzle-orm@1.0.0-rc.5(patch_hash=c0ac842c102d0e7a339e79a1676c02fa0dd803a11f6cc82e4b42007c8e153efb)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(mysql2@3.25.0(@types/node@24.13.3))(pg@8.23.1):
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       '@types/pg': 8.20.0
-      mysql2: 3.24.6(@types/node@24.13.3)
+      mysql2: 3.25.0(@types/node@24.13.3)
       pg: 8.23.1
 
   es-errors@1.3.0: {}
@@ -1920,7 +1916,7 @@ snapshots:
 
   luxon@3.7.2: {}
 
-  mysql2@3.24.6(@types/node@24.13.3):
+  mysql2@3.25.0(@types/node@24.13.3):
     dependencies:
       '@types/node': 24.13.3
       aws-ssl-profiles: 1.1.2
@@ -1928,12 +1924,7 @@ snapshots:
       iconv-lite: 0.7.3
       long: 5.3.2
       lru.min: 1.1.5
-      named-placeholders: 1.1.6
-      sql-escaper: 1.5.2
-
-  named-placeholders@1.1.6:
-    dependencies:
-      lru.min: 1.1.5
+      sql-escaper: 1.10.5
 
   node-or-bun@0.2.2: {}
 
@@ -2111,7 +2102,7 @@ snapshots:
 
   split2@4.2.0: {}
 
-  sql-escaper@1.5.2: {}
+  sql-escaper@1.10.5: {}
 
   stack-toolchain@0.1.1:
     dependencies:
