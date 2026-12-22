@@ -20,7 +20,7 @@ catalog:
   "@get-modular/conformance": 0.5.0
   "@get-modular/observation": 0.2.0
   drizzle-orm: 1.0.0-rc.5
-  mysql2: 3.24.6
+  mysql2: 3.25.0
   pg: 8.23.1
   pg-boss: 12.38.0
   node-or-bun: 0.2.2
