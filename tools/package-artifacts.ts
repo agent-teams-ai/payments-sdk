@@ -131,21 +131,10 @@ export async function packPackages(
       const hookDirectory = join(repository, ".artifacts/published-peers");
       await mkdir(hookDirectory, { recursive: true });
       await command(process.execPath, [
-        join(repository, "node_modules/typescript/bin/tsc"),
-        "tools/published-peers.ts",
-        "--target",
-        "ES2024",
-        "--module",
-        "NodeNext",
-        "--moduleResolution",
-        "NodeNext",
-        "--strict",
-        "--skipLibCheck",
-        "false",
-        "--types",
-        "node",
-        "--outDir",
-        hookDirectory,
+        "tools/stack-command.ts",
+        "compile",
+        "--project",
+        "tools/tsconfig.publish.json",
       ]);
       const hook = join(hookDirectory, "published-peers.mjs");
       await copyFile(join(hookDirectory, "published-peers.js"), hook);
