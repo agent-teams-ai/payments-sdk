@@ -3,13 +3,15 @@ import type { Socket } from "node:net";
 /** A real PostgreSQL wire proxy. It loses replies after the server actually confirms COMMIT. */
 export async function postgresFaultProxy(connectionString: string) {
   const target = new URL(connectionString);
-  const upstreamHost = target.hostname,
-    upstreamPort = Number(target.port || 5432);
+  const upstreamHost = target.searchParams.get("host") ?? target.hostname,
+    upstreamPort = Number(target.searchParams.get("port") ?? (target.port || 5432));
   const sockets = new Set<Socket>();
   let dropCommit = false,
     blackhole = false;
   const server = createServer((client) => {
-    const upstream = connect({ host: upstreamHost, port: upstreamPort });
+    const upstream = upstreamHost.startsWith("/")
+      ? connect({ path: `${upstreamHost}/.s.PGSQL.${upstreamPort}` })
+      : connect({ host: upstreamHost, port: upstreamPort });
     sockets.add(client);
     sockets.add(upstream);
     let loseThisCommit = false;
@@ -65,6 +67,8 @@ export async function postgresFaultProxy(connectionString: string) {
   if (address === null || typeof address === "string") {
     throw new Error("Proxy listener has no address");
   }
+  target.searchParams.delete("host");
+  target.searchParams.delete("port");
   target.hostname = "127.0.0.1";
   target.port = String(address.port);
   return {
