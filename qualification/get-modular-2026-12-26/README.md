@@ -90,3 +90,35 @@ manual dispatch, release uses version-tag/manual events and npm publication is
 manual. These paths contain no frozen-product checkout or qualification command.
 None was dispatched for this checkpoint. Publication, production admission and
 native Effect adoption remain outside this preparation scope.
+
+
+## Installed mixed Host checkpoint
+
+The integration owner ran a separate TEST Host against real Payments 0.9.0
+archives with published Sync 0.3.0, then the prepared Sync 0.4.0 archive
+SHA-256 `35d86ae6c91e360ef1b2c5c55c2988899184bda6217259906e37a5ea30c37ea4`.
+Both npm and pnpm passed strict peer installation, TypeScript 7.0.2 NodeNext and
+Bundler compilation (`skipLibCheck:false`) and actual combined construction,
+preparation refusal, injected failure/cancellation, method calls and close.
+These owner-reported runs used macOS Node 26.12.1; they are not the complete
+packed suite or Linux qualification. Raw outputs are retained under
+`qualification/modularity/evidence/`. A separate physical Resources copy of the
+same npm release beneath the Payments adapter was rejected by the expected
+physical-identity assertion before construction (`duplicate.log`).
+
+The maintained gate now invokes `tools/packed-modularity.ts` from both existing
+packed commands. Its baseline comes from the exact Sync development pin, with
+Common from the exact catalog. Only the unpublished local payment Core edge is
+overridden; Get Modular peers retain normal resolution. The Host source lives
+inside its owning Payments test package and reuses its real fixture. The runner
+copies that TEST subtree and strict template into the installed consumer. Root
+strict tests cover this source; no compiler census exclusion or lint exemption
+was added. Typed checks and development lint passed after addressing nullable
+archive paths, braces, cleanup through try/finally and actual dev declarations.
+
+The existing Foundation 3.0.0 declaration capability rejects CMS caret peers as
+`workspace.dependency-declarations.external-version-not-cataloged`. Named peer
+catalogs also conflict with its unconditional exact-catalog policy. Published
+Foundation 4.4.0 retains that evaluator. The gate remains active; a separate
+owner stream is preparing a narrow, explicitly adopted config-v3 mechanism.
+This checkpoint does not claim that blocker resolved or certify a release.

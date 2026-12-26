@@ -24,6 +24,9 @@ catalogs:
     '@paddle/paddle-node-sdk':
       specifier: 3.13.0
       version: 3.13.0
+    '@powersync/common':
+      specifier: 2.5.0
+      version: 2.5.0
     '@types/node':
       specifier: 24.13.3
       version: 24.13.3
@@ -83,6 +86,9 @@ importers:
       '@agent-teams/payments-postgres':
         specifier: workspace:*
         version: link:packages/payments-postgres
+      '@agent-teams/sync-foundation':
+        specifier: 0.3.0
+        version: 0.3.0(@get-modular/assembly@0.8.0)(@powersync/common@2.5.0)
       '@get-modular/assembly':
         specifier: 'catalog:'
         version: 0.8.0
@@ -98,6 +104,9 @@ importers:
       '@get-modular/resources':
         specifier: 'catalog:'
         version: 0.2.3
+      '@powersync/common':
+        specifier: 'catalog:'
+        version: 2.5.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -131,6 +140,9 @@ importers:
         specifier: workspace:*
         version: link:../payments-core
     devDependencies:
+      '@agent-teams/sync-foundation':
+        specifier: 0.3.0
+        version: 0.3.0(@get-modular/assembly@0.8.0)(@powersync/common@2.5.0)
       '@get-modular/assembly':
         specifier: 'catalog:'
         version: 0.8.0
@@ -211,6 +223,17 @@ packages:
   '@agent-teams/repository-mutation@0.4.2':
     resolution: {integrity: sha512-gPjDKKIJU+7eNyPFRsnVpRJqQyhjg2F0XTsiGKSGYDI6w/oRfbdvRs2l7EBHFo3AGRWDk+dQVTGJ6gDr6a/BkQ==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+
+  '@agent-teams/sync-foundation@0.3.0':
+    resolution: {integrity: sha512-G6Dr6NgDMfxbK1HwTOd8nmyffU3PAR8Q0bZCtuwYxXObH+bGJJqE6FHMAh/mKUNE1n5rhsZC/f+drBcC7VV34w==}
+    peerDependencies:
+      '@get-modular/assembly': ^0.8.0
+      '@powersync/common': ^2.5.0
+    peerDependenciesMeta:
+      '@get-modular/assembly':
+        optional: true
+      '@powersync/common':
+        optional: true
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -741,6 +764,9 @@ packages:
   '@paddle/paddle-node-sdk@3.13.0':
     resolution: {integrity: sha512-+wj5i69R03vO4vTZeUXEql/wgCs9Sd8Ec48lOxmBaUBCewYJPMy7+UNwBg3rmcCh0/0aNZSy7rjNqub89dEnLg==}
     engines: {node: '>=20'}
+
+  '@powersync/common@2.5.0':
+    resolution: {integrity: sha512-kMlAfrQddGIAFuO7qCyYxf2yxAKdCrwGany9VcHs8Rx9f5KuqxqaCikzq/SC4Evf/f/sTS5eIwczZPPQboTjxw==}
 
   '@rushstack/node-core-library@5.23.3':
     resolution: {integrity: sha512-f6uuza7Um65bwsIJgf0MRs7IPA5IG+A+zs1AYGQvpZmLjtTGdfHowhQw4kwF0pPhJCrU4UHNhK8Qa6tLygYZCA==}
@@ -1414,6 +1440,11 @@ snapshots:
 
   '@agent-teams/repository-mutation@0.4.2': {}
 
+  '@agent-teams/sync-foundation@0.3.0(@get-modular/assembly@0.8.0)(@powersync/common@2.5.0)':
+    optionalDependencies:
+      '@get-modular/assembly': 0.8.0
+      '@powersync/common': 2.5.0
+
   '@emnapi/core@1.11.2':
     dependencies:
       '@emnapi/wasi-threads': 1.2.2
@@ -1711,6 +1742,8 @@ snapshots:
     optional: true
 
   '@paddle/paddle-node-sdk@3.13.0': {}
+
+  '@powersync/common@2.5.0': {}
 
   '@rushstack/node-core-library@5.23.3(@types/node@24.13.3)':
     dependencies:

@@ -218,6 +218,7 @@ boundaries:
         - payments.core
         - payments.get-modular
       packages:
+        - "@agent-teams/sync-foundation"
         - "@agent-teams/payments-core"
         - "@get-modular/core"
         - "@get-modular/assembly"

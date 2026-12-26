@@ -14,6 +14,7 @@ policies:
     - "@types/node"
     - undici
   exactRegistryDevelopmentOnlyPackages:
+    - "@agent-teams/sync-foundation"
     - "@agent-teams/engineering-foundation"
     - "@agent-teams/feature-module-standard"
     - stack-toolchain

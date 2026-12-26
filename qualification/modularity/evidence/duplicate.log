@@ -1,0 +1,24 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: @agent-teams/payments-get-modular must resolve the Host's physical @get-modular/resources instance
++ actual - expected
+
++ '/private/tmp/dual-host-BxXFMm/host/node_modules/@agent-teams/payments-get-modular/node_modules/@get-modular/resources/dist/index.js'
+- '/private/tmp/dual-host-BxXFMm/host/node_modules/@get-modular/resources/dist/index.js'
+
+    at samePeer (file:///private/tmp/dual-host-BxXFMm/host/host.ts:21:10)
+    at file:///private/tmp/dual-host-BxXFMm/host/host.ts:28:3
+    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: '/private/tmp/dual-host-BxXFMm/host/node_modules/@agent-teams/payments-get-modular/node_modules/@get-modular/resources/dist/index.js',
+  expected: '/private/tmp/dual-host-BxXFMm/host/node_modules/@get-modular/resources/dist/index.js',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.12.1

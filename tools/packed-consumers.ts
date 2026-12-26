@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parse } from "yaml";
 import { command, packPackages, pnpm, repository } from "./package-artifacts.ts";
+import { qualifyMixedHost } from "./packed-modularity.ts";
 import {
   consumerPackage,
   qualifyNpmConsumer,
@@ -152,6 +153,13 @@ async function qualifyNowPaymentsCandidate(): Promise<void> {
 }
 
 try {
+  await qualifyMixedHost(
+    join(root, "mixed-host"),
+    tarballs,
+    catalog,
+    compiler,
+    process.argv[2] === "npm" ? "npm" : "pnpm",
+  );
   await qualifyNowPaymentsCandidate();
   if (process.argv[2] === "npm") {
     await qualifyNpmQueueConsumer(join(root, "npm-postgres-root"), packages, compiler, false);
