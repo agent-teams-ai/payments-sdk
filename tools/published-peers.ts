@@ -14,7 +14,9 @@ function record(value: unknown): Manifest {
 }
 
 export function assertPublishedPeers(manifest: Manifest): void {
-  if (manifest["name"] !== "@agent-teams/payments-get-modular") return;
+  if (manifest["name"] !== "@agent-teams/payments-get-modular") {
+    return;
+  }
   assert.deepEqual(
     manifest["peerDependencies"],
     publishedPeerRanges,
@@ -46,7 +48,7 @@ export function beforePacking(manifest: Manifest): Manifest {
     assert.equal(peers[name], range.slice(1), `${name}: workspace peer pin drift`);
     assert.equal(development[name], range.slice(1), `${name}: development pin drift`);
   }
-  const published = { ...manifest, peerDependencies: publishedPeerRanges };
+  const published = { ...manifest, peerDependencies: { ...publishedPeerRanges } };
   assertPublishedPeers(published);
   return published;
 }
