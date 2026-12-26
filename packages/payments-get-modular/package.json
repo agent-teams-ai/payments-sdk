@@ -35,10 +35,10 @@
     "@get-modular/resources": "catalog:"
   },
   "peerDependencies": {
-    "@get-modular/assembly": "^0.8.0",
-    "@get-modular/core": "^0.8.0",
-    "@get-modular/observation": "^0.2.2",
-    "@get-modular/resources": "^0.2.3"
+    "@get-modular/assembly": "catalog:",
+    "@get-modular/core": "catalog:",
+    "@get-modular/observation": "catalog:",
+    "@get-modular/resources": "catalog:"
   },
   "peerDependenciesMeta": {
     "@get-modular/observation": {

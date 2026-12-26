@@ -3,6 +3,7 @@ packages:
 
 engineStrict: true
 strictPeerDependencies: true
+ignorePnpmfile: true
 strictDepBuilds: true
 allowBuilds:
   bun: false

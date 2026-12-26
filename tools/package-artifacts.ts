@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { assertPublishedPeers } from "./published-peers.ts";
 import { releaseRepository } from "./release-policy.ts";
 
 export const packageNames = ["core", "paddle", "postgres", "get-modular"] as const;
@@ -83,6 +84,7 @@ export async function auditPackageArchive(
       `${expectedName}: development tooling leaked into runtime`,
     );
   }
+  assertPublishedPeers(manifest);
   return { manifest, entries: entries.length };
 }
 
@@ -124,7 +126,32 @@ export async function packPackages(
       license: string;
     };
     assert.equal(manifest.license, "Apache-2.0");
-    await pnpm(["pack", "--pack-destination", target], directory);
+    const arguments_: string[] = ["pack", "--pack-destination", target];
+    if (short === "get-modular") {
+      const hookDirectory = join(repository, ".artifacts/published-peers");
+      await mkdir(hookDirectory, { recursive: true });
+      await command(process.execPath, [
+        join(repository, "node_modules/typescript/bin/tsc"),
+        "tools/published-peers.ts",
+        "--target",
+        "ES2024",
+        "--module",
+        "NodeNext",
+        "--moduleResolution",
+        "NodeNext",
+        "--strict",
+        "--skipLibCheck",
+        "false",
+        "--types",
+        "node",
+        "--outDir",
+        hookDirectory,
+      ]);
+      const hook = join(hookDirectory, "published-peers.mjs");
+      await copyFile(join(hookDirectory, "published-peers.js"), hook);
+      arguments_.push("--config.ignore-pnpmfile=false", `--config.pnpmfile=${hook}`);
+    }
+    await pnpm(arguments_, directory);
     const tarball = join(
       target,
       `${manifest.name.replace("@", "").replace("/", "-")}-${manifest.version}.tgz`,

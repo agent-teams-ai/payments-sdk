@@ -11,6 +11,7 @@ import { API } from "typescript/unstable/sync";
 import * as ts from "typescript/unstable/ast";
 import { parse } from "yaml";
 
+import { publishedPeerRanges } from "../published-peers.ts";
 import { workspacePackageNames } from "../package-artifacts.ts";
 
 const repository = resolve(import.meta.dirname, "../..");
@@ -187,13 +188,19 @@ async function check(root: string): Promise<void> {
     peerDependencies: Record<string, string>;
     devDependencies: Record<string, string>;
   }>(root, "packages/payments-get-modular/package.json");
+  assert.deepEqual(
+    publishedPeerRanges,
+    Object.fromEntries(
+      ["core", "assembly", "resources", "observation"].map((name) => {
+        const id = `@get-modular/${name}`;
+        return [id, `^${workspace.catalog[id]}`];
+      }),
+    ),
+    "published peer matrix must match tested exact development artifacts",
+  );
   for (const name of ["core", "assembly", "resources", "observation"]) {
     const id = `@get-modular/${name}`;
-    assert.equal(
-      adapter.peerDependencies[id],
-      `^${workspace.catalog[id]}`,
-      `${id}: tested minor peer range drift`,
-    );
+    assert.equal(adapter.peerDependencies[id], "catalog:", `${id}: tested minor peer range drift`);
     assert.equal(adapter.devDependencies[id], "catalog:", `${id}: exact development pin missing`);
     assert.equal(adapter.dependencies[id], undefined, `${id}: GM must remain a Host peer`);
   }

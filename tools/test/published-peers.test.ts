@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { assertPublishedPeers, beforePacking } from "../published-peers.ts";
+
+const expected = {
+  "@get-modular/core": "^0.8.0",
+  "@get-modular/assembly": "^0.8.0",
+  "@get-modular/resources": "^0.2.3",
+  "@get-modular/observation": "^0.2.2",
+};
+function manifest() {
+  const exact = {
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/resources": "0.2.3",
+    "@get-modular/observation": "0.2.2",
+  };
+  return {
+    name: "@agent-teams/payments-get-modular",
+    version: "0.9.0",
+    dependencies: { "@agent-teams/payments-core": "0.9.0" },
+    peerDependencies: { ...exact },
+    devDependencies: { ...exact },
+    peerDependenciesMeta: { "@get-modular/observation": { optional: true } },
+  };
+}
+void test("packing changes only the admitted peers without mutating workspace metadata", () => {
+  const input = manifest();
+  const original = structuredClone(input);
+  const output = beforePacking(input);
+  assert.deepEqual(output, { ...original, peerDependencies: expected });
+  assert.deepEqual(input, original);
+  assertPublishedPeers(output);
+  assert.throws(() => assertPublishedPeers(input), /published GM peer policy drift/u);
+});
+void test("wrong package, missing/unknown peers, broadened ranges and dev drift refuse", () => {
+  assert.throws(() => beforePacking({ ...manifest(), name: "another-sdk" }));
+  const missing = manifest();
+  delete (missing.peerDependencies as Partial<typeof missing.peerDependencies>)[
+    "@get-modular/core"
+  ];
+  assert.throws(() => beforePacking(missing));
+  assert.throws(() =>
+    beforePacking({
+      ...manifest(),
+      peerDependencies: { ...manifest().peerDependencies, unknown: "0.1.0" },
+    }),
+  );
+  assert.throws(() =>
+    beforePacking({
+      ...manifest(),
+      devDependencies: { ...manifest().devDependencies, "@get-modular/core": "0.8.1" },
+    }),
+  );
+  assert.throws(() =>
+    assertPublishedPeers({
+      ...beforePacking(manifest()),
+      peerDependencies: { ...expected, "@get-modular/core": ">=0.8.0 <1" },
+    }),
+  );
+  assert.throws(() =>
+    assertPublishedPeers({ ...beforePacking(manifest()), peerDependenciesMeta: {} }),
+  );
+});
