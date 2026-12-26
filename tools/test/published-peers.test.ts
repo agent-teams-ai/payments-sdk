@@ -62,3 +62,37 @@ void test("wrong package, missing/unknown peers, broadened ranges and dev drift 
     assertPublishedPeers({ ...beforePacking(manifest()), peerDependenciesMeta: {} }),
   );
 });
+
+void test("real archives reject a bypassed hook and admit the single qualified pack path", async () => {
+  const { mkdtemp, mkdir, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { auditPackageArchive, packPackages, pnpm, repository } =
+    await import("../package-artifacts.ts");
+  const directory = await mkdtemp(join(tmpdir(), "payments-peer-archives-"));
+  try {
+    const raw = join(directory, "raw");
+    await mkdir(raw);
+    await pnpm(
+      ["pack", "--pack-destination", raw],
+      join(repository, "packages/payments-get-modular"),
+    );
+    await assert.rejects(
+      auditPackageArchive(
+        join(raw, "agent-teams-payments-get-modular-0.9.0.tgz"),
+        "@agent-teams/payments-get-modular",
+      ),
+      /published GM peer policy drift/u,
+    );
+    const packed = await packPackages(["get-modular"], join(directory, "qualified"));
+    const archive = packed.get("@agent-teams/payments-get-modular");
+    assert.ok(archive !== undefined);
+    const { manifest: actual } = await auditPackageArchive(
+      archive,
+      "@agent-teams/payments-get-modular",
+    );
+    assert.deepEqual(actual.peerDependencies, expected);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
