@@ -44,7 +44,7 @@ floors with PostgreSQL 18. Linux-only `toolchain:check` and DB qualification mus
 not be bypassed on macOS. The packed Observation gate uses strict GM peers with
 no GM overrides. Current-source results and remaining limits are recorded below.
 
-## Current candidate evidence
+## Historical macOS checkpoint
 
 Input source: `4001d8af6477028f7e65d726761cce4902a4cc1b`. Local TEST execution
 used macOS ARM64 Node `26.15.1`; it does not establish the Linux runtime profile.
@@ -73,10 +73,9 @@ used macOS ARM64 Node `26.15.1`; it does not establish the Linux runtime profile
   Its peers are the admitted minor ranges, its payment Core dependency is exactly
   0.9.0 and optional Observation metadata is retained. Logs are under
   `.artifacts/gm-readiness-local/`; audited archives are under `.artifacts/packages/`.
-- Installed mixed-Host qualification belongs to the integration owner. Full
-  Linux checks on Node 24.22.1/26.12.1 with PostgreSQL 18, final independent review
-  and release admission remain pending. The selected artifact migration stays
-  pending that qualification; prior October evidence is not reused for it.
+- That `effcca` archive and the pending Linux/review status belonged to this
+  historical checkpoint. The fresh Linux results and current archive identity
+  below supersede them; prior October evidence is not reused for this migration.
 
 The communication review follows catalog C1/C2 and E1/E2/E3, preserves F10 and
 avoids D-9 (multiple physical package brands). Calls and immutable state remain
@@ -88,9 +87,8 @@ reads bounded inert consumer configuration and its own central implementation;
 identity checks inspect the current PR and central authority. ReviewRouter is
 manual dispatch, release uses version-tag/manual events and npm publication is
 manual. These paths contain no frozen-product checkout or qualification command.
-None was dispatched for this checkpoint. Publication, production admission and
+None was dispatched for that historical checkpoint. Publication, production admission and
 native Effect adoption remain outside this preparation scope.
-
 
 ## Installed mixed Host checkpoint
 
@@ -132,10 +130,50 @@ checks, optional-peer metadata and release archive auditor all reject drift.
 There is no install hook, broad pnpmfile enablement, manually maintained JavaScript,
 permission change or weakened dependency capability. See the owning adoption guide.
 
-Linux TEST at `workers-fsn1-01`, verified machine-id
-`d856d40da5ad4e23b4f67773e5942842`, uses Node 26.12.1, pnpm 11.25.0 and TypeScript
-7.0.2 in an isolated source/cache/temp layout. The actual pack-only dry-run passed;
-GM archive SHA-256 is `9f0eb62a0bd92efd813c0143b21023f7071a69ef32c5cde28bff4fa38994dd17`.
-Full Foundation 3.0.0 and adoption 20/20 passed after correcting mixed-fixture
-source boundaries. Further final-gate receipts are recorded below; this is not
-npm publication or evidence for a future GM 0.9 line.
+## Fresh Linux TEST checkpoint
+
+Source `142670445fe50c4c6c9ba5c817be9ba4a438b9e9` was qualified on isolated
+Linux x86-64 Node 26.12.1, pnpm 11.25.0 and TypeScript 7.0.2, with its own source,
+cache, store and temporary directories. These results belong to this exact
+source; this later documentation update changes no executable or package bytes.
+A second clean checkout passed every phase of the complete check on the official
+Node 24.22.1 binary, independently verified against the admitted Linux archive
+SHA-256. It used a separate disposable PostgreSQL database. Its initial fast-gate
+invocation refused an explicit Node symlink; the run resumed at that phase with
+the actual verified executable and completed all remaining checks successfully.
+
+- Strict production build and tests/tools checks, development and production
+  lint, formatting, source coverage, full Foundation 3.0.0, development-only and
+  registry assertions, and the actual fast gate passed. Adoption passed 20/20;
+  boundaries passed 75/75, including actual raw-pack refusal and qualified-hook
+  archive acceptance.
+- Core 89/89, Paddle 34/34, private NOWPayments 46/46, Modular 16/16,
+  PostgreSQL 52/52 and E2E 95/95 passed, with no skips. TEST provider fixtures
+  used no live credentials or real charges.
+- Complete pnpm and npm packed consumer suites passed. The npm run exercised
+  real PostgreSQL financial and pg-boss scenarios after the Unix proxy fix.
+  Published Observation passed both strict resolvers, physical peer checks and
+  4/4 runtime scenarios. Drizzle admission passed NodeNext/Bundler and rejected
+  all five invalid inputs per resolver against a clean exact source identity.
+- Verified official PostgreSQL 18.7 source was built unprivileged inside the
+  isolated TEST allocation. The disposable cluster used a private Unix socket
+  with empty `listen_addresses`. Real unknown-COMMIT/recovery cases passed
+  through the corrected proxy; the owned server was stopped successfully.
+- Final release dry-run passed all four actual archive audits. GM archive
+  SHA-256 is `9f0eb62a0bd92efd813c0143b21023f7071a69ef32c5cde28bff4fa38994dd17`.
+  Against the preceding candidate, all 119 member names match; only manifest
+  serialization differs. Parsed manifests and every other member are identical.
+
+Raw command results, archive comparison and hashed receipts for both supported
+Node floors are retained in the private delivery report. Initial TEST environment
+refusals and their corrected invocation receipts remain separate. No gate or
+policy was weakened; both owned PostgreSQL runs stopped successfully.
+
+Independent technical review cleared the final pack policy, documentation and
+Unix proxy for Draft preparation. Self-review covered dependency direction,
+archive security, financial invariants and public compatibility; financial
+production policy is unchanged. Draft PR #48 followed fresh trigger-route review.
+Both supported Node floors now have actual isolated Linux/PostgreSQL TEST evidence.
+Official exact-head Checks and exact-main release admission remain separate pending
+gates. This is neither npm publication nor production adoption or evidence for a
+future GM 0.9 line.
