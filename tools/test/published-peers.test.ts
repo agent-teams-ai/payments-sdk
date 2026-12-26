@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { auditPackageArchive, packPackages, pnpm, repository } from "../package-artifacts.ts";
 import { assertPublishedPeers, beforePacking } from "../published-peers.ts";
 
 const expected = {
@@ -66,11 +70,6 @@ void test("wrong package, missing/unknown peers, broadened ranges and dev drift 
 });
 
 void test("real archives reject a bypassed hook and admit the single qualified pack path", async () => {
-  const { mkdtemp, mkdir, readFile, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { auditPackageArchive, packPackages, pnpm, repository } =
-    await import("../package-artifacts.ts");
   const directory = await mkdtemp(join(tmpdir(), "payments-peer-archives-"));
   try {
     const raw = join(directory, "raw");
