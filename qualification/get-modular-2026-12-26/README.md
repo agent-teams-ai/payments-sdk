@@ -116,9 +116,26 @@ strict tests cover this source; no compiler census exclusion or lint exemption
 was added. Typed checks and development lint passed after addressing nullable
 archive paths, braces, cleanup through try/finally and actual dev declarations.
 
-The existing Foundation 3.0.0 declaration capability rejects CMS caret peers as
-`workspace.dependency-declarations.external-version-not-cataloged`. Named peer
-catalogs also conflict with its unconditional exact-catalog policy. Published
-Foundation 4.4.0 retains that evaluator. The gate remains active; a separate
-owner stream is preparing a narrow, explicitly adopted config-v3 mechanism.
-This checkpoint does not claim that blocker resolved or certify a release.
+## Publication-policy resolution
+
+The existing Foundation 3.0.0 declaration capability correctly rejected raw CMS
+caret peers as `workspace.dependency-declarations.external-version-not-cataloged`.
+An isolated positive/negative TEST also proved exact named-catalog acceptance and
+caret named-catalog refusal with `catalog-version-not-exact`. Published 4.4.0 had
+the same constraint. Those findings are retained history, not an unresolved
+requirement to migrate Foundation in this delivery.
+
+The selected route keeps source peers and dev dependencies in the exact catalog,
+then uses supported pnpm `beforePacking` through one strict emitted hook. The
+archive alone receives the four CMS caret values. Its whitelist, development-pin
+checks, optional-peer metadata and release archive auditor all reject drift.
+There is no install hook, broad pnpmfile enablement, manually maintained JavaScript,
+permission change or weakened dependency capability. See the owning adoption guide.
+
+Linux TEST at `workers-fsn1-01`, verified machine-id
+`d856d40da5ad4e23b4f67773e5942842`, uses Node 26.12.1, pnpm 11.25.0 and TypeScript
+7.0.2 in an isolated source/cache/temp layout. The actual pack-only dry-run passed;
+GM archive SHA-256 is `9f0eb62a0bd92efd813c0143b21023f7071a69ef32c5cde28bff4fa38994dd17`.
+Full Foundation 3.0.0 and adoption 20/20 passed after correcting mixed-fixture
+source boundaries. Further final-gate receipts are recorded below; this is not
+npm publication or evidence for a future GM 0.9 line.

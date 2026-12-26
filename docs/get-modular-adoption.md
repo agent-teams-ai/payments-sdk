@@ -46,7 +46,8 @@ Conformance `0.5.3` and Observation `0.2.2`. The
 [published artifact record](../qualification/observation/published-artifacts.json)
 retains registry metadata, archive SHA-256 and SHA-512 identities, sizes and peers.
 The gate compares those exact versions and integrity with the catalog and lock.
-It also rejects exact peer pins, cross-minor peer ranges and changed retained authorities.
+It rejects non-catalog workspace peer declarations and changed retained authorities;
+the archive auditor rejects exact, broadened, missing or unknown published peers.
 The previous [October 21 record](../qualification/observation/published-artifacts-2026-10-21.json)
 and its Linux evidence remain historical; they do not qualify this candidate.
 
@@ -197,3 +198,26 @@ retains its separate NodeNext/Bundler, one-physical-peer, real PostgreSQL,
 T1/T2/T3 and optional-main-import qualifications. These are concrete runtime
 and artifact claims; the source inventory gate does not substitute for them.
 Final source-bound command results belong in the delivery review record.
+
+
+## Pack-only published peer ranges
+
+Workspace peers and development copies use exact catalog entries under the
+unchanged Foundation 3.0.0 declaration capability. Published packages need the
+CMS minor range. The single `packPackages` route compiles the strict TypeScript
+`tools/published-peers.ts` project using pinned Stack/TypeScript, then passes its
+generated `.mjs` file to pnpm 11.25 `beforePacking` for Payments GM only. Other
+packages receive no hook arguments. Install keeps `ignorePnpmfile:true`; this
+is not a global resolution hook and introduces no SDK runtime dependency.
+
+The hook changes only four admitted peer values, validates their exact development
+pins and optional Observation metadata, and refuses another package or unknown
+peers. `auditPackageArchive` validates the actual resulting archive manifest in
+both local packing and release-candidate admission. A real raw-pack negative test
+proves that bypassing the hook produces an archive the auditor rejects; the
+qualified path admits the actual tarball. Source and archive policies are separate
+representations checked against the same reviewed development cohort.
+
+This uses the existing organization publication precedent at Engineering Foundation
+commit `24922c`, not a Foundation capability migration. Config-v3/quality migrations
+remain a separate forward TEST proposal and are not needed for this route.
