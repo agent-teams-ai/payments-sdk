@@ -7,20 +7,20 @@ settings:
 catalogs:
   default:
     '@get-modular/assembly':
-      specifier: 0.7.0
-      version: 0.7.0
+      specifier: 0.8.0
+      version: 0.8.0
     '@get-modular/conformance':
-      specifier: 0.5.0
-      version: 0.5.0
+      specifier: 0.5.3
+      version: 0.5.3
     '@get-modular/core':
-      specifier: 0.7.0
-      version: 0.7.0
+      specifier: 0.8.0
+      version: 0.8.0
     '@get-modular/observation':
-      specifier: 0.2.0
-      version: 0.2.0
+      specifier: 0.2.2
+      version: 0.2.2
     '@get-modular/resources':
-      specifier: 0.2.1
-      version: 0.2.1
+      specifier: 0.2.3
+      version: 0.2.3
     '@paddle/paddle-node-sdk':
       specifier: 3.13.0
       version: 3.13.0
@@ -85,19 +85,19 @@ importers:
         version: link:packages/payments-postgres
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.8.0
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.5.0(@get-modular/assembly@0.7.0)(@get-modular/core@0.7.0)(@get-modular/resources@0.2.1)
+        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.8.0
       '@get-modular/observation':
         specifier: 'catalog:'
-        version: 0.2.0(@get-modular/resources@0.2.1)
+        version: 0.2.2(@get-modular/resources@0.2.3)
       '@get-modular/resources':
         specifier: 'catalog:'
-        version: 0.2.1
+        version: 0.2.3
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -133,19 +133,19 @@ importers:
     devDependencies:
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.8.0
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.5.0(@get-modular/assembly@0.7.0)(@get-modular/core@0.7.0)(@get-modular/resources@0.2.1)
+        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.8.0
       '@get-modular/observation':
         specifier: 'catalog:'
-        version: 0.2.0(@get-modular/resources@0.2.1)
+        version: 0.2.2(@get-modular/resources@0.2.3)
       '@get-modular/resources':
         specifier: 'catalog:'
-        version: 0.2.1
+        version: 0.2.3
 
   packages/payments-nowpayments:
     dependencies:
@@ -221,30 +221,30 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@get-modular/assembly@0.7.0':
-    resolution: {integrity: sha512-5gnrW39E/xW8BiNSivmTmUHD5xSrF7RKBtP57wMbXwVYS/+OtVza/2zuuU71l0oqqvFBgy0LNTKg0E4pu2h6OQ==}
+  '@get-modular/assembly@0.8.0':
+    resolution: {integrity: sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/conformance@0.5.0':
-    resolution: {integrity: sha512-mSNesfH+8hXYy3O+LstN+krw8J6sGNlZ4PvT83nK+z4oupteWSWX2c40YDjM8o42xXFZGp2JTJjY7HbrWXkX6A==}
-    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
-    peerDependencies:
-      '@get-modular/assembly': ^0.7.0
-      '@get-modular/core': ^0.7.0
-      '@get-modular/resources': ^0.2.1
-
-  '@get-modular/core@0.7.0':
-    resolution: {integrity: sha512-zPUGjggUFClkqzinzKkR3UHaT6OnDNL/f4gnVaGMsvTC4ZuqDGn2kygoSu2Ktid1t9m3MY4mR+yh+icA3oW4zw==}
-    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
-
-  '@get-modular/observation@0.2.0':
-    resolution: {integrity: sha512-IGClV9HNx42I6hy5R6CSmJ5707iDJ0CYzbCapbNBYQduMDItZvFs0dg5dSPz6n3FKXK2qgPywJNyo0eeK7UOLg==}
+  '@get-modular/conformance@0.5.3':
+    resolution: {integrity: sha512-jY4PesoXSNjQcMUkAIsVWArYzwEEujBV/5P3RHcmTvaKhnxb3O+joFZNJ4j1Opmh2yrdL1mnPnHLgAYYMhUwjA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
-      '@get-modular/resources': ^0.2.1
+      '@get-modular/assembly': ^0.8.0
+      '@get-modular/core': ^0.8.0
+      '@get-modular/resources': ^0.2.3
 
-  '@get-modular/resources@0.2.1':
-    resolution: {integrity: sha512-qRmHsWuPajee+35BM5DhY6o1tCeDrzkei3SPBEIWF4PVkHO/pq+zODprvJ0cr+vCFtY0uJqgfnSor+ldRkwwGA==}
+  '@get-modular/core@0.8.0':
+    resolution: {integrity: sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
+
+  '@get-modular/observation@0.2.2':
+    resolution: {integrity: sha512-Ls2/TxRBJ+q4QKXH/V+gkednuSM/KF6UL3gCEzHcT8pmjIK9m6NoEoLDYzit1GW8OPAWR6hTtoox0WShW8qzww==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
+    peerDependencies:
+      '@get-modular/resources': ^0.2.3
+
+  '@get-modular/resources@0.2.3':
+    resolution: {integrity: sha512-+xIC7t81AsDIzWQRcP1qLplnJE0BmGou+6y2LkHJoDyu5lrwbDNKQyCMLC5OALfxbotJp0hdp1oN3OA5ocftZw==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@microsoft/api-extractor-model@7.33.10':
@@ -1430,23 +1430,23 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  '@get-modular/assembly@0.7.0':
+  '@get-modular/assembly@0.8.0':
     dependencies:
-      '@get-modular/core': 0.7.0
+      '@get-modular/core': 0.8.0
 
-  '@get-modular/conformance@0.5.0(@get-modular/assembly@0.7.0)(@get-modular/core@0.7.0)(@get-modular/resources@0.2.1)':
+  '@get-modular/conformance@0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)':
     dependencies:
-      '@get-modular/assembly': 0.7.0
-      '@get-modular/core': 0.7.0
-      '@get-modular/resources': 0.2.1
+      '@get-modular/assembly': 0.8.0
+      '@get-modular/core': 0.8.0
+      '@get-modular/resources': 0.2.3
 
-  '@get-modular/core@0.7.0': {}
+  '@get-modular/core@0.8.0': {}
 
-  '@get-modular/observation@0.2.0(@get-modular/resources@0.2.1)':
+  '@get-modular/observation@0.2.2(@get-modular/resources@0.2.3)':
     dependencies:
-      '@get-modular/resources': 0.2.1
+      '@get-modular/resources': 0.2.3
 
-  '@get-modular/resources@0.2.1': {}
+  '@get-modular/resources@0.2.3': {}
 
   '@microsoft/api-extractor-model@7.33.10(@types/node@24.13.3)':
     dependencies:

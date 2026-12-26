@@ -1,6 +1,6 @@
 # Release candidates and npm publication
 
-The repository's [Release candidate workflow](../.github/workflows/release.yaml) produces four audited versioned package tarballs, `SHA256SUMS`, a source/CI manifest and a GitHub **prerelease**. It never invokes `npm publish`; the separate [Publish npm workflow](#npm-publication) does. Package version `0.8.0` in source does not imply an existing npm release, live Paddle qualification or production readiness.
+The repository's [Release candidate workflow](../.github/workflows/release.yaml) produces four audited versioned package tarballs, `SHA256SUMS`, a source/CI manifest and a GitHub **prerelease**. It never invokes `npm publish`; the separate [Publish npm workflow](#npm-publication) does. Package version `0.9.0` in source does not imply an existing npm release, live Paddle qualification or production readiness.
 
 **Current runtime qualification, 2026-10-21:** official corrected Node 24.22.1 LTS and 26.12.1 binaries pass the bounded unmodified-fetch probe. The [runtime qualification record](runtime-security-admission.md) owns their checksum/source evidence, and the [reviewed hosted baselines](qualification.md#reviewed-hosted-baselines) passed. Each later candidate still requires successful exact-commit main-push Checks. These artifacts remain integration/fixture prereleases; separate account and deployment gates still apply. Generated release notes link the runtime qualification and do not claim production admission.
 
@@ -26,19 +26,19 @@ Protect `main` with Required checks, and restrict creation/update/deletion of `v
 
 ## Create a candidate
 
-The examples below target the next `0.8.0` candidate and become usable after its matching release exists. Existing `v0.1.0`, `v0.2.0`, `v0.6.0` and `v0.7.0` artifacts remain unchanged. First merge the reviewed source and wait for its main-push Checks run to succeed. Its dry-run artifacts currently expire after seven days; an expired artifact requires rerunning the original main-push Checks run to produce the exact commit's packages, or choosing a newly qualified main commit. A manual Checks dispatch is a different event and cannot substitute for this main-push gate. A PR's green check alone is insufficient.
+The examples below target the next `0.9.0` candidate and become usable after its matching release exists. Existing `v0.1.0`, `v0.2.0`, `v0.6.0` and `v0.7.0` artifacts remain unchanged. First merge the reviewed source and wait for its main-push Checks run to succeed. Its dry-run artifacts currently expire after seven days; an expired artifact requires rerunning the original main-push Checks run to produce the exact commit's packages, or choosing a newly qualified main commit. A manual Checks dispatch is a different event and cannot substitute for this main-push gate. A PR's green check alone is insufficient.
 
 For an existing versioned main commit, an authorized maintainer can push an explicit tag:
 
 ```sh
-git tag v0.8.0 <full-main-commit-sha>
-git push origin v0.8.0
+git tag v0.9.0 <full-main-commit-sha>
+git push origin v0.9.0
 ```
 
 Or manually dispatch from trusted `main`, providing the exact tag and commit:
 
 ```sh
-gh workflow run release.yaml --ref main -f tag=v0.8.0 -f commit=<full-main-commit-sha>
+gh workflow run release.yaml --ref main -f tag=v0.9.0 -f commit=<full-main-commit-sha>
 ```
 
 Replace the placeholders before running commands. The workflow admits the commit and fails if manifests, tag target, CI status or archives disagree. A tag push racing its main Checks run can fail admission; rerun Release candidate after the exact main run finishes. A manual dispatch for an already published tag fails without changing the release.
@@ -53,19 +53,19 @@ candidate and Publish npm runs succeed, so check that the version you want is li
 `npm view @agent-teams/payments-core versions` first. Install one matching set:
 
 ```sh
-pnpm add @agent-teams/payments-core@0.8.0 @agent-teams/payments-paddle@0.8.0 \
-  @agent-teams/payments-postgres@0.8.0 pg@8.23.1
+pnpm add @agent-teams/payments-core@0.9.0 @agent-teams/payments-paddle@0.9.0 \
+  @agent-teams/payments-postgres@0.9.0 pg@8.23.1
 ```
 
 TypeScript hosts also add `@types/pg@8.20.0`, and `pg-boss@12.38.0` is only needed for its
 worker transport. For Get Modular, add the SDK package and its exact peers:
 
 ```sh
-pnpm add @agent-teams/payments-get-modular@0.8.0 \
-  @get-modular/core@0.7.0 @get-modular/assembly@0.7.0 @get-modular/resources@0.2.1
+pnpm add @agent-teams/payments-get-modular@0.9.0 \
+  @get-modular/core@0.8.0 @get-modular/assembly@0.8.0 @get-modular/resources@0.2.3
 ```
 
-Add `@get-modular/observation@0.2.0` for the optional `/observation` entrypoint. The SDK
+Add `@get-modular/observation@0.2.2` for the optional `/observation` entrypoint. The SDK
 packages depend on each other at exact versions, so upgrade them together; no overrides
 are needed. If an earlier install used the tarball overrides below, remove those
 `@agent-teams/payments-*` overrides first, or they keep pointing the internal dependencies
@@ -77,7 +77,7 @@ npm run, or to install exactly the bytes named by a release manifest.
 Download the candidate assets, verify them in the same directory and inspect `release-manifest.json`:
 
 ```sh
-gh release download v0.8.0 --repo agent-teams-ai/payments-sdk --dir ./payments-candidate
+gh release download v0.9.0 --repo agent-teams-ai/payments-sdk --dir ./payments-candidate
 cd ./payments-candidate
 sha256sum --check SHA256SUMS
 cd ..
@@ -96,42 +96,41 @@ that workspace's `pnpm-workspace.yaml` (create the file if it does not exist):
 
 ```yaml
 overrides:
-  '@agent-teams/payments-core': file:./payments-candidate/agent-teams-payments-core-0.8.0.tgz
-  '@agent-teams/payments-paddle': file:./payments-candidate/agent-teams-payments-paddle-0.8.0.tgz
-  '@agent-teams/payments-postgres': file:./payments-candidate/agent-teams-payments-postgres-0.8.0.tgz
+  '@agent-teams/payments-core': file:./payments-candidate/agent-teams-payments-core-0.9.0.tgz
+  '@agent-teams/payments-paddle': file:./payments-candidate/agent-teams-payments-paddle-0.9.0.tgz
+  '@agent-teams/payments-postgres': file:./payments-candidate/agent-teams-payments-postgres-0.9.0.tgz
 ```
 
 Keep existing workspace packages, overrides and other settings. These paths are
 relative to that configuration file. Then install from the host application:
 
 ```sh
-pnpm add ./payments-candidate/agent-teams-payments-core-0.8.0.tgz \
-  ./payments-candidate/agent-teams-payments-paddle-0.8.0.tgz \
-  ./payments-candidate/agent-teams-payments-postgres-0.8.0.tgz pg@8.23.1
+pnpm add ./payments-candidate/agent-teams-payments-core-0.9.0.tgz \
+  ./payments-candidate/agent-teams-payments-paddle-0.9.0.tgz \
+  ./payments-candidate/agent-teams-payments-postgres-0.9.0.tgz pg@8.23.1
 ```
 
 For Get Modular, add this fourth entry under the same `overrides` mapping:
 
 ```yaml
-  '@agent-teams/payments-get-modular': file:./payments-candidate/agent-teams-payments-get-modular-0.8.0.tgz
+  '@agent-teams/payments-get-modular': file:./payments-candidate/agent-teams-payments-get-modular-0.9.0.tgz
 ```
 
-The following Get Modular examples use the published, qualified Core/Assembly
-`0.7.0`, Resources `0.2.1`, Conformance `0.5.0` and Observation `0.2.0` train.
-The [current upstream record](upstream-qualification.md#october-21-published-get-modular-adoption)
-binds official archives and passing installed consumers on both supported Node
-floors. A new SDK release still requires its matching archive and exact-commit
-release gates above. The previous published train remains in the
-[October 20 record](../qualification/observation/published-artifacts-2026-10-20.json).
+The following Get Modular examples use the published Core/Assembly
+`0.8.0`, Resources `0.2.3`, Conformance `0.5.3` and Observation `0.2.2` train.
+The [current migration record](../qualification/get-modular-2026-12-26/README.md)
+binds the selected official archives and actual candidate results. Fresh Linux
+Node-floor/PostgreSQL qualification and exact-commit release gates remain required;
+the October installed-consumer evidence belongs to its historical train.
 
 Then install the matching SDK tarball and exact peers:
 
 ```sh
-pnpm add ./payments-candidate/agent-teams-payments-get-modular-0.8.0.tgz \
-  @get-modular/core@0.7.0 @get-modular/assembly@0.7.0 @get-modular/resources@0.2.1
+pnpm add ./payments-candidate/agent-teams-payments-get-modular-0.9.0.tgz \
+  @get-modular/core@0.8.0 @get-modular/assembly@0.8.0 @get-modular/resources@0.2.3
 ```
 
-Conformance `0.5.0` is development-only. Add `@get-modular/observation@0.2.0`
+Conformance `0.5.3` is development-only. Add `@get-modular/observation@0.2.2`
 when using the optional `/observation` public entrypoint. The
 [official artifact record](../qualification/observation/published-artifacts.json)
 binds their exact registry identities. The repository's `test:packed` gate uses the same
@@ -148,14 +147,14 @@ application's `package.json` after downloading the matching release assets:
   "private": true,
   "type": "module",
   "dependencies": {
-    "@agent-teams/payments-core": "file:./payments-candidate/agent-teams-payments-core-0.8.0.tgz",
-    "@agent-teams/payments-paddle": "file:./payments-candidate/agent-teams-payments-paddle-0.8.0.tgz",
-    "@agent-teams/payments-postgres": "file:./payments-candidate/agent-teams-payments-postgres-0.8.0.tgz",
-    "@agent-teams/payments-get-modular": "file:./payments-candidate/agent-teams-payments-get-modular-0.8.0.tgz",
-    "@get-modular/core": "0.7.0",
-    "@get-modular/assembly": "0.7.0",
-    "@get-modular/resources": "0.2.1",
-    "@get-modular/observation": "0.2.0",
+    "@agent-teams/payments-core": "file:./payments-candidate/agent-teams-payments-core-0.9.0.tgz",
+    "@agent-teams/payments-paddle": "file:./payments-candidate/agent-teams-payments-paddle-0.9.0.tgz",
+    "@agent-teams/payments-postgres": "file:./payments-candidate/agent-teams-payments-postgres-0.9.0.tgz",
+    "@agent-teams/payments-get-modular": "file:./payments-candidate/agent-teams-payments-get-modular-0.9.0.tgz",
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/resources": "0.2.3",
+    "@get-modular/observation": "0.2.2",
     "pg": "8.23.1"
   },
   "overrides": {

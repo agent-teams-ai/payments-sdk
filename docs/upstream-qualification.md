@@ -1,5 +1,9 @@
 # Current upstream qualification
 
+## December 26 Get Modular 0.8 source candidate
+
+The [migration review](../qualification/get-modular-2026-12-26/README.md) owns the current selected Core/Assembly 0.8.0, Resources 0.2.3, Conformance 0.5.3 and Observation 0.2.2 artifacts and exact CMS/guide pin. Registry bytes were read back on December 26. Earlier Linux/DB qualification below remains historical; this source candidate requires its own exact-head CI.
+
 ## December 6 Paddle 3.13 source candidate
 
 | Input | Reviewed identity |

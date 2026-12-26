@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (unreleased) - coherent Get Modular Host peers
+
+- Move the optional composition adapter to Core/Assembly 0.8, Resources 0.2.3 and optional Observation 0.2.2, with exact development qualification pins and tested-minor peer ranges. Conformance 0.5.3 remains development-only.
+- Retain the reviewed CMS/guide bytes, registry archive identities and rejecting peer-policy checks; packed observation qualification no longer overrides GM peers.
+- Keep the shared four-package release train at 0.9.0. Payment contracts, capability revisions, storage schema and financial behavior are unchanged. See the [migration guide](docs/migrations/0.9.md).
+
 ## 0.8.0 (2026-12-13) - mid-period plan changes through Paddle
 
 Mid-period plan changes are breaking for code that switches over SDK unions and for Get

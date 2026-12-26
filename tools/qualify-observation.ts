@@ -131,7 +131,6 @@ try {
   );
   const overrides = Object.entries(dependencies).filter(
     ([name]) =>
-      name.startsWith("@get-modular/") ||
       name.startsWith("@agent-teams/payments-") ||
       name === "@types/node",
   );

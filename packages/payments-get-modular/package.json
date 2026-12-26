@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/payments-get-modular",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "Optional Get Modular composition and explicit resource ownership for payments",
   "license": "Apache-2.0",
@@ -30,10 +30,10 @@
     "@agent-teams/payments-core": "workspace:*"
   },
   "peerDependencies": {
-    "@get-modular/core": "catalog:",
-    "@get-modular/assembly": "catalog:",
-    "@get-modular/resources": "catalog:",
-    "@get-modular/observation": "catalog:"
+    "@get-modular/core": "^0.8.0",
+    "@get-modular/assembly": "^0.8.0",
+    "@get-modular/resources": "^0.2.3",
+    "@get-modular/observation": "^0.2.2"
   },
   "devDependencies": {
     "@get-modular/core": "catalog:",

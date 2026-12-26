@@ -32,49 +32,29 @@ tests; the main entry still imports without Observation installed.
 ## Reviewed authorities and actual artifacts
 
 The CMS and module-authoring guide were reviewed together at Get Modular
-[`081ae02b49123e14121e100eccfe99f2e74c3600`](https://github.com/agent-teams-ai/get-modular/commit/081ae02b49123e14121e100eccfe99f2e74c3600).
-The profile pins the complete CMS document SHA-256
-`3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86`
+[`053f0577e363ffce7dfd0375d5aefe8824ab6ec5`](https://github.com/agent-teams-ai/get-modular/commit/053f0577e363ffce7dfd0375d5aefe8824ab6ec5).
+The profile pins the complete CMS SHA-256
+`10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`
 and guide SHA-256
-`9bdbc6a6eac511691cf429c7e7e12b4cf4fd86ec16a348fb3af7a46c989af144`.
-The earlier reviewed delta replaced direct feature-map inheritance with complete
-descriptor unions and separate `CapabilitiesOf` bases per source (ADR-0041).
-It preserves unused and transitive entries, full revision metadata and early
-conflict rejection. Custom maps with additional properties, signatures or
-map-level polymorphic `this` retain their existing complete interfaces.
-The shared mechanism stays in Assembly; Payments adds only a conformance example
-using its actual descriptors, without a new local type framework or public API.
-The earlier report-and-await shutdown obligations remain in force.
-The current b70-to-081 content delta only changes four upstream producer command
-examples to `bun run`; it changes no consumer normative rule or authoring guide
-byte. The separately retained successor8305ea6409757da8e60dca074dce163d95c85e88
-has identical CMS/guide bytes; it was not observed as main during this readback.
-This explicit mutable profile/gate migration preserves all accepted decisions
-and published qualification histories. The current organization delta adds
-language/runtime, TS7 and universal-tool catalog guidance; no product or
-composition scope is changed.
-The profile accepts the repaired published artifacts and exact catalog/lock pins.
-The isolated packed consumer passed on Linux ARM64 Node `24.22.1` and `26.12.1`
-with PostgreSQL `18`, strict NodeNext/Bundler and identical four SDK archives.
-These are official registry runs; earlier candidate evidence stays historical.
+`c001372875d7b69bebb199c87f52060ddb59c34f8733cec4ca6a0295c348d82d`.
+[Retained authorities and delta review](../qualification/get-modular-2026-12-26/README.md)
+record the migration from `081ae02`, the execution choice and outstanding qualification.
+Accepted historical ADRs and payment capability revisions are unchanged.
 
-The organization quality source is retained at
+The selected published artifacts are Core/Assembly `0.8.0`, Resources `0.2.3`,
+Conformance `0.5.3` and Observation `0.2.2`. The
+[published artifact record](../qualification/observation/published-artifacts.json)
+retains registry metadata, archive SHA-256 and SHA-512 identities, sizes and peers.
+The gate compares those exact versions and integrity with the catalog and lock.
+It also rejects exact peer pins, cross-minor peer ranges and changed retained authorities.
+The previous [October 21 record](../qualification/observation/published-artifacts-2026-10-21.json)
+and its Linux evidence remain historical; they do not qualify this candidate.
+
+The organization quality source pin remains
 [`c8f3e7ba220241f79292c84c72712653019aa1df`](https://github.com/agent-teams-ai/.github/blob/c8f3e7ba220241f79292c84c72712653019aa1df/docs/engineering-quality-standard.md),
 SHA-256 `034ef5cb23a64c2210da81bee8b3403f6abdf0180775a6565959fee69c673b3a`.
-These are reviewed source identities, not moving branch aliases. The retained
-organization source does not silently replace accepted product decisions.
-
-The qualified **published** artifacts are Core/Assembly `0.7.0`, Resources
-`0.2.1`, Conformance `0.5.0` and Observation `0.2.0`. Their exact publication,
-dependency, SHA-256 and SHA-512 identities are in the
-[published artifact record](../qualification/observation/published-artifacts.json).
-The source-bound [release workflow](https://github.com/agent-teams-ai/get-modular/actions/runs/39612969025)
-completed prepare, publish, installed verification and latest promotion on
-`7131d0d7a6bb5dd4c3e8906ccac065c0be0e0333`. Registry read-back on 2026-10-21
-matched every archive against that release manifest. The profile pins the
-artifact-record digest; the gate compares catalog versions and lock integrity.
-The [October 20 record](../qualification/observation/published-artifacts-2026-10-20.json)
-preserves the earlier train.
+Current maintained guidance was read for this delivery; that read does not rewrite
+accepted product decisions or silently migrate this separate authority pin.
 
 Engineering Foundation `3.0.0` supplies the shared source graph and development
 quality profile described in [its adoption record](foundation-adoption.md).
@@ -176,17 +156,17 @@ the read and cleanup settle, the original close completes without retry and
 reverse ordering releases earlier dependencies. An unrelated genuinely failed
 cleanup still follows Resources debt semantics and requires Host retention.
 
-### Published Resources migration
+### Historical Resources migration
 
 Resources `0.2.0` has a synchronous abort-reentry ordering defect: a reentrant
-close can miss an already aborted escalation signal. The existing upstream
-repair is included in the target `0.2.1` release. The consumer regression now
+close can miss an already aborted escalation signal. The upstream
+repair was included in `0.2.1` and remains in selected `0.2.3`. The consumer regression now
 closes its ancestor synchronously from an abort listener and checks detach and
 cleanup order; it requires the repaired published bytes. No deferred-listener
 workaround or private Resources fork is retained.
 
-Public archive read-back, exact catalog/lock pins and both official packed
-consumer gates now qualify this migration. Candidate success remains TEST
+The October published archive and installed-consumer evidence qualified that
+repair. The new train requires its own current-source qualification. Candidate success remains TEST
 evidence only. The previous train and its limitations remain in the
 [historical artifact record](../qualification/observation/published-artifacts-2026-10-20.json).
 

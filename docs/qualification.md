@@ -106,7 +106,7 @@ the deployment and credential gates below remain separate.
 | Private storage query toolkit | Drizzle `1.0.0-rc.5`; exact [artifact and declaration correction](../qualification/drizzle/artifact.json), with original unpatched npm consumer qualification |
 | Provider | Official `@paddle/paddle-node-sdk` `3.10.0`, API version 1 and separately versioned notification destination |
 | Background transport | Explicit `PaymentJobTransport`; optional `/pg-boss` with explicitly installed `pg-boss` `12.38.0` uses one borrowed host pool, explicit bootstrap and a qualified runtime role; a separate durable SQL fixture exercises substitution without installing pg-boss |
-| Get Modular | Published Core/Assembly `0.7.0`, Resources `0.2.1`, optional Observation `0.2.0`, Conformance `0.5.0` in tests; [official packed consumers](upstream-qualification.md#october-21-published-get-modular-adoption) passed on both Node floors. |
+| Get Modular | Selected Core/Assembly `0.8.0`, Resources `0.2.3`, optional Observation `0.2.2`, Conformance `0.5.3` in tests; [current migration](../qualification/get-modular-2026-12-26/README.md) tracks candidate results and pending Linux qualification. October packed consumers remain historical. |
 | Engineering Foundation | `2.1.1`, development-only; full FMS kernel `0.2.3` |
 | Package consumers | ESM NodeNext and Bundler resolution, packed tarballs, strict declarations |
 

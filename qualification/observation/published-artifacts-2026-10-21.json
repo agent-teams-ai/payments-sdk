@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "status": "published-registry-release",
+  "retrievedAt": "2026-10-21T14:14:57.387297+00:00",
+  "source": "https://github.com/agent-teams-ai/get-modular",
+  "releaseMerge": "7131d0d7a6bb5dd4c3e8906ccac065c0be0e0333",
+  "releaseWorkflowRun": "https://github.com/agent-teams-ai/get-modular/actions/runs/39612969025",
+  "releaseManifestSha256": "61f3913e9fc271d07c371181bdfa0f9a139d77a77df267844e91b8ba94ea3db9",
+  "previousPublishedManifest": "published-artifacts-2026-10-20.json",
+  "previousPublishedManifestSha256": "d7f7335f50a40a2e1afb47f5cc5d851ce7347ebb6875851f162b18b4fef88559",
+  "archives": [
+    {
+      "name": "@get-modular/core",
+      "version": "0.7.0",
+      "filename": "get-modular-core-0.7.0.tgz",
+      "bytes": 51133,
+      "sha256": "33bd9543852044a4b0ed1234b7199ce967bf0ab2c5e769baf4d77e67670334b5",
+      "dependencies": {},
+      "peerDependencies": {},
+      "publishedAt": "2026-10-21T14:02:51.854Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fcore/0.7.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/core/-/core-0.7.0.tgz",
+      "integrity": "sha512-zPUGjggUFClkqzinzKkR3UHaT6OnDNL/f4gnVaGMsvTC4ZuqDGn2kygoSu2Ktid1t9m3MY4mR+yh+icA3oW4zw=="
+    },
+    {
+      "name": "@get-modular/assembly",
+      "version": "0.7.0",
+      "filename": "get-modular-assembly-0.7.0.tgz",
+      "bytes": 33994,
+      "sha256": "7a5f10bc0f94226a69ceb61c5d85efc0279d96bb24d19e7f54e44f9a394aeeeb",
+      "dependencies": {
+        "@get-modular/core": "0.7.0"
+      },
+      "peerDependencies": {},
+      "publishedAt": "2026-10-21T14:03:57.168Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fassembly/0.7.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/assembly/-/assembly-0.7.0.tgz",
+      "integrity": "sha512-5gnrW39E/xW8BiNSivmTmUHD5xSrF7RKBtP57wMbXwVYS/+OtVza/2zuuU71l0oqqvFBgy0LNTKg0E4pu2h6OQ=="
+    },
+    {
+      "name": "@get-modular/resources",
+      "version": "0.2.1",
+      "filename": "get-modular-resources-0.2.1.tgz",
+      "bytes": 15310,
+      "sha256": "664178aa87b1b218930045f431a7685df852e356d13070f3a7198fcc4ea6dd8f",
+      "dependencies": {},
+      "peerDependencies": {},
+      "publishedAt": "2026-10-21T14:06:52.379Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fresources/0.2.1",
+      "tarball": "https://registry.npmjs.org/@get-modular/resources/-/resources-0.2.1.tgz",
+      "integrity": "sha512-qRmHsWuPajee+35BM5DhY6o1tCeDrzkei3SPBEIWF4PVkHO/pq+zODprvJ0cr+vCFtY0uJqgfnSor+ldRkwwGA=="
+    },
+    {
+      "name": "@get-modular/conformance",
+      "version": "0.5.0",
+      "filename": "get-modular-conformance-0.5.0.tgz",
+      "bytes": 33760,
+      "sha256": "3f97b2adcea4c3a0e0208e4479a19b16ae211bca59a21fd6146efc36ec056cd3",
+      "dependencies": {},
+      "peerDependencies": {
+        "@get-modular/core": "^0.7.0",
+        "@get-modular/assembly": "^0.7.0",
+        "@get-modular/resources": "^0.2.1"
+      },
+      "publishedAt": "2026-10-21T14:07:46.988Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fconformance/0.5.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/conformance/-/conformance-0.5.0.tgz",
+      "integrity": "sha512-mSNesfH+8hXYy3O+LstN+krw8J6sGNlZ4PvT83nK+z4oupteWSWX2c40YDjM8o42xXFZGp2JTJjY7HbrWXkX6A=="
+    },
+    {
+      "name": "@get-modular/observation",
+      "version": "0.2.0",
+      "filename": "get-modular-observation-0.2.0.tgz",
+      "bytes": 34149,
+      "sha256": "7e4eac75dc5e94aa92aaccbc28f8ce9a21bff8df2112c2ccad7d1c3523d3b008",
+      "dependencies": {},
+      "peerDependencies": {
+        "@get-modular/resources": "^0.2.1"
+      },
+      "publishedAt": "2026-10-21T14:12:21.435Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fobservation/0.2.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/observation/-/observation-0.2.0.tgz",
+      "integrity": "sha512-IGClV9HNx42I6hy5R6CSmJ5707iDJ0CYzbCapbNBYQduMDItZvFs0dg5dSPz6n3FKXK2qgPywJNyo0eeK7UOLg=="
+    }
+  ]
+}

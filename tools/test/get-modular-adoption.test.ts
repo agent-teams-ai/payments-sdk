@@ -18,11 +18,13 @@ const profilePath = "architecture/get-modular-consumer-profile.json";
 const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
 const standard = {
   repository: "agent-teams-ai/get-modular",
-  commit: "081ae02b49123e14121e100eccfe99f2e74c3600",
+  commit: "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
   path: "docs/architecture/common-assembly.md",
-  sha256: "3c5814ebf1ab1bd17688e49955aa0baa2ee91dd3a369adcea4d38aaccd53ba86",
+  sha256: "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
   guide: "docs/guides/module-authoring.md",
-  guideSha256: "9bdbc6a6eac511691cf429c7e7e12b4cf4fd86ec16a348fb3af7a46c989af144",
+  guideSha256: "c001372875d7b69bebb199c87f52060ddb59c34f8733cec4ca6a0295c348d82d",
+  anchor: "consumer-module-standard",
+  evidence: "qualification/get-modular-2026-12-26",
 };
 type Authored = Record<string, Record<string, string[]>>;
 type Profile = {
@@ -132,7 +134,7 @@ async function check(root: string): Promise<void> {
     profile.publishedArtifacts,
     {
       path: "qualification/observation/published-artifacts.json",
-      sha256: "6f6190afcfcee4d0fec1d9bbba210b12fc678ded4777e0664aba406517fee5ea",
+      sha256: "f612c31efdd785290505d3453152de58765e6f00758fccaf164b02d9c837810f",
     },
     "published artifact record drift",
   );
@@ -167,6 +169,37 @@ async function check(root: string): Promise<void> {
       archive.integrity,
       `${archive.name}: reviewed lock integrity drift`,
     );
+  }
+  for (const [path, expected] of [
+    ["common-assembly.md", profile.standard.sha256],
+    ["module-authoring.md", profile.standard.guideSha256],
+  ]) {
+    assert.equal(
+      createHash("sha256")
+        .update(await read(root, `${profile.standard.evidence}/${path}`))
+        .digest("hex"),
+      expected,
+      "retained reviewed authority changed",
+    );
+  }
+  const adapter = await json<{
+    dependencies: Record<string, string>;
+    peerDependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  }>(root, "packages/payments-get-modular/package.json");
+  for (const name of ["core", "assembly", "resources", "observation"]) {
+    const id = `@get-modular/${name}`;
+    assert.equal(
+      adapter.peerDependencies[id],
+      `^${workspace.catalog[id]}`,
+      `${id}: tested minor peer range drift`,
+    );
+    assert.equal(
+      adapter.devDependencies[id],
+      "catalog:",
+      `${id}: exact development pin missing`,
+    );
+    assert.equal(adapter.dependencies[id], undefined, `${id}: GM must remain a Host peer`);
   }
   assert.equal(profile.decision, "docs/get-modular-adoption.md#decision");
   assert.deepEqual(profile.entrypoints, [
@@ -353,6 +386,7 @@ async function fixture(): Promise<string> {
     "pnpm-workspace.yaml",
     "pnpm-lock.yaml",
     "qualification/observation",
+    "qualification/get-modular-2026-12-26",
     "tools/test",
   ]) {
     await mkdir(join(root, path, ".."), { recursive: true });
@@ -376,6 +410,21 @@ void test("scoped adoption permits owner-local helpers and rejects meaningful dr
       const profile = await json<Profile>(root, profilePath);
       profile.standard.commit = "0".repeat(40);
       await writeFile(join(root, profilePath), JSON.stringify(profile));
+    },
+    "retained authority drift": async (root) => {
+      await writeFile(join(root, standard.evidence, "common-assembly.md"), "changed authority");
+    },
+    "exact peer pin": async (root) => {
+      const path = "packages/payments-get-modular/package.json";
+      const manifest = await json<{ peerDependencies: Record<string, string> }>(root, path);
+      manifest.peerDependencies["@get-modular/resources"] = "0.2.3";
+      await writeFile(join(root, path), JSON.stringify(manifest));
+    },
+    "cross-minor peer range": async (root) => {
+      const path = "packages/payments-get-modular/package.json";
+      const manifest = await json<{ peerDependencies: Record<string, string> }>(root, path);
+      manifest.peerDependencies["@get-modular/assembly"] = ">=0.7.0 <1";
+      await writeFile(join(root, path), JSON.stringify(manifest));
     },
     "unknown authored module": (root) =>
       writeFile(
@@ -473,6 +522,9 @@ void test("scoped adoption permits owner-local helpers and rejects meaningful dr
   };
   const expected: Readonly<Record<string, RegExp>> = {
     "reviewed pin drift": /reviewed CMS\/guide pin drift/u,
+    "retained authority drift": /retained reviewed authority changed/u,
+    "exact peer pin": /tested minor peer range drift/u,
+    "cross-minor peer range": /tested minor peer range drift/u,
     "unknown authored module": /unknown or stale authored Get Modular boundary/u,
     "hidden input in existing file": /unknown or stale authored Get Modular boundary/u,
     "type-only declaration edge": /module-declaration/u,
