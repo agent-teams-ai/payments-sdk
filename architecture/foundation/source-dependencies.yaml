@@ -228,6 +228,9 @@ boundaries:
       builtins:
         - node:assert/strict
         - node:test
+        - node:fs
+        - node:module
+        - node:url
       runtimeReferences: []
   - id: payments.postgres-tests
     dependencyMode: development

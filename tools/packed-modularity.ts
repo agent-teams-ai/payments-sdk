@@ -75,6 +75,14 @@ export async function qualifyMixedHost(
     await mkdir(dirname(join(target, path)), { recursive: true });
     await copyFile(join(repository, path), join(target, path));
   }
+  // Source imports its own public facade; the installed fixture must use the archive.
+  const publicImport = 'from "../../src/index.ts"';
+  const hostSource = await readFile(join(repository, host), "utf8");
+  assert.equal(hostSource.split(publicImport).length, 2, "expected one public facade import");
+  await writeFile(
+    join(target, host),
+    hostSource.replace(publicImport, 'from "@agent-teams/payments-get-modular"'),
+  );
   for (const resolution of ["NodeNext", "Bundler"]) {
     await writeFile(
       join(target, "tsconfig.json"),

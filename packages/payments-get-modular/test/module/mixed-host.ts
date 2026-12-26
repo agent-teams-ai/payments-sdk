@@ -8,7 +8,7 @@ import {
   paymentsGroup,
   paymentsModule,
   type PaymentsCapabilities,
-} from "@agent-teams/payments-get-modular";
+} from "../../src/index.ts";
 import {
   createPowerSyncGroup,
   type SyncCapabilities,
