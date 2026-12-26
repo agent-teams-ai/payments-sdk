@@ -10,6 +10,7 @@ export async function qualifyMixedHost(
   catalog: Readonly<Record<string, string>>,
   compiler: string,
   manager: "npm" | "pnpm",
+  syncArchive?: string,
 ): Promise<void> {
   await mkdir(target);
   const workspace = JSON.parse(await readFile(join(repository, "package.json"), "utf8")) as {
@@ -21,8 +22,9 @@ export async function qualifyMixedHost(
     "Missing exact independent Sync development pin",
   );
   const dependencies: Record<string, string> = {
-    "@agent-teams/sync-foundation": syncVersion,
+    "@agent-teams/sync-foundation": syncArchive === undefined ? syncVersion : `file:${syncArchive}`,
   };
+  assert.ok(syncArchive === undefined || syncArchive !== "", "Empty Sync archive path");
   for (const name of [
     "@powersync/common",
     "@types/node",
