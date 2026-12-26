@@ -199,7 +199,6 @@ T1/T2/T3 and optional-main-import qualifications. These are concrete runtime
 and artifact claims; the source inventory gate does not substitute for them.
 Final source-bound command results belong in the delivery review record.
 
-
 ## Pack-only published peer ranges
 
 Workspace peers and development copies use exact catalog entries under the
