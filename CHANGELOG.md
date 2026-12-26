@@ -4,7 +4,7 @@
 
 - Move the optional composition adapter to Core/Assembly 0.8, Resources 0.2.3 and optional Observation 0.2.2, with exact development qualification pins and tested-minor peer ranges. Conformance 0.5.3 remains development-only.
 - Retain the reviewed CMS/guide bytes, registry archive identities and rejecting peer-policy checks; packed observation qualification no longer overrides GM peers.
-- Keep the shared four-package release train at 0.9.0. Payment contracts, capability revisions, storage schema and financial behavior are unchanged. See the [migration guide](docs/migrations/0.9.md).
+- Keep the shared four-package release train at 0.9.0; the private NOWPayments TEST candidate tracks the same Core version without becoming a release asset. Payment contracts, capability revisions, storage schema and financial behavior are unchanged. See the [migration guide](docs/migrations/0.9.md).
 
 ## 0.8.0 (2026-12-13) - mid-period plan changes through Paddle
 
