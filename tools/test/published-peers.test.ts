@@ -31,7 +31,9 @@ void test("packing changes only the admitted peers without mutating workspace me
   assert.deepEqual(output, { ...original, peerDependencies: expected });
   assert.deepEqual(input, original);
   assertPublishedPeers(output);
-  assert.throws(() => assertPublishedPeers(input), /published GM peer policy drift/u);
+  assert.throws(() => {
+    assertPublishedPeers(input);
+  }, /published GM peer policy drift/u);
 });
 void test("wrong package, missing/unknown peers, broadened ranges and dev drift refuse", () => {
   assert.throws(() => beforePacking({ ...manifest(), name: "another-sdk" }));
@@ -52,19 +54,19 @@ void test("wrong package, missing/unknown peers, broadened ranges and dev drift 
       devDependencies: { ...manifest().devDependencies, "@get-modular/core": "0.8.1" },
     }),
   );
-  assert.throws(() =>
+  assert.throws(() => {
     assertPublishedPeers({
       ...beforePacking(manifest()),
       peerDependencies: { ...expected, "@get-modular/core": ">=0.8.0 <1" },
-    }),
-  );
-  assert.throws(() =>
-    assertPublishedPeers({ ...beforePacking(manifest()), peerDependenciesMeta: {} }),
-  );
+    });
+  });
+  assert.throws(() => {
+    assertPublishedPeers({ ...beforePacking(manifest()), peerDependenciesMeta: {} });
+  });
 });
 
 void test("real archives reject a bypassed hook and admit the single qualified pack path", async () => {
-  const { mkdtemp, mkdir, rm } = await import("node:fs/promises");
+  const { mkdtemp, mkdir, readFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { auditPackageArchive, packPackages, pnpm, repository } =
@@ -77,9 +79,12 @@ void test("real archives reject a bypassed hook and admit the single qualified p
       ["pack", "--pack-destination", raw],
       join(repository, "packages/payments-get-modular"),
     );
+    const { version } = JSON.parse(
+      await readFile(join(repository, "packages/payments-get-modular/package.json"), "utf8"),
+    ) as { version: string };
     await assert.rejects(
       auditPackageArchive(
-        join(raw, "agent-teams-payments-get-modular-0.9.0.tgz"),
+        join(raw, `agent-teams-payments-get-modular-${version}.tgz`),
         "@agent-teams/payments-get-modular",
       ),
       /published GM peer policy drift/u,

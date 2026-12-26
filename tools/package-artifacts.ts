@@ -126,7 +126,7 @@ export async function packPackages(
       license: string;
     };
     assert.equal(manifest.license, "Apache-2.0");
-    const arguments_: string[] = ["pack", "--pack-destination", target];
+    const packArgs: string[] = ["pack", "--pack-destination", target];
     if (short === "get-modular") {
       const hookDirectory = join(repository, ".artifacts/published-peers");
       await mkdir(hookDirectory, { recursive: true });
@@ -138,9 +138,9 @@ export async function packPackages(
       ]);
       const hook = join(hookDirectory, "published-peers.mjs");
       await copyFile(join(hookDirectory, "published-peers.js"), hook);
-      arguments_.push("--config.ignore-pnpmfile=false", `--config.pnpmfile=${hook}`);
+      packArgs.push("--config.ignore-pnpmfile=false", `--config.pnpmfile=${hook}`);
     }
-    await pnpm(arguments_, directory);
+    await pnpm(packArgs, directory);
     const tarball = join(
       target,
       `${manifest.name.replace("@", "").replace("/", "-")}-${manifest.version}.tgz`,

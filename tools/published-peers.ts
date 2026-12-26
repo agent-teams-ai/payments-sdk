@@ -40,8 +40,8 @@ export function beforePacking(manifest: Manifest): Manifest {
   const peers = record(manifest["peerDependencies"]);
   const development = record(manifest["devDependencies"]);
   assert.deepEqual(
-    Object.keys(peers).sort(),
-    Object.keys(publishedPeerRanges).sort(),
+    Object.keys(peers).toSorted(),
+    Object.keys(publishedPeerRanges).toSorted(),
     "unknown or missing GM peer",
   );
   for (const [name, range] of Object.entries(publishedPeerRanges)) {
