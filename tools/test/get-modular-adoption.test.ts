@@ -194,11 +194,7 @@ async function check(root: string): Promise<void> {
       `^${workspace.catalog[id]}`,
       `${id}: tested minor peer range drift`,
     );
-    assert.equal(
-      adapter.devDependencies[id],
-      "catalog:",
-      `${id}: exact development pin missing`,
-    );
+    assert.equal(adapter.devDependencies[id], "catalog:", `${id}: exact development pin missing`);
     assert.equal(adapter.dependencies[id], undefined, `${id}: GM must remain a Host peer`);
   }
   assert.equal(profile.decision, "docs/get-modular-adoption.md#decision");

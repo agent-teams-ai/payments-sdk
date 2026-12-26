@@ -26,7 +26,7 @@ The optional lifecycle kernel is unnecessary for these static entries.
 
 Shared-first assessment: peer compatibility and nominal entry/scope identity are
 owned by Get Modular, with dependency direction Payments adapter -> public GM.
-Reuse existing mechanisms; add roughly 40 LOC of payment-specific rejecting
+Reuse existing mechanisms; add roughly 60 LOC of payment-specific rejecting
 checks, 0 shared runtime LOC. A consumer-local resolver, universal lifecycle
 manager or second framework would duplicate ownership without benefit.
 
@@ -46,17 +46,47 @@ no GM overrides. Current-source results and remaining limits are recorded below.
 
 ## Current candidate evidence
 
+Input source: `4001d8af6477028f7e65d726761cce4902a4cc1b`. Local TEST execution
+used macOS ARM64 Node `26.15.1`; it does not establish the Linux runtime profile.
+
 - Official registry metadata and all five archive bytes were retrieved on
   December 26; selected versions match each package's `latest` tag. Catalog and
-  the regenerated lockfile retain exact versions and registry integrity.
-- `pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts` passed
-  with an isolated external store. `node --check` of both changed TypeScript
-  tools and `git diff --check` are preliminary syntax/patch checks only.
-- Runtime, strict TypeScript, packed and Linux/DB qualification are pending.
-  Local installation was stopped after shared-store I/O stalls and SSD space
-  exhaustion pressure; only this task's stopped temporary cache was removed.
-  No local runtime suite or packed success is claimed. The existing required
-  GitHub Checks route supplies Ubuntu 24.04, both Node floors and PostgreSQL 18.
-- The previous scoped adoption is retained; this selected artifact migration
-  remains pending qualification. Publication, production admission and native
-  Effect adoption are outside this preparation checkpoint.
+  lockfile retain exact versions and registry integrity.
+- Frozen installation passed with store, cache and temporary directories on the
+  external volume. Earlier local attempts were stopped after shared-store I/O
+  stalls and SSD space pressure; only this task's stopped temporary cache was
+  removed. pnpm 11 needs `pnpm_config_store_dir` for nested commands; the older
+  `npm_config_store_dir` variable was ignored and one script invocation stopped
+  before its compiler ran. No gate was bypassed.
+- `pnpm typecheck` passed the actual Stack TypeScript 7.0.2 production build and
+  strict tests/tools project. `pnpm test:modular` passed 16/16 tests, including
+  shutdown, physical drain and financial-command/delivery behavior.
+- `pnpm test:modular:adoption` passed 20/20 checks, including retained authority,
+  exact/cross-minor peer refusals, unknown boundaries, unused descriptor conflicts
+  and no-op gate regressions. `pnpm lint:development` passed with no warnings or
+  errors. Two formatter wrapping findings were corrected with pinned oxfmt;
+  `pnpm format:check` then passed. The original formatting failure is retained
+  in the local artifact logs; these final tool edits only change wrapping.
+- `pnpm release:dry-run` passed the four real archive audits. The adapter archive
+  is `agent-teams-payments-get-modular-0.9.0.tgz`, SHA-256
+  `effcca696ec77eedf1e4a13e04b4c4cad9989f0818978140173a2e85d89e519b`.
+  Its peers are the admitted minor ranges, its payment Core dependency is exactly
+  0.9.0 and optional Observation metadata is retained. Logs are under
+  `.artifacts/gm-readiness-local/`; audited archives are under `.artifacts/packages/`.
+- Installed mixed-Host qualification belongs to the integration owner. Full
+  Linux checks on Node 24.22.1/26.12.1 with PostgreSQL 18, final independent review
+  and release admission remain pending. The selected artifact migration stays
+  pending that qualification; prior October evidence is not reused for it.
+
+The communication review follows catalog C1/C2 and E1/E2/E3, preserves F10 and
+avoids D-9 (multiple physical package brands). Calls and immutable state remain
+separate; no financial command is converted into a notification.
+
+The existing PR/main-push CI routes were inspected for the frozen-product
+exclusion. Checks checks out only Payments; pinned central repository admission
+reads bounded inert consumer configuration and its own central implementation;
+identity checks inspect the current PR and central authority. ReviewRouter is
+manual dispatch, release uses version-tag/manual events and npm publication is
+manual. These paths contain no frozen-product checkout or qualification command.
+None was dispatched for this checkpoint. Publication, production admission and
+native Effect adoption remain outside this preparation scope.

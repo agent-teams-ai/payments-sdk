@@ -130,9 +130,7 @@ try {
     ),
   );
   const overrides = Object.entries(dependencies).filter(
-    ([name]) =>
-      name.startsWith("@agent-teams/payments-") ||
-      name === "@types/node",
+    ([name]) => name.startsWith("@agent-teams/payments-") || name === "@types/node",
   );
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
