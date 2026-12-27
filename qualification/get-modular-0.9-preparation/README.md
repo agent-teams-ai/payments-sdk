@@ -85,3 +85,35 @@ for unpublished internal SDK versions, must never serve GM peers or be presented
 as official npm publication. No local archive or forged lock integrity unblocks
 the real public Sync baseline. Final independent review and exact-main CI still
 belong to a later authorized delivery.
+
+## Installed public-peer checkpoint
+
+Source `fd03406ab67951e3dc3f00cbbc279a7e4659aea8`, tree
+`711b171948805f6dea01e8eae88c5c31970a5a56`, was built in an isolated Linux TEST
+snapshot against the actual public GM 0.9 cohort. The maintained strict build,
+adapter tests 17/17 and shared pack/audit route passed for all four SDK 0.10
+archives. This source snapshot borrowed the exact source-bound Sync 0.5 TEST
+archive SHA-256 `174685ac390d1ff162c57bfe1ef1f121836c287183e81d3519209c18924c40b4`.
+
+Separate npm and pnpm consumers passed strict peer installation, NodeNext and
+Bundler checks with `skipLibCheck:false`, and actual mixed-Host execution on
+Node 24.22.1 and 26.12.1. Physical peer checks and both lockfiles bind the real
+public GM packages; public LMU 0.6 is installed as an optional peer. No overrides
+were used. A finite loopback registry served only explicitly selected unpublished
+SDK archives, never GM peers. Its settings and TEST lock stayed outside the
+product workspace; the product lock remains byte-identical to the original main.
+
+The finite Promise Host uses one Resources owner. Sync's public portable
+`settleUpload` drives an ordinary Payments checkout, then the Host receipt and
+acknowledgement. Conflicting input and a new settlement after scope close produce
+no extra provider call, receipt or acknowledgement. Managed Payments reads also
+refuse after close. The ordinary pure Sync connector remains callable under its
+declared NoScope contract; no synthetic Sync revocation is claimed. Native
+PowerSync/SQLite and LMU live update execution are not qualified by this fixture.
+Native Effect was reconsidered: no Layer or additional lifetime owner is needed
+for this passive construction and finite settlement path.
+
+The owned TEST registry stopped successfully. Public Sync 0.5 metadata still
+returned 404 at this read-back. Therefore the real public Sync baseline, native
+product lock and complete SDK release admission remain closed. No TEST archive
+is represented as public, and no CI, push, publication or production was run.
