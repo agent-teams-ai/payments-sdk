@@ -62,6 +62,10 @@ independently reproduced as `Missing expected exception`. The maintained adoptio
 command was also run and refused precisely `reviewed catalog version drift`;
 this is the expected closed registry gate, not a passing full SDK qualification.
 Raw results and the standalone strict TEST project remain in the private handoff.
+The adapter's complete source/test set also passed both strict resolvers, and
+its focused runtime suite passed 17/17 against the candidate libraries. This
+checks existing adapter calls, smoke and lifecycle oracles on the new cohort;
+it does not rerun or certify the full four-package SDK qualification.
 
 ## Registry admission remains closed
 
