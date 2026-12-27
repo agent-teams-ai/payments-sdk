@@ -19,7 +19,7 @@ const profilePath = "architecture/get-modular-consumer-profile.json";
 const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
 const standard = {
   repository: "agent-teams-ai/get-modular",
-  commit: "90ade209b27e47c663afe489baa29bd989b6027a",
+  commit: "f9b4a0e679505540c019cfe4a518c3af19698269",
   path: "docs/architecture/common-assembly.md",
   sha256: "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
   guide: "docs/guides/module-authoring.md",
@@ -135,7 +135,7 @@ async function check(root: string): Promise<void> {
     profile.publishedArtifacts,
     {
       path: "qualification/observation/published-artifacts.json",
-      sha256: "f612c31efdd785290505d3453152de58765e6f00758fccaf164b02d9c837810f",
+      sha256: "d926aab9160ae52d6528b4dbe2e082170585190ce2bf7cfdb1015af845675d23",
     },
     "published artifact record drift",
   );

@@ -10,9 +10,10 @@ The prior CMS/guide pin is `053f0577e363ffce7dfd0375d5aefe8824ab6ec5`.
 Get Modular remote main `2adf2ea794cbdccede514798385fccce65a9fb45` still has the
 same document bytes at this preparation read-back. The intended producer
 candidate is explicitly `90ade209b27e47c663afe489baa29bd989b6027a`, not moving main.
-Its whole CMS and guide are retained beside this record and pinned in the local
-profile/rejecting test. This prepares the candidate contract without asserting
-that its source or packages have already shipped upstream.
+Its whole CMS and guide are retained beside this record. Actual public source
+`f9b4a0e679505540c019cfe4a518c3af19698269` has identical whole-document bytes;
+the profile and rejecting test now pin that public revision. The new pin is an
+explicit reviewed identity transition, not silent tracking of moving main.
 
 The reviewed delta is ADR-0047: preserve each scoped adapter's captured run-scope
 requirement through entries, groups and prepared values; validate all selected
@@ -69,16 +70,18 @@ it does not rerun or certify the full four-package SDK qualification.
 
 ## Registry admission remains closed
 
-At preparation read-back the intended five GM releases and Sync 0.5.0 are not
-available as an admitted published cohort. Existing published-artifact receipts
-and `pnpm-lock.yaml` are intentionally retained as historical bytes. Therefore
-the full adoption gate must reject this unfinished catalog migration; a TEST
-archive, forged integrity or no-op check must never unblock it.
+The five intended GM releases are now public. Fresh official version metadata,
+SHA-512 integrity and downloaded SHA-256 bytes are recorded in
+`qualification/observation/published-artifacts.json`; the old 0.8 receipt is
+retained exactly as `published-artifacts-2026-12-26-0.8.json`. Public archive
+bytes differ from the earlier versioned TEST archives, so their old receipts
+are historical and cannot stand in for this actual installed qualification.
 
-After publication, retrieve exact official metadata and bytes, verify dependencies,
-peer matrix and hashes, retain the previous receipt, regenerate the native frozen
-lock, and update the profile plus its independent artifact-record hash oracle.
-Then run the maintained source/build/adoption and installed npm/pnpm/Observation
-checks against the actual registry cohort on both supported Node floors. Finally
-require independent review, exact-main CI and the unchanged four-package release
-route. The private delivery handoff contains exact files, archive hashes and commands.
+The actual SDK release gate continues to require public Sync 0.5.0, the native
+source lock and canonical source/build/packed/Observation qualification. A
+separate source-bound TEST Sync archive and a clearly isolated combined Host
+may advance testing before that release. Its private TEST registry, if needed
+for unpublished internal SDK versions, must never serve GM peers or be presented
+as official npm publication. No local archive or forged lock integrity unblocks
+the real public Sync baseline. Final independent review and exact-main CI still
+belong to a later authorized delivery.

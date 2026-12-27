@@ -32,24 +32,24 @@ tests; the main entry still imports without Observation installed.
 ## Reviewed authorities and actual artifacts
 
 This local 0.10 preparation reviews the CMS and module-authoring guide at exact
-producer candidate [`90ade209b27e47c663afe489baa29bd989b6027a`](https://github.com/agent-teams-ai/get-modular/commit/90ade209b27e47c663afe489baa29bd989b6027a).
+public source [`f9b4a0e679505540c019cfe4a518c3af19698269`](https://github.com/agent-teams-ai/get-modular/commit/f9b4a0e679505540c019cfe4a518c3af19698269).
 The profile pins complete CMS SHA-256
 `2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317`
 and guide SHA-256
 `e537cd7a9b2f4e63483582c606a3e6395dc926cbd8a6df2c80ec1adcf6a257e4`.
 [Retained candidate authority and delta review](../qualification/get-modular-0.9-preparation/README.md)
-record the explicit transition from `053f057`, the single Promise lifetime choice
-and incomplete registry admission. This is a TEST preparation, not a claim that
-moving upstream main or the intended packages have shipped. Accepted historical
-ADRs and payment capability revisions are unchanged.
+record the explicit transition from `053f057`. Public-source CMS/guide bytes are
+identical to the previously reviewed `90ade209` candidate; the immutable commit
+pin now names the actual public source. Accepted historical ADRs and payment
+capability revisions are unchanged.
 
-The intended cohort is Core/Assembly 0.9.0, Resources/Observation 0.3.0 and
+The public cohort is Core/Assembly 0.9.0, Resources/Observation 0.3.0 and
 Conformance 0.7.0. The [published artifact record](../qualification/observation/published-artifacts.json)
-and native lock still retain the historical 0.8 train until actual registry
-qualification. The gate correctly refuses this unfinished catalog/record mismatch.
-Final admission must retrieve the real registry metadata and bytes, regenerate the
-native lock, then update the profile and independent artifact-record hash oracle.
-TEST archives cannot substitute for that evidence. Source peers stay `catalog:`;
+now binds real official metadata, integrity and downloaded archive bytes; the
+previous 0.8 record is retained under its dated name. The native source lock and
+independent Sync 0.5.0 baseline still require final public Sync admission.
+A source-bound TEST Sync archive may qualify a separately identified installed
+Host, but cannot replace that public release gate. Source peers stay `catalog:`;
 the archive auditor rejects exact, broadened, missing or unknown published peers.
 
 The organization quality source pin remains

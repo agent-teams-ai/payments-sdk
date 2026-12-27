@@ -1,84 +1,84 @@
 {
   "schemaVersion": 1,
   "status": "published-registry-release",
-  "retrievedAt": "2026-12-26T14:17:11.058711+00:00",
+  "retrievedAt": "2026-12-27T10:29:44.601554+00:00",
   "source": "https://github.com/agent-teams-ai/get-modular",
-  "reviewedSource": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
-  "previousPublishedManifest": "published-artifacts-2026-10-21.json",
-  "previousPublishedManifestSha256": "6f6190afcfcee4d0fec1d9bbba210b12fc678ded4777e0664aba406517fee5ea",
+  "reviewedSource": "f9b4a0e679505540c019cfe4a518c3af19698269",
+  "previousPublishedManifest": "published-artifacts-2026-12-26-0.8.json",
+  "previousPublishedManifestSha256": "f612c31efdd785290505d3453152de58765e6f00758fccaf164b02d9c837810f",
   "archives": [
     {
       "name": "@get-modular/core",
-      "version": "0.8.0",
-      "filename": "get-modular-core-0.8.0.tgz",
-      "bytes": 52202,
-      "sha256": "39a20572753b73713b9af8dc52946ed14cef3554e69b489e86956b90578bf419",
+      "version": "0.9.0",
+      "filename": "get-modular-core-0.9.0.tgz",
+      "bytes": 53260,
+      "sha256": "28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f",
       "dependencies": {},
       "peerDependencies": {},
-      "publishedAt": "2026-11-14T12:23:25.134Z",
-      "registry": "https://registry.npmjs.org/@get-modular%2fcore/0.8.0",
-      "tarball": "https://registry.npmjs.org/@get-modular/core/-/core-0.8.0.tgz",
-      "integrity": "sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ=="
+      "publishedAt": "2026-12-27T07:23:18.529Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fcore/0.9.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/core/-/core-0.9.0.tgz",
+      "integrity": "sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA=="
     },
     {
       "name": "@get-modular/assembly",
-      "version": "0.8.0",
-      "filename": "get-modular-assembly-0.8.0.tgz",
-      "bytes": 39394,
-      "sha256": "3720cacffc00385e5dbcba86423e643351dc3b971839279a77b0ace2a911a479",
+      "version": "0.9.0",
+      "filename": "get-modular-assembly-0.9.0.tgz",
+      "bytes": 42677,
+      "sha256": "f90a3d31064cc09cc9fe16eee57c9d4018439cfb760aa6fc6caac717ddf0a11d",
       "dependencies": {
-        "@get-modular/core": "0.8.0"
+        "@get-modular/core": "0.9.0"
       },
       "peerDependencies": {},
-      "publishedAt": "2026-11-14T12:25:11.309Z",
-      "registry": "https://registry.npmjs.org/@get-modular%2fassembly/0.8.0",
-      "tarball": "https://registry.npmjs.org/@get-modular/assembly/-/assembly-0.8.0.tgz",
-      "integrity": "sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ=="
+      "publishedAt": "2026-12-27T07:24:47.058Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fassembly/0.9.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/assembly/-/assembly-0.9.0.tgz",
+      "integrity": "sha512-LFjMMV6NdCcH4VqWymINdGtPYXLhsDEByyoplhkIhoxnKDgoLNDdG1LhWvMO96foEbWkF3dOrFg0UKl0OtraFg=="
     },
     {
       "name": "@get-modular/resources",
-      "version": "0.2.3",
-      "filename": "get-modular-resources-0.2.3.tgz",
-      "bytes": 17225,
-      "sha256": "c9cad3a6f2d20074f5dbbb412529552f3e12547f17f8196c1b2a57f6698d5fb4",
+      "version": "0.3.0",
+      "filename": "get-modular-resources-0.3.0.tgz",
+      "bytes": 18669,
+      "sha256": "aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b",
       "dependencies": {},
       "peerDependencies": {},
-      "publishedAt": "2026-12-03T13:32:46.139Z",
-      "registry": "https://registry.npmjs.org/@get-modular%2fresources/0.2.3",
-      "tarball": "https://registry.npmjs.org/@get-modular/resources/-/resources-0.2.3.tgz",
-      "integrity": "sha512-+xIC7t81AsDIzWQRcP1qLplnJE0BmGou+6y2LkHJoDyu5lrwbDNKQyCMLC5OALfxbotJp0hdp1oN3OA5ocftZw=="
+      "publishedAt": "2026-12-27T07:26:14.763Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fresources/0.3.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/resources/-/resources-0.3.0.tgz",
+      "integrity": "sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA=="
     },
     {
       "name": "@get-modular/conformance",
-      "version": "0.5.3",
-      "filename": "get-modular-conformance-0.5.3.tgz",
-      "bytes": 34345,
-      "sha256": "2cb1eb7536c0ec561ee9151a3eebc386aa0e769084936e134fd7ec5017ed9cda",
+      "version": "0.7.0",
+      "filename": "get-modular-conformance-0.7.0.tgz",
+      "bytes": 36106,
+      "sha256": "7b34524444c53145b01692e3fd7e9dc28d6f3b667eeac857d727e26809d5ce53",
       "dependencies": {},
       "peerDependencies": {
-        "@get-modular/core": "^0.8.0",
-        "@get-modular/assembly": "^0.8.0",
-        "@get-modular/resources": "^0.2.3"
+        "@get-modular/core": "^0.9.0",
+        "@get-modular/assembly": "^0.9.0",
+        "@get-modular/resources": "^0.3.0"
       },
-      "publishedAt": "2026-12-03T13:36:10.382Z",
-      "registry": "https://registry.npmjs.org/@get-modular%2fconformance/0.5.3",
-      "tarball": "https://registry.npmjs.org/@get-modular/conformance/-/conformance-0.5.3.tgz",
-      "integrity": "sha512-jY4PesoXSNjQcMUkAIsVWArYzwEEujBV/5P3RHcmTvaKhnxb3O+joFZNJ4j1Opmh2yrdL1mnPnHLgAYYMhUwjA=="
+      "publishedAt": "2026-12-27T07:28:31.887Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fconformance/0.7.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/conformance/-/conformance-0.7.0.tgz",
+      "integrity": "sha512-nS/9ssr61nTlgSuBFCKx0Y4W1tagohbbnkBDEUkvOYzRjpveiQzwrtYuU6LFGLcs7kFKCRLnYScOnryDVlHUnQ=="
     },
     {
       "name": "@get-modular/observation",
-      "version": "0.2.2",
-      "filename": "get-modular-observation-0.2.2.tgz",
-      "bytes": 34994,
-      "sha256": "03f7056e7c90ab7c750f70124b059a13dc9c28a4b9d9d50433c3fa925c5ff30a",
+      "version": "0.3.0",
+      "filename": "get-modular-observation-0.3.0.tgz",
+      "bytes": 35930,
+      "sha256": "ed4753063a8d47cd560f1cdee13db1e4bd44e1bdccdb23c4eff764ac61cb6973",
       "dependencies": {},
       "peerDependencies": {
-        "@get-modular/resources": "^0.2.3"
+        "@get-modular/resources": "^0.3.0"
       },
-      "publishedAt": "2026-12-03T13:40:28.780Z",
-      "registry": "https://registry.npmjs.org/@get-modular%2fobservation/0.2.2",
-      "tarball": "https://registry.npmjs.org/@get-modular/observation/-/observation-0.2.2.tgz",
-      "integrity": "sha512-Ls2/TxRBJ+q4QKXH/V+gkednuSM/KF6UL3gCEzHcT8pmjIK9m6NoEoLDYzit1GW8OPAWR6hTtoox0WShW8qzww=="
+      "publishedAt": "2026-12-27T07:29:57.802Z",
+      "registry": "https://registry.npmjs.org/@get-modular%2fobservation/0.3.0",
+      "tarball": "https://registry.npmjs.org/@get-modular/observation/-/observation-0.3.0.tgz",
+      "integrity": "sha512-FWrIiQMUx7bs68dqCubZ53M4V2q/PBRsm/aFwVR/+i6S/2ldKCutSeQ8MZd+eRFWnhaBUsIVoHLzJu6IHyQHEw=="
     }
   ]
 }
