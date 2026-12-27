@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 export const publishedPeerRanges = Object.freeze({
-  "@get-modular/core": "^0.8.0",
-  "@get-modular/assembly": "^0.8.0",
-  "@get-modular/resources": "^0.2.3",
-  "@get-modular/observation": "^0.2.2",
+  "@get-modular/core": "^0.9.0",
+  "@get-modular/assembly": "^0.9.0",
+  "@get-modular/resources": "^0.3.0",
+  "@get-modular/observation": "^0.3.0",
 });
 
 type Manifest = Record<string, unknown>;

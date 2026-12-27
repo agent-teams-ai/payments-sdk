@@ -1,13 +1,17 @@
 # Current upstream qualification
 
+## Local Get Modular 0.9 / Payments 0.10 preparation
+
+The [preparation record](../qualification/get-modular-0.9-preparation/README.md) owns exact candidate authority, reused mixed TEST evidence and pending registry admission. This does not reuse old financial qualification as proof of a new release.
+
 ## December 26 Get Modular 0.8 source candidate
 
-The [migration review](../qualification/get-modular-2026-12-26/README.md) owns the current selected Core/Assembly 0.8.0, Resources 0.2.3, Conformance 0.5.3 and Observation 0.2.2 artifacts and exact CMS/guide pin. Registry bytes were read back on December 26. Earlier Linux/DB qualification below remains historical; this source candidate requires its own exact-head CI.
+The [migration review](../qualification/get-modular-2026-12-26/README.md) owns the historical selected Core/Assembly 0.8.0, Resources 0.2.3, Conformance 0.5.3 and Observation 0.2.2 artifacts and exact CMS/guide pin. Registry bytes were read back on December 26. Earlier Linux/DB qualification below remains historical; this source candidate requires its own exact-head CI.
 
 ## December 6 Paddle 3.13 source candidate
 
 | Input | Reviewed identity |
-| --- | --- |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Official Node SDK | `@paddle/paddle-node-sdk@3.13.0`, npm latest and [GitHub release](https://github.com/PaddleHQ/paddle-node-sdk/releases/tag/v3.13.0), published December 1, 2026 |
 | Release source | `fbf59d0a524415da895260edb144c44b14b5197c` |
 | npm archive SHA-256 | `34bb0cb26606cb2274459eb929bce1862502d6569f7169458947e06a2a3feccd` |
@@ -78,7 +82,7 @@ the module-authoring guide remains byte-identical at SHA-256
 `8d9e6ced096c3259ec8d7a35a1ee3c2f15e5832ba23c95da57f8cfc4c8622cfd`.
 
 | Published package | Version | Consumer role |
-| --- | --- | --- |
+| ----------------- | ------- | ------------------ |
 | Core / Assembly | `0.7.0` | Static composition |
 | Resources | `0.2.1` | Resource ownership |
 | Conformance | `0.5.0` | Development-only |
@@ -119,7 +123,7 @@ probe failed; they do not own the qualification claim.
 A fresh official registry read-back on **2026-10-20** confirms the coordinated release is published. This supersedes the unpublished-train statements in the historical sections and [earlier continuation record](reviews/upstream-continuation-2026-10-20.md).
 
 | Official package | Version | Published UTC | Packed dependency / peers |
-| --- | --- | --- | --- |
+| -------------------------------------------------------------------------- | ------- | ------------- | ------------------------------------------------ |
 | [Core](https://registry.npmjs.org/@get-modular%2fcore/0.6.0) | `0.6.0` | 08:18:30.311 | none |
 | [Assembly](https://registry.npmjs.org/@get-modular%2fassembly/0.6.0) | `0.6.0` | 08:15:50.750 | exact Core `0.6.0` dependency |
 | [Resources](https://registry.npmjs.org/@get-modular%2fresources/0.2.0) | `0.2.0` | 08:17:18.249 | none |
@@ -145,7 +149,7 @@ The workspace pins development-only `@agent-teams/engineering-foundation` to **1
 The dependency diff from `b4048b8` changes only the exact Foundation root development pin, its lockfile importer/package/snapshot key and archive integrity. Its transitive dependency versions are unchanged. The downloaded official archive matched registry SHA-512 integrity; SHA-256 is `966884cb3a2a2bbe43f13622f291f2c22a202e2d2365a44be9fc2dfd3c5e7551`.
 
 | Dependency or tool | Current exact qualification pin |
-| --- | --- |
+| --------------------------------------------- | ------------------------------------------- |
 | Engineering Foundation | **1.10.1**, development-only |
 | TypeScript | **7.0.2**, strict with `skipLibCheck:false` |
 | Linux Node | **24.21.0** and **26.11.1** |
@@ -161,7 +165,7 @@ The separately published [FMS 0.1.2](https://github.com/agent-teams-ai/engineeri
 Official [main `3e595957424ebc8b0211da7ec5926688f0dd41de`](https://github.com/agent-teams-ai/get-modular/commit/3e595957424ebc8b0211da7ec5926688f0dd41de) now includes the observation implementation. The following merges were verified directly through the official GitHub API:
 
 | PR | Merged at 2026-10-19 UTC | Reviewed head |
-| --- | --- | --- |
+| --------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------ |
 | [#197 native TypeScript prerequisite](https://github.com/agent-teams-ai/get-modular/pull/197) | 17:01:34 | `42778e67cef3a6a82818cf5d8373d8d8a731591b` |
 | [#154 observation ADR](https://github.com/agent-teams-ai/get-modular/pull/154) | 17:47:01 | `fc276a99707c5fccf4f99fec572c4b812ee48109` |
 | [#185 implementation plan](https://github.com/agent-teams-ai/get-modular/pull/185) | 18:36:29 | `338621624306681db0cfe72cfac8bb5a2e28ed32` |
@@ -188,7 +192,7 @@ An isolated consumer of the exact published **1.6.5** package was checked with T
 The isolated dependency graph at `b4048b8` plus the exact Foundation/doc changes above was installed with `pnpm install --frozen-lockfile --ignore-scripts`. These results qualify that patch subject; later source integrations require their own normal gates. The following actual repository commands ran against the installed **1.10.1** public package on both supported Linux Node versions; commands were not replaced by script-name or metadata checks.
 
 | Gate | Node 24.21.0 | Node 26.11.1 |
-| --- | --- | --- |
+| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
 | `pnpm typecheck` | passed | passed |
 | `pnpm toolchain:check` | passed; TS7.0.2 and 54 strictly owned `.ts` sources | passed; TS7.0.2 and 54 strictly owned `.ts` sources |
 | `pnpm lint` | passed | passed |

@@ -50,7 +50,7 @@
     "@agent-teams/payments-nowpayments": "workspace:*",
     "@agent-teams/payments-paddle": "workspace:*",
     "@agent-teams/payments-postgres": "workspace:*",
-    "@agent-teams/sync-foundation": "0.3.0",
+    "@agent-teams/sync-foundation": "0.5.0",
     "@get-modular/assembly": "catalog:",
     "@get-modular/conformance": "catalog:",
     "@get-modular/core": "catalog:",

@@ -19,13 +19,13 @@ const profilePath = "architecture/get-modular-consumer-profile.json";
 const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
 const standard = {
   repository: "agent-teams-ai/get-modular",
-  commit: "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+  commit: "90ade209b27e47c663afe489baa29bd989b6027a",
   path: "docs/architecture/common-assembly.md",
-  sha256: "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+  sha256: "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
   guide: "docs/guides/module-authoring.md",
-  guideSha256: "c001372875d7b69bebb199c87f52060ddb59c34f8733cec4ca6a0295c348d82d",
+  guideSha256: "e537cd7a9b2f4e63483582c606a3e6395dc926cbd8a6df2c80ec1adcf6a257e4",
   anchor: "consumer-module-standard",
-  evidence: "qualification/get-modular-2026-12-26",
+  evidence: "qualification/get-modular-0.9-preparation",
 };
 type Authored = Record<string, Record<string, string[]>>;
 type Profile = {
@@ -420,7 +420,7 @@ void test("scoped adoption permits owner-local helpers and rejects meaningful dr
     "exact peer pin": async (root) => {
       const path = "packages/payments-get-modular/package.json";
       const manifest = await json<{ peerDependencies: Record<string, string> }>(root, path);
-      manifest.peerDependencies["@get-modular/resources"] = "0.2.3";
+      manifest.peerDependencies["@get-modular/resources"] = "0.3.0";
       await writeFile(join(root, path), JSON.stringify(manifest));
     },
     "cross-minor peer range": async (root) => {

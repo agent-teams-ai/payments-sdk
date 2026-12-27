@@ -31,25 +31,26 @@ tests; the main entry still imports without Observation installed.
 
 ## Reviewed authorities and actual artifacts
 
-The CMS and module-authoring guide were reviewed together at Get Modular
-[`053f0577e363ffce7dfd0375d5aefe8824ab6ec5`](https://github.com/agent-teams-ai/get-modular/commit/053f0577e363ffce7dfd0375d5aefe8824ab6ec5).
-The profile pins the complete CMS SHA-256
-`10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`
+This local 0.10 preparation reviews the CMS and module-authoring guide at exact
+producer candidate [`90ade209b27e47c663afe489baa29bd989b6027a`](https://github.com/agent-teams-ai/get-modular/commit/90ade209b27e47c663afe489baa29bd989b6027a).
+The profile pins complete CMS SHA-256
+`2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317`
 and guide SHA-256
-`c001372875d7b69bebb199c87f52060ddb59c34f8733cec4ca6a0295c348d82d`.
-[Retained authorities and delta review](../qualification/get-modular-2026-12-26/README.md)
-record the migration from `081ae02`, the execution choice and outstanding qualification.
-Accepted historical ADRs and payment capability revisions are unchanged.
+`e537cd7a9b2f4e63483582c606a3e6395dc926cbd8a6df2c80ec1adcf6a257e4`.
+[Retained candidate authority and delta review](../qualification/get-modular-0.9-preparation/README.md)
+record the explicit transition from `053f057`, the single Promise lifetime choice
+and incomplete registry admission. This is a TEST preparation, not a claim that
+moving upstream main or the intended packages have shipped. Accepted historical
+ADRs and payment capability revisions are unchanged.
 
-The selected published artifacts are Core/Assembly `0.8.0`, Resources `0.2.3`,
-Conformance `0.5.3` and Observation `0.2.2`. The
-[published artifact record](../qualification/observation/published-artifacts.json)
-retains registry metadata, archive SHA-256 and SHA-512 identities, sizes and peers.
-The gate compares those exact versions and integrity with the catalog and lock.
-It rejects non-catalog workspace peer declarations and changed retained authorities;
+The intended cohort is Core/Assembly 0.9.0, Resources/Observation 0.3.0 and
+Conformance 0.7.0. The [published artifact record](../qualification/observation/published-artifacts.json)
+and native lock still retain the historical 0.8 train until actual registry
+qualification. The gate correctly refuses this unfinished catalog/record mismatch.
+Final admission must retrieve the real registry metadata and bytes, regenerate the
+native lock, then update the profile and independent artifact-record hash oracle.
+TEST archives cannot substitute for that evidence. Source peers stay `catalog:`;
 the archive auditor rejects exact, broadened, missing or unknown published peers.
-The previous [October 21 record](../qualification/observation/published-artifacts-2026-10-21.json)
-and its Linux evidence remain historical; they do not qualify this candidate.
 
 The organization quality source pin remains
 [`c8f3e7ba220241f79292c84c72712653019aa1df`](https://github.com/agent-teams-ai/.github/blob/c8f3e7ba220241f79292c84c72712653019aa1df/docs/engineering-quality-standard.md),
@@ -161,7 +162,7 @@ cleanup still follows Resources debt semantics and requires Host retention.
 
 Resources `0.2.0` has a synchronous abort-reentry ordering defect: a reentrant
 close can miss an already aborted escalation signal. The upstream
-repair was included in `0.2.1` and remains in selected `0.2.3`. The consumer regression now
+repair was included in `0.2.1` and was retained in the historical `0.2.3` train. The consumer regression now
 closes its ancestor synchronously from an abort listener and checks detach and
 cleanup order; it requires the repaired published bytes. No deferred-listener
 workaround or private Resources fork is retained.

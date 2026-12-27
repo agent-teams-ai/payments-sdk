@@ -91,14 +91,14 @@ required checks. Each later PR and merge still needs its own successful run;
 the deployment and credential gates below remain separate.
 
 | Delivery | Exact merged source | Successful main-push Checks |
-| --- | --- | --- |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [PR #7](https://github.com/agent-teams-ai/payments-sdk/pull/7): corrected Node floors and repository cleanup | [`b4b29bb065a609f6886fd48a4b01412135fbb6ec`](https://github.com/agent-teams-ai/payments-sdk/commit/b4b29bb065a609f6886fd48a4b01412135fbb6ec) | [Run 39611581129](https://github.com/agent-teams-ai/payments-sdk/actions/runs/39611581129) |
 | [PR #8](https://github.com/agent-teams-ai/payments-sdk/pull/8): published Get Modular lifecycle and diagnostics | [`89322945546658720d374096b77bd94f0b759837`](https://github.com/agent-teams-ai/payments-sdk/commit/89322945546658720d374096b77bd94f0b759837) | [Run 39620389645](https://github.com/agent-teams-ai/payments-sdk/actions/runs/39620389645) |
 
 ## Functional CI profile
 
 | Component | Exact qualification inputs |
-| --- | --- |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Platform | Linux; Node `24.22.1` and `26.12.1` |
 | Tooling | TypeScript `7.0.2`, strict projects, `skipLibCheck:false`, maintained `.ts` sources; pnpm `11.25.0` |
 | Durable storage | PostgreSQL `18`, logged correctness tables, `fsync=on`, local `synchronous_commit=on` |
@@ -106,7 +106,7 @@ the deployment and credential gates below remain separate.
 | Private storage query toolkit | Drizzle `1.0.0-rc.5`; exact [artifact and declaration correction](../qualification/drizzle/artifact.json), with original unpatched npm consumer qualification |
 | Provider | Official `@paddle/paddle-node-sdk` `3.10.0`, API version 1 and separately versioned notification destination |
 | Background transport | Explicit `PaymentJobTransport`; optional `/pg-boss` with explicitly installed `pg-boss` `12.38.0` uses one borrowed host pool, explicit bootstrap and a qualified runtime role; a separate durable SQL fixture exercises substitution without installing pg-boss |
-| Get Modular | Selected Core/Assembly `0.8.0`, Resources `0.2.3`, optional Observation `0.2.2`, Conformance `0.5.3` in tests; [current migration](../qualification/get-modular-2026-12-26/README.md) tracks candidate results and pending Linux qualification. October packed consumers remain historical. |
+| Get Modular                   | Local 0.10 preparation targets Core/Assembly `0.9.0`, Resources/Observation `0.3.0` and Conformance `0.7.0`; [candidate preparation](../qualification/get-modular-0.9-preparation/README.md) remains pending actual registry/lock/full-source admission. The [0.9 delivery record](../qualification/get-modular-2026-12-26/README.md) is historical evidence. |
 | Engineering Foundation | `2.1.1`, development-only; full FMS kernel `0.2.3` |
 | Package consumers | ESM NodeNext and Bundler resolution, packed tarballs, strict declarations |
 
@@ -121,7 +121,7 @@ The corrected floors are enforced by manifests, the toolchain gate and CI. Indep
 ## What the automated gates establish
 
 | Gate | Evidence exercised | Material limit |
-| --- | --- | --- |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test:runtime-security` | Fresh child, unmodified built-in fetch, bounded loopback malformed response and normal process exit through the shared captured-command helper | This regression probe is not a complete transport security certification |
 | `toolchain:check`, `typecheck`, `lint` | Runtime/compiler policy; strict ownership for every maintained source; actual compiled examples and declarations | Compilation cannot prove provider settlement or production authorization |
 | Foundation checks and `test:boundaries` | Inward package dependencies, source ownership/exports, forbidden runtime imports and development-only tooling closure | Boundary checks complement behavioral tests |

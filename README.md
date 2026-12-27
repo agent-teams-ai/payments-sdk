@@ -20,7 +20,7 @@ Payments SDK follows the **E — embedded library** profile in the [organization
 ## Choose your packages
 
 | Package | Use it for |
-| --- | --- |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@agent-teams/payments-core` | Provider-neutral operations, evidence and delivery contracts. Supply your own `PaymentProvider`, `PaymentStore` and `Catalog`; no database or framework is required by core. |
 | `@agent-teams/payments-paddle` | Paddle Billing through the official Paddle Node SDK, including signature verification and evidence normalization. |
 | `@agent-teams/payments-postgres` | Durable PostgreSQL storage, migrations, workers and recovery. Drizzle stays private to this adapter. |
@@ -28,7 +28,7 @@ Payments SDK follows the **E — embedded library** profile in the [organization
 
 For Paddle with durable storage, choose core + Paddle + PostgreSQL. The PostgreSQL root requires neither `pg` nor `pg-boss`: select the optional `/node-postgres` driver wrapper and `/pg-boss` transport explicitly, or supply the adapter-owned database and transactional transport contracts. The driver wrapper can borrow an existing host pool, including one used by Drizzle. Get Modular is optional for every other package; observation hooks do not replace durable financial delivery.
 
-All four packages currently declare **`0.9.0`** and emit ESM JavaScript and declarations. They are published to npm with provenance starting from `0.6.0`, the first real release there; the earlier `0.0.0` entries are only name placeholders. A source version reaches npm only after its own Release candidate and Publish npm runs; until then, build this checkout or use the matching verified prerelease tarballs. The [release and installation guide](docs/releasing.md) covers npm installation, checksums and package overrides; the [0.9 migration guide](docs/migrations/0.9.md) covers the Get Modular peer-line migration; the [0.8 migration guide](docs/migrations/0.8.md) covers mid-period plan changes, plan ranks, Paddle decoder 5 and the Get Modular revisions, the [0.7 migration guide](docs/migrations/0.7.md) covers the line tax split, Paddle decoder 4 and the Get Modular revisions, the [0.6 migration guide](docs/migrations/0.6.md) covers the evidence flags, and the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts. Earlier changes remain in the [changelog](CHANGELOG.md).
+All four packages in this local future preparation declare **`0.10.0`** and emit ESM JavaScript and declarations. They are published to npm with provenance starting from `0.6.0`, the first real release there; the earlier `0.0.0` entries are only name placeholders. A source version reaches npm only after its own Release candidate and Publish npm runs; until then, build this checkout or use the matching verified prerelease tarballs. The [release and installation guide](docs/releasing.md) covers npm installation, checksums and package overrides; the [0.10 preparation guide](docs/migrations/0.10.md) records its pending registry qualification; the [0.9 migration guide](docs/migrations/0.9.md) covers the Get Modular peer-line migration; the [0.8 migration guide](docs/migrations/0.8.md) covers mid-period plan changes, plan ranks, Paddle decoder 5 and the Get Modular revisions, the [0.7 migration guide](docs/migrations/0.7.md) covers the line tax split, Paddle decoder 4 and the Get Modular revisions, the [0.6 migration guide](docs/migrations/0.6.md) covers the evidence flags, and the [0.5 migration guide](docs/migrations/0.5.md) explains the separate provider/storage contracts. Earlier changes remain in the [changelog](CHANGELOG.md).
 
 **Current qualification:** Linux Node **24.22.1 LTS** and **26.12.1** are the corrected runtime floors. The [0.4 source candidate](docs/qualification.md#sdk-04-source-candidate) has its own fresh qualification; [older hosted baselines](docs/qualification.md#reviewed-hosted-baselines) remain bound to their recorded sources. Each revision requires its own checks; deployment and Paddle-account gates remain separate. See [runtime admission status](docs/runtime-security-admission.md) and [qualification](docs/qualification.md) before production use.
 
@@ -39,8 +39,8 @@ All four packages currently declare **`0.9.0`** and emit ESM JavaScript and decl
 The following compilable host skeleton receives **host-built configuration**: trusted `scope` and `producerNamespace`, a provider, a store and a server-controlled catalog through `PaymentRuntimeOptions`. It is not a standalone demo. Construct it once per host lifetime; authenticate the buyer before calling `startCheckout`.
 
 ```ts
-import { createPayments } from '@agent-teams/payments-core';
-import type { PaymentRuntimeOptions } from '@agent-teams/payments-core';
+import { createPayments } from "@agent-teams/payments-core";
+import type { PaymentRuntimeOptions } from "@agent-teams/payments-core";
 
 export function createCheckoutHost(options: PaymentRuntimeOptions) {
   const payments = createPayments(options);
@@ -78,7 +78,7 @@ A complete integration also needs verified webhook custody, background processin
 Use these maintained, typechecked examples for the host you are building:
 
 | Example | What it composes |
-| --- | --- |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | [`examples/node-http.ts`](examples/node-http.ts) | Plain core factory and bounded Node HTTP ingress; host authentication stays explicit. |
 | [`examples/paddle-postgres.ts`](examples/paddle-postgres.ts) | Paddle, durable PostgreSQL, separate bootstrap, worker startup and shutdown; host supplies pools, authentication and consumers. |
 | [`examples/fetch-modular.ts`](examples/fetch-modular.ts) | Fetch handler with the published Get Modular Assembly/Resources runtime. |
@@ -88,7 +88,7 @@ Stop HTTP ingress and other producers before shutdown. Keep borrowed pools open 
 ## Documentation
 
 | Need | Guide |
-| --- | --- |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build an integration | [Getting started](docs/getting-started.md), plus the [Paddle](packages/payments-paddle/README.md), [PostgreSQL](packages/payments-postgres/README.md) and [Get Modular](packages/payments-get-modular/README.md) package guides |
 | Understand guarantees and boundaries | [Architecture](docs/architecture.md), [storage portability](docs/storage-portability.md) and [queue transports](docs/queue-transport.md) |
 | Operate and recover | [Operations runbook](docs/operations.md) and [qualification/deployment gates](docs/qualification.md) |

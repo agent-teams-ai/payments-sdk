@@ -7,22 +7,22 @@ import { auditPackageArchive, packPackages, pnpm, repository } from "../package-
 import { assertPublishedPeers, beforePacking } from "../published-peers.ts";
 
 const expected = {
-  "@get-modular/core": "^0.8.0",
-  "@get-modular/assembly": "^0.8.0",
-  "@get-modular/resources": "^0.2.3",
-  "@get-modular/observation": "^0.2.2",
+  "@get-modular/core": "^0.9.0",
+  "@get-modular/assembly": "^0.9.0",
+  "@get-modular/resources": "^0.3.0",
+  "@get-modular/observation": "^0.3.0",
 };
 function manifest() {
   const exact = {
-    "@get-modular/core": "0.8.0",
-    "@get-modular/assembly": "0.8.0",
-    "@get-modular/resources": "0.2.3",
-    "@get-modular/observation": "0.2.2",
+    "@get-modular/core": "0.9.0",
+    "@get-modular/assembly": "0.9.0",
+    "@get-modular/resources": "0.3.0",
+    "@get-modular/observation": "0.3.0",
   };
   return {
     name: "@agent-teams/payments-get-modular",
-    version: "0.9.0",
-    dependencies: { "@agent-teams/payments-core": "0.9.0" },
+    version: "0.10.0",
+    dependencies: { "@agent-teams/payments-core": "0.10.0" },
     peerDependencies: { ...exact },
     devDependencies: { ...exact },
     peerDependenciesMeta: { "@get-modular/observation": { optional: true } },
@@ -55,13 +55,13 @@ void test("wrong package, missing/unknown peers, broadened ranges and dev drift 
   assert.throws(() =>
     beforePacking({
       ...manifest(),
-      devDependencies: { ...manifest().devDependencies, "@get-modular/core": "0.8.1" },
+      devDependencies: { ...manifest().devDependencies, "@get-modular/core": "0.9.1" },
     }),
   );
   assert.throws(() => {
     assertPublishedPeers({
       ...beforePacking(manifest()),
-      peerDependencies: { ...expected, "@get-modular/core": ">=0.8.0 <1" },
+      peerDependencies: { ...expected, "@get-modular/core": ">=0.9.0 <1" },
     });
   });
   assert.throws(() => {

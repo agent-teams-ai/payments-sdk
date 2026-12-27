@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.9.0 (unreleased) - coherent Get Modular Host peers
+## 0.10.0 (unreleased) - Get Modular 0.9 preparation
+
+- Prepare the four-package train for Core/Assembly 0.9, Resources/Observation 0.3 and Conformance 0.7, keeping exact source catalog pins and narrow published peer ranges.
+- Retain the new scoped run requirement in declarations and reject invalid scopes before construction. Payment API, financial contracts, capability revisions and storage stay unchanged.
+- Registry admission, native lock regeneration and full release qualification remain pending. See [0.10 preparation](docs/migrations/0.10.md).
+
+## 0.9.0 (2026-12-26) - coherent Get Modular Host peers
 
 - Move the optional composition adapter to Core/Assembly 0.8, Resources 0.2.3 and optional Observation 0.2.2, with exact development qualification pins and tested-minor peer ranges. Conformance 0.5.3 remains development-only.
 - Retain the reviewed CMS/guide bytes, registry archive identities and rejecting peer-policy checks; packed observation qualification no longer overrides GM peers.

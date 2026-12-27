@@ -1,9 +1,41 @@
-import type {
-  PaymentsCheckout,
-  PaymentsRead,
-  PaymentsProcessing,
-  PaymentsModule,
+import {
+  PaymentsConfiguration,
+  paymentsConfiguration,
+  paymentsGroup,
+  paymentsModule,
+  type PaymentsCheckout,
+  type PaymentsRead,
+  type PaymentsProcessing,
+  type PaymentsModule,
+  type PaymentsCapabilities,
 } from "../../src/index.ts";
+import type { PaymentRuntimeOptions } from "@agent-teams/payments-core";
+import { assemblyFor } from "@get-modular/assembly";
+import type { Resources, ScopeControl } from "@get-modular/resources";
+
+/** Prepared Payments retain the public resource requirement instead of widening it to unknown. */
+export async function paymentsScopeRequirement(
+  resources: Resources,
+  control: ScopeControl,
+  options: PaymentRuntimeOptions,
+): Promise<void> {
+  const result = await assemblyFor<PaymentsCapabilities>().prepare({
+    profileId: "test/payments-scope-types",
+    modules: [paymentsGroup],
+    inputs: { configuration: paymentsConfiguration },
+    roots: { payments: paymentsModule },
+  });
+  if (result.status === "prepared") {
+    const inputs = { configuration: { [PaymentsConfiguration.id]: options } };
+    void result.prepared.run({ scope: resources, inputs });
+    // @ts-expect-error selected Payments resources require the run scope
+    void result.prepared.run({ inputs });
+    // @ts-expect-error a plain object is not the authenticated Resources facet
+    void result.prepared.run({ scope: {}, inputs });
+    // @ts-expect-error the Host retains ScopeControl rather than passing it as Resources
+    void result.prepared.run({ scope: control, inputs });
+  }
+}
 
 /** Compile-time consumer boundary; intentionally never invoked by runtime tests. */
 export function readFacetDoesNotCarryCommands(

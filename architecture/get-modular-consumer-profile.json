@@ -5,13 +5,13 @@
   "decision": "docs/get-modular-adoption.md#decision",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "commit": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+    "commit": "90ade209b27e47c663afe489baa29bd989b6027a",
     "path": "docs/architecture/common-assembly.md",
-    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c",
+    "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317",
     "guide": "docs/guides/module-authoring.md",
-    "guideSha256": "c001372875d7b69bebb199c87f52060ddb59c34f8733cec4ca6a0295c348d82d",
+    "guideSha256": "e537cd7a9b2f4e63483582c606a3e6395dc926cbd8a6df2c80ec1adcf6a257e4",
     "anchor": "consumer-module-standard",
-    "evidence": "qualification/get-modular-2026-12-26"
+    "evidence": "qualification/get-modular-0.9-preparation"
   },
   "organization": {
     "repository": "agent-teams-ai/.github",
@@ -128,7 +128,8 @@
       "packages/payments-get-modular/test/module/descriptor-fragments.test.ts",
       "qualification/observation/identity.test.ts",
       "qualification/observation/projection-lifecycle.test.ts",
-      "packages/payments-get-modular/test/features/purchase-observation/composition/purchase-projection.test.ts"
+      "packages/payments-get-modular/test/features/purchase-observation/composition/purchase-projection.test.ts",
+      "packages/payments-get-modular/test/module/scope-preflight.test.ts"
     ]
   },
   "fullApplicationFms": "adopted; architecture/feature-module-standard.json"
